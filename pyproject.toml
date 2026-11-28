@@ -28,7 +28,7 @@ classifiers = [
 requires-python = ">=3.11"
 dependencies = [
     "ase>=3.30.0", # for Atoms object and calculators
-    "custodian>=2025.12.14", # for automated error corrections
+    "custodian>=2026.10.21", # for automated error corrections
     "emmet-core>=0.87.1", # for pre-made schemas
     "frozendict>=2.4.6", # for caching of dictionaries in @lru_cache
     "monty>=2024.5.15", # miscellaneous Python utilities
