@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Changed
 
 - Renamed the `setups_vasp_recommended.yaml` VASP setups preset to `setups_vasp_recommended_preoct2026.yaml` to distinguish it from the October 2026 recommendations. Update any direct references to the old name
+- No longer runs Bader or Chargemol analyses by default for VASP runs. This is now opt-in via a global setting.
 
 ### Removed
 
