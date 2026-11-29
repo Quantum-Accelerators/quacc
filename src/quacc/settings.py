@@ -295,7 +295,7 @@ class QuaccSettings(BaseSettings):
         )
     )
     VASP_BADER: bool = Field(
-        bool(which("bader")),
+        False,
         description=(
             """"
             Whether to run a Bader analysis when summarizing VASP results.
@@ -304,7 +304,7 @@ class QuaccSettings(BaseSettings):
         ),
     )
     VASP_CHARGEMOL: bool = Field(
-        bool(os.environ.get("DDEC6_ATOMIC_DENSITIES_DIR")),
+        False,
         description=(
             """
             Whether to run a Chargemol (i.e. DDEC6, CM5) analysis when summarizing VASP results.
