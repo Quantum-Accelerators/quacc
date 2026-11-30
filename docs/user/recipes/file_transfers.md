@@ -78,6 +78,16 @@ relax_job(
 
 `zpath` also finds a compressed `OUTCAR`, such as `OUTCAR.gz`. The glob patterns copy whichever restart files are present and quacc decompresses them in the new job's working directory.
 
+Some VASP recipes take `prev_dir` in place of `copy_files` and select the files they need. For example, [quacc.recipes.vasp.core.non_scf_job][] reads `vasprun.xml` from a prior self-consistent calculation and copies its `CHGCAR` and any available `TAUCAR`. Compressed files are supported. Set `lcharg=True` on the static job so it writes the required charge density.
+
+```python
+from ase.build import bulk
+from quacc.recipes.vasp.core import non_scf_job, static_job
+
+scf = static_job(bulk("Si", "diamond", a=5.43), lcharg=True)
+non_scf_job(scf["atoms"], prev_dir=scf["dir_name"])
+```
+
 ## Non-Local File Transfers
 
 If using quacc across distributed computing environments, there may not be a guarantee that the file you wish to transfer is even on the same machine as your current job. In this scenario, the best approach is to create a dedicated file staging area on your machine of choice where you can store files you wish to transfer.
