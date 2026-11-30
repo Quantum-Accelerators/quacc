@@ -13,7 +13,7 @@ from ase.calculators.vasp import Vasp as Vasp_
 from ase.calculators.vasp import setups as ase_setups
 
 from quacc import QuaccDefault, get_settings
-from quacc.calculators.vasp.io import load_vasp_yaml_calc
+from quacc.calculators.vasp.io import load_vasp_yaml_calc, resolve_vasp_yaml_path
 from quacc.calculators.vasp.params import (
     get_param_swaps,
     normalize_params,
@@ -79,11 +79,12 @@ class Vasp(Vasp_):
             The input Atoms object to be used for the calculation.
         preset
             A YAML file containing a list of INCAR parameters to use as a "preset"
-            for the calculator. If `preset` has a .yml or .yaml file extension, the
-            path to this file will be used directly. If `preset` is a string without
-            an extension, the corresponding YAML file will be assumed to be in the
-            `VASP_PRESET_DIR`. Any user-supplied calculator **kwargs will
-            override any corresponding preset values.
+            for the calculator. Bare names such as `"DefaultSetGGA"` are looked up
+            among the bundled presets first, with an optional `.yaml` or `.yml` suffix.
+            If no name matches, the file is read from the working directory.
+            Use a `Path` or a string starting with `./` to select a local file
+            explicitly. The same lookup applies to YAML files passed as `setups`.
+            Calculator **kwargs override the corresponding preset values.
         use_custodian
             Whether to use Custodian to run VASP. Default is True in settings.
         custodian_handlers
@@ -257,11 +258,7 @@ class Vasp(Vasp_):
 
         # Get user-defined preset parameters for the calculator
         if self.preset:
-            preset_path = (
-                self.preset
-                if Path(self.preset).suffix in (".yaml", ".yml")
-                else self._settings.VASP_PRESET_DIR / f"{self.preset}.yaml"
-            )
+            preset_path = resolve_vasp_yaml_path(self.preset)
             calc_preset_inputs = load_vasp_yaml_calc(preset_path)["inputs"]
         else:
             calc_preset_inputs = {}
@@ -282,7 +279,7 @@ class Vasp(Vasp_):
             and self.user_calc_params["setups"] not in ase_setups.setups_defaults
         ):
             self.user_calc_params["setups"] = load_vasp_yaml_calc(
-                self._settings.VASP_PRESET_DIR / self.user_calc_params["setups"]
+                resolve_vasp_yaml_path(self.user_calc_params["setups"])
             )["inputs"]["setups"]
 
         # Handle special arguments in the user calc parameters that ASE does not

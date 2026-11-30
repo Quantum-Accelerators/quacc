@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project generally adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- VASP looks up bare preset and setup names among the bundled YAML files first, with or without a `.yaml` or `.yml` suffix. Use `"./MySet.yaml"` or `Path("MySet.yaml")` to select a local file when the names match
+
+### Removed
+
+- Removed the `VASP_PRESET_DIR` setting. If you used a custom preset directory, remove this key from your quacc configuration and pass the path to your YAML file as `preset` or `setups`
+
 ## [1.11.0]
 
 ### Added

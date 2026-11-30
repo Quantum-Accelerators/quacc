@@ -339,10 +339,6 @@ class QuaccSettings(BaseSettings):
             """
         ),
     )
-    VASP_PRESET_DIR: Path = Field(
-        Path(__file__).parent / "calculators" / "vasp" / "presets",
-        description="Path to the VASP preset directory",
-    )
 
     # VASP Settings: Custodian
     VASP_USE_CUSTODIAN: bool = Field(
@@ -472,7 +468,6 @@ class QuaccSettings(BaseSettings):
         "ESPRESSO_PSEUDO",
         "GULP_LIB",
         "QCHEM_LOCAL_SCRATCH",
-        "VASP_PRESET_DIR",
         "VASP_PP_PATH",
         "VASP_VDW",
     )
