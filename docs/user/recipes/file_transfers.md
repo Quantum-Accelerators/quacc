@@ -28,10 +28,10 @@ relax_job(
 )
 ```
 
-You can also copy a specific file from a directory while retaining the directory structure. For instance, if you have the file `/my/folder/WAVECAR.gz` and you want to copy it to the calculation's working directory as `folder/WAVECAR.gz`, you can do so as follows:
+You can also copy a specific file from a directory while retaining the directory structure. This example copies `/my/folder/CHGCAR.gz` and decompresses it to `folder/CHGCAR` in the calculation's working directory.
 
 ```python
-relax_job(atoms, copy_files=[{"source": "/my", "filenames": ["folder/WAVECAR.gz"]}])
+relax_job(atoms, copy_files=[{"source": "/my", "filenames": ["folder/CHGCAR.gz"]}])
 ```
 
 !!! Tip "Glob Patterns"
@@ -40,18 +40,17 @@ relax_job(atoms, copy_files=[{"source": "/my", "filenames": ["folder/WAVECAR.gz"
 
 ### Transfers Between Jobs
 
-Sometimes, however, you may not necessarily know _a priori_ where the source file is. For instance, perhaps you want to copy (and decompress) the file `WAVECAR.gz` from a previous job in your workflow that is stored in a unique directory only determined at runtime. In this scenario, you can still use the `copy_files` keyword argument, but you will need to fetch the prior job's directory.
+A job's working directory may only be known at runtime. In this example, `lcharg=True` tells the relaxation to write the charge density. The static job uses the relaxation's `dir_name` to copy and decompress `CHGCAR.gz`.
 
 ```python
-from pathlib import Path
 from ase.build import bulk
 from quacc.recipes.vasp.core import relax_job, static_job
 
 atoms = bulk("Cu")
-results1 = relax_job(atoms)
+results1 = relax_job(atoms, lcharg=True)
 static_job(
     results1["atoms"],
-    copy_files=[{"source": results1["dir_name"], "filenames": ["WAVECAR.gz"]}],
+    copy_files=[{"source": results1["dir_name"], "filenames": ["CHGCAR.gz"]}],
 )
 ```
 
