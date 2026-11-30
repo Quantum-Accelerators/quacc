@@ -3,7 +3,7 @@ ase @ git+https://gitlab.com/ase/ase.git
 # https://github.com/cloudpipe/cloudpickle/pull/560
 cloudpickle==3.1.2
 custodian==2026.11.30
-emmet-core==0.87.3
+emmet-core==0.88.3
 frozendict==2.5.1
 monty==2026.10.21
 psutil==7.2.2
