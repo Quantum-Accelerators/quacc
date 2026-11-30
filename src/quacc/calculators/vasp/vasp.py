@@ -80,7 +80,7 @@ class Vasp(Vasp_):
         preset
             A YAML file containing a list of INCAR parameters to use as a "preset"
             for the calculator. Bare names such as `"DefaultSetGGA"` are looked up
-            in `VASP_PRESET_DIR` first, with an optional `.yaml` or `.yml` suffix.
+            among the bundled presets first, with an optional `.yaml` or `.yml` suffix.
             If no name matches, the file is read from the working directory.
             Use a `Path` or a string starting with `./` to select a local file
             explicitly. The same lookup applies to YAML files passed as `setups`.
@@ -258,9 +258,7 @@ class Vasp(Vasp_):
 
         # Get user-defined preset parameters for the calculator
         if self.preset:
-            preset_path = resolve_vasp_yaml_path(
-                self.preset, self._settings.VASP_PRESET_DIR
-            )
+            preset_path = resolve_vasp_yaml_path(self.preset)
             calc_preset_inputs = load_vasp_yaml_calc(preset_path)["inputs"]
         else:
             calc_preset_inputs = {}
@@ -281,9 +279,7 @@ class Vasp(Vasp_):
             and self.user_calc_params["setups"] not in ase_setups.setups_defaults
         ):
             self.user_calc_params["setups"] = load_vasp_yaml_calc(
-                resolve_vasp_yaml_path(
-                    self.user_calc_params["setups"], self._settings.VASP_PRESET_DIR
-                )
+                resolve_vasp_yaml_path(self.user_calc_params["setups"])
             )["inputs"]["setups"]
 
         # Handle special arguments in the user calc parameters that ASE does not

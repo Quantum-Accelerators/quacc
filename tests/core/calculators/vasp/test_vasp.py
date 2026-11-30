@@ -100,34 +100,26 @@ def test_presets_basic(preset):
 
 def test_preset_yaml_lookup(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    preset_dir = tmp_path / "presets"
-    preset_dir.mkdir()
-    (preset_dir / "Custom.yml").write_text("inputs:\n  encut: 600\n")
-    Path("Custom.yml").write_text("inputs:\n  encut: 400\n")
+    Path("DefaultSetGGA.yaml").write_text("inputs:\n  encut: 400\n")
 
-    with change_settings({"VASP_PRESET_DIR": preset_dir}):
-        atoms = bulk("Cu")
-        for preset in ("Custom", "Custom.yml"):
-            assert Vasp(atoms, preset=preset).parameters["encut"] == 600
-        for preset in ("./Custom.yml", Path("Custom.yml")):
-            assert Vasp(atoms, preset=preset).parameters["encut"] == 400
-        with pytest.raises(FileNotFoundError, match=r"Available presets: Custom"):
-            Vasp(atoms, preset="custom")
+    atoms = bulk("Cu")
+    for preset in ("DefaultSetGGA", "DefaultSetGGA.yaml"):
+        assert Vasp(atoms, preset=preset).parameters["encut"] == 520
+    for preset in ("./DefaultSetGGA.yaml", Path("DefaultSetGGA.yaml")):
+        assert Vasp(atoms, preset=preset).parameters["encut"] == 400
+    with pytest.raises(FileNotFoundError, match=r"Available presets: .*DefaultSetGGA"):
+        Vasp(atoms, preset="defaultsetgga")
 
 
 def test_local_preset_with_named_setups(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    preset_dir = tmp_path / "presets"
-    preset_dir.mkdir()
-    (preset_dir / "MySetups.yaml").write_text("inputs:\n  setups:\n    Cu: Cu_pv\n")
-    Path("MySetups.yaml").write_text("inputs:\n  setups:\n    Cu: Cu_sv\n")
-    Path("local").write_text("inputs:\n  setups: MySetups\n")
+    Path("MySetups.yml").write_text("inputs:\n  setups:\n    Cu: Cu_sv\n")
+    Path("local").write_text("inputs:\n  setups: MySetups.yml\n")
 
-    with change_settings({"VASP_PRESET_DIR": preset_dir}):
-        atoms = bulk("Cu")
-        assert Vasp(atoms, preset="local").parameters["setups"] == {"Cu": "_pv"}
-        calc = Vasp(atoms, preset="local", setups="./MySetups.yaml")
-        assert calc.parameters["setups"] == {"Cu": "_sv"}
+    atoms = bulk("Cu")
+    assert Vasp(atoms, preset="local").parameters["setups"] == {"Cu": "_sv"}
+    calc = Vasp(atoms, preset="local", setups="setups_vasp_recommended_oct2026")
+    assert calc.parameters["setups"]["Cu"] == "_pv"
 
 
 def test_presets2():

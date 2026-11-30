@@ -8,7 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
-- VASP looks up bare preset and setup names in `VASP_PRESET_DIR` first, with or without a `.yaml` or `.yml` suffix. Use `"./MySet.yaml"` or `Path("MySet.yaml")` to select a local file when the names match
+- VASP looks up bare preset and setup names among the bundled YAML files first, with or without a `.yaml` or `.yml` suffix. Use `"./MySet.yaml"` or `Path("MySet.yaml")` to select a local file when the names match
+
+### Removed
+
+- Removed the `VASP_PRESET_DIR` setting. If you used a custom preset directory, remove this key from your quacc configuration and pass the path to your YAML file as `preset` or `setups`
 
 ## [1.11.0]
 

@@ -13,8 +13,8 @@ if TYPE_CHECKING:
     from typing import Any
 
 
-def resolve_vasp_yaml_path(name_or_path: str | Path, preset_dir: Path) -> Path:
-    """Look up bare YAML names in the preset directory, then the working directory.
+def resolve_vasp_yaml_path(name_or_path: str | Path) -> Path:
+    """Look up bare YAML names among the bundled presets, then in the working directory.
 
     Preset names are case-sensitive and can omit the `.yaml` or `.yml` suffix.
     A path string with a directory component or a `Path` object selects a file
@@ -26,6 +26,7 @@ def resolve_vasp_yaml_path(name_or_path: str | Path, preset_dir: Path) -> Path:
             return path
         raise FileNotFoundError(f"Could not find VASP YAML file {str(path)!r}")
 
+    preset_dir = Path(__file__).with_name("presets")
     # Match filenames exactly even on case-insensitive filesystems.
     files = {
         p.name: p
