@@ -600,7 +600,7 @@ def test_hybrid_preset():
     atoms = bulk("Cu")
 
     calc = Vasp(atoms, preset="DefaultSetHybrid", nsw=100)
-    assert "ncore" not in calc.parameters
+    calc.parameters.pop("ncore")
     assert calc.parameters == params
 
 
@@ -1330,10 +1330,18 @@ def test_ncore_aggressive():
         calc = Vasp(atoms, ncore=4)
         assert calc.parameters["ncore"] == 4
 
+        # NCORE/NPAR work with hybrid functionals
         calc = Vasp(atoms, ncore=4, lhfcalc=True)
-        assert calc.parameters["ncore"] == 1
+        assert calc.parameters["ncore"] == 4
 
         calc = Vasp(atoms, npar=4, lhfcalc=True)
+        assert calc.parameters["npar"] == 4
+        assert calc.parameters.get("ncore") is None
+
+        calc = Vasp(atoms, ncore=4, lepsilon=True)
+        assert calc.parameters["ncore"] == 1
+
+        calc = Vasp(atoms, npar=4, lepsilon=True)
         assert calc.parameters["ncore"] == 1
         assert calc.parameters.get("npar") is None
 
@@ -1365,8 +1373,11 @@ def test_default_ncore(monkeypatch, mode):
     calc = Vasp(atoms, incar_copilot_mode=mode)
     assert calc.parameters["ncore"] == 4
 
+    calc = Vasp(atoms, xc="hse06", incar_copilot_mode=mode)
+    assert calc.parameters["ncore"] == 4
+
     # The default NCORE must not contradict the NCORE-incompatibility rule
-    for kwargs in ({"xc": "hse06"}, {"lepsilon": True}, {"ibrion": 6, "nsw": 1}):
+    for kwargs in ({"lepsilon": True}, {"ibrion": 6, "nsw": 1}):
         calc = Vasp(atoms, incar_copilot_mode=mode, **kwargs)
         assert calc.parameters.get("ncore", 1) == 1
         assert calc.parameters.get("npar") is None

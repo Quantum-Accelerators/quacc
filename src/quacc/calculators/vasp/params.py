@@ -291,8 +291,7 @@ def get_param_swaps(
             )
 
         ncore_incompatible = (
-            calc.parameters.get("lhfcalc", False) is True
-            or calc.parameters.get("lrpa", False) is True
+            calc.parameters.get("lrpa", False) is True
             or calc.parameters.get("lepsilon", False) is True
             or calc.parameters.get("ibrion", 0) in [5, 6, 7, 8]
         )
