@@ -20,7 +20,7 @@ R = TypeVar("R")
 
 
 @overload
-def job(_func: Callable[P, R], **kwargs: Any) -> Callable[P, R]: ...
+def job[**P, R](_func: Callable[P, R], **kwargs: Any) -> Callable[P, R]: ...
 
 
 @overload
@@ -207,7 +207,7 @@ def job(_func: Callable[..., Any] | None = None, **kwargs: Any) -> Job:
 
 
 @overload
-def flow(_func: Callable[P, R], **kwargs: Any) -> Callable[P, R]: ...
+def flow[**P, R](_func: Callable[P, R], **kwargs: Any) -> Callable[P, R]: ...
 
 
 @overload
@@ -359,7 +359,7 @@ def flow(_func: Callable[..., Any] | None = None, **kwargs: Any) -> Flow:
 
 
 @overload
-def subflow(_func: Callable[P, R], **kwargs: Any) -> Callable[P, R]: ...
+def subflow[**P, R](_func: Callable[P, R], **kwargs: Any) -> Callable[P, R]: ...
 
 
 @overload

@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 
 @flow
-def eos_flow(
+def eos_flow[Schema: RunSchema](
     atoms: Atoms,
     relax_job: Callable[..., Schema],
     static_job: Callable[..., Schema],
@@ -79,7 +79,7 @@ def eos_flow(
 
 
 @subflow
-def eos_subflow(
+def eos_subflow[Schema: RunSchema](
     undeformed_result: RunSchema,
     relax_job: Callable[..., Schema] | None = None,
     static_job: Callable[..., Schema] | None = None,
