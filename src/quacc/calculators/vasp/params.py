@@ -208,10 +208,11 @@ def get_param_swaps(
                 lreal=False,
             )
 
-        if (
-            calc.parameters.get("lhfcalc", False) is True
-            and calc.parameters.get("isym", 3) < 3
-        ):
+        # ISYM = 0 (e.g. for MD) and ISYM = -1 turn symmetry off and are left
+        # as-is. Only the charge-density symmetrization methods are replaced.
+        if calc.parameters.get("lhfcalc", False) is True and calc.parameters.get(
+            "isym", 3
+        ) in (1, 2):
             recommend("ISYM=3 is recommended for hybrid calculations.", isym=3)
 
         if calc.parameters.get("lsorbit", False):

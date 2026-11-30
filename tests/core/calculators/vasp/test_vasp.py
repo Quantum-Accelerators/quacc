@@ -1258,6 +1258,22 @@ def test_isym_aggressive():
         calc = Vasp(atoms, xc="hse06", isym=2, nsw=100)
         assert calc.parameters["isym"] == 3
 
+        calc = Vasp(atoms, xc="hse06", isym=1)
+        assert calc.parameters["isym"] == 3
+
+        # Symmetry that is switched off (e.g. ISYM = 0 for MD) is left alone
+        calc = Vasp(atoms, xc="hse06", isym=0, ibrion=0, nsw=100)
+        assert calc.parameters["isym"] == 0
+
+        calc = Vasp(atoms, xc="hse06", isym=-1)
+        assert calc.parameters["isym"] == -1
+
+
+def test_isym_hybrid_md_no_warning(caplog):
+    with caplog.at_level(INFO):
+        Vasp(bulk("Cu"), xc="hse06", isym=0, ibrion=0, nsw=100)
+    assert "ISYM" not in caplog.text
+
 
 def test_ncore_aggressive():
     with change_settings({"VASP_INCAR_COPILOT_MODE": "aggressive"}):
