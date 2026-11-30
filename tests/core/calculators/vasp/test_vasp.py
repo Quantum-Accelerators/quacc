@@ -1345,6 +1345,12 @@ def test_ncore_aggressive():
         assert calc.parameters["ncore"] == 1
         assert calc.parameters.get("npar") is None
 
+        calc = Vasp(atoms, ncore=4, lcalceps=True)
+        assert calc.parameters["ncore"] == 1
+
+        calc = Vasp(atoms, ncore=4, lrpa=True)
+        assert calc.parameters["ncore"] == 4
+
 
 @pytest.mark.parametrize("mode", ["critical", "standard", "aggressive"])
 def test_tetrahedron_too_few_kpts_sets_sigma(mode):
@@ -1376,8 +1382,18 @@ def test_default_ncore(monkeypatch, mode):
     calc = Vasp(atoms, xc="hse06", incar_copilot_mode=mode)
     assert calc.parameters["ncore"] == 4
 
+    # LRPA only changes how LEPSILON/LCALCEPS treat local field effects
+    calc = Vasp(atoms, lrpa=True, incar_copilot_mode=mode)
+    assert calc.parameters["ncore"] == 4
+
     # The default NCORE must not contradict the NCORE-incompatibility rule
-    for kwargs in ({"lepsilon": True}, {"ibrion": 6, "nsw": 1}):
+    for kwargs in (
+        {"lepsilon": True},
+        {"lcalceps": True},
+        {"lpead": True},
+        {"ibrion": 6, "nsw": 1},
+        {"ibrion": 8, "nsw": 1},
+    ):
         calc = Vasp(atoms, incar_copilot_mode=mode, **kwargs)
         assert calc.parameters.get("ncore", 1) == 1
         assert calc.parameters.get("npar") is None

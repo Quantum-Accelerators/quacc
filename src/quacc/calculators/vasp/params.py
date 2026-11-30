@@ -290,9 +290,14 @@ def get_param_swaps(
                 algo="normal",
             )
 
+        # Per the VASP developers on the VASP forum, NCORE > 1 is not supported
+        # for finite differences (IBRION = 5, 6), LEPSILON, LCALCEPS, or LPEAD.
+        # IBRION = 7, 8 is kept since, like LEPSILON, it uses linear response
+        # (DFPT). The VASP Wiki does not list these restrictions.
         ncore_incompatible = (
-            calc.parameters.get("lrpa", False) is True
-            or calc.parameters.get("lepsilon", False) is True
+            calc.parameters.get("lepsilon", False) is True
+            or calc.parameters.get("lcalceps", False) is True
+            or calc.parameters.get("lpead", False) is True
             or calc.parameters.get("ibrion", 0) in [5, 6, 7, 8]
         )
         if ncore_incompatible and (
