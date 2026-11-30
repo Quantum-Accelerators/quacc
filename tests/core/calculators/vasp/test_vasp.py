@@ -1281,8 +1281,13 @@ def test_lorbit():
     assert calc.parameters["lorbit"] == 11
 
 
-def test_dispersion():
+def test_dispersion(caplog):
     atoms = bulk("Cu")
+    with caplog.at_level(INFO):
+        get_param_swaps({"xc": "r2scan"}, atoms)
+    assert "  LASPH: None -> True" in caplog.text
+    assert "  METAGGA:" not in caplog.text
+
     calc = Vasp(atoms, xc="r2scan", ivdw=13)
     assert calc.parameters["vdw_s6"] == 1.0
     assert calc.parameters["vdw_s8"] == 0.60187490
