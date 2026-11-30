@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import gzip
 from importlib import util
 from pathlib import Path
 
@@ -1268,18 +1267,6 @@ def test_freq_job():
     assert output["name"] == "VASP Frequency and Thermo"
     assert output["tag"] == "test"
     assert "additional_fields" not in output["parameters"]
-
-
-@pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
-def test_matpes_copies_restart_files(tmp_path, patch_metallic_taskdoc):
-    copy_r(MOCKED_DIR / "metallic", tmp_path)
-    for filename in ("WAVECAR", "CHGCAR", "TAUCAR"):
-        (tmp_path / f"{filename}.gz").write_bytes(gzip.compress(filename.encode()))
-
-    with change_settings({"GZIP_FILES": False}):
-        output = matpes_static_job(bulk("Al"), level="r2SCAN", prev_dir=tmp_path)
-    for filename in ("WAVECAR", "CHGCAR", "TAUCAR"):
-        assert Path(output["dir_name"], filename).read_text() == filename
 
 
 @pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")

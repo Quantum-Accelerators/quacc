@@ -59,9 +59,7 @@ def mp_aloe_static_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": "MP-ALOE Static"} | (additional_fields or {}),
-        copy_files=[
-            {"source": prev_dir, "filenames": ["CHGCAR*", "TAUCAR*", "WAVECAR*"]}
-        ]
+        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "WAVECAR*"]}]
         if prev_dir
         else None,
     )
