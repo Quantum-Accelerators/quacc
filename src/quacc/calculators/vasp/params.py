@@ -237,6 +237,7 @@ def get_param_swaps(
 
         # Number of k-points in the mesh, including the one VASP will generate
         # from KSPACING
+        n_kpts: np.number | None
         if kspacing := calc.parameters.get("kspacing"):
             n_kpts = np.prod(kspacing_to_kpts(kspacing, input_atoms))
         else:
