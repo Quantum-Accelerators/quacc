@@ -752,6 +752,24 @@ def test_kspacing_aggressive():
         assert calc.parameters["ismear"] == 0
 
 
+def test_kspacing_mesh_checks():
+    # In a 20 Å cubic cell, KSPACING = 0.4 gives a 1x1x1 mesh even though it is
+    # below 0.5, whereas KSPACING = 0.1 gives a 4x4x4 mesh
+    atoms = Atoms("Cu", cell=[20, 20, 20], pbc=True)
+
+    calc = Vasp(atoms, kspacing=0.4, ismear=-5)
+    assert calc.parameters["ismear"] == 0
+
+    calc = Vasp(atoms, kspacing=0.1, ismear=-5)
+    assert calc.parameters["ismear"] == -5
+
+    calc = Vasp(atoms, kspacing=0.4, kpar=4)
+    assert calc.parameters["kpar"] == 1
+
+    calc = Vasp(atoms, kspacing=0.1, kpar=4)
+    assert calc.parameters["kpar"] == 4
+
+
 def test_magmoms(atoms_mag, atoms_nomag, atoms_nospin):
     atoms = bulk("Mg")
     calc = Vasp(atoms)
