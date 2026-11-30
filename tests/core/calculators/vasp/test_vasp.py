@@ -1132,20 +1132,39 @@ def test_unused_flags():
     assert calc.parameters.get("ldau") is None
 
 
+VDW_PARAMS = {
+    "vdw_a1": 0.383,
+    "vdw_a2": 5.685,
+    "vdw_alpha": [46.0],
+    "vdw_beta": 1.0,
+    "vdw_c6": [10.8],
+    "vdw_c6au": [253.0],
+    "vdw_cnradius": 20.0,
+    "vdw_d": 20.0,
+    "vdw_r0": [1.56],
+    "vdw_r0au": [2.95],
+    "vdw_radius": 50.0,
+    "vdw_s6": 1.0,
+    "vdw_s8": 2.31,
+    "vdw_s9": 1.0,
+    "vdw_scaling": 0.75,
+    "vdw_sr": 1.0,
+    "vdw_sr8": 1.0,
+}
+
+
 @pytest.mark.parametrize("ivdw", [None, 0])
 def test_unused_vdw_flags(ivdw):
-    vdw_params = {"vdw_s6": 1.0, "vdw_s8": 2.31, "vdw_a1": 0.383, "vdw_a2": 5.685}
-    calc = Vasp(bulk("Cu"), ivdw=ivdw, **vdw_params)
+    calc = Vasp(bulk("Cu"), ivdw=ivdw, **VDW_PARAMS)
     assert not calc.parameters.get("ivdw")
-    for key in vdw_params:
+    for key in VDW_PARAMS:
         assert calc.parameters.get(key) is None
 
 
-def test_used_vdw_flags():
-    vdw_params = {"vdw_s6": 1.0, "vdw_s8": 2.31, "vdw_a1": 0.383, "vdw_a2": 5.685}
-    calc = Vasp(bulk("Cu"), ivdw=12, **vdw_params)
-    assert calc.parameters["ivdw"] == 12
-    for key, value in vdw_params.items():
+@pytest.mark.parametrize("vdw_kwargs", [{"ivdw": 12}, {"ivdw": 1}, {"lvdw": True}])
+def test_used_vdw_flags(vdw_kwargs):
+    calc = Vasp(bulk("Cu"), **vdw_kwargs, **VDW_PARAMS)
+    for key, value in VDW_PARAMS.items():
         assert calc.parameters[key] == value
 
 

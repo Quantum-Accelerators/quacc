@@ -519,9 +519,28 @@ def remove_unused_flags(user_calc_params: dict[str, Any]) -> dict[str, Any]:
         for ldau_flag in ldau_flags:
             new_user_calc_params.pop(ldau_flag, None)
 
-    if not new_user_calc_params.get("ivdw"):
-        # Turn off the damping parameters if no IVDW correction is used
-        vdw_flags = ("vdw_s6", "vdw_s8", "vdw_a1", "vdw_a2")
+    if not new_user_calc_params.get("ivdw") and not new_user_calc_params.get("lvdw"):
+        # Turn off the VDW_* parameters if no IVDW dispersion correction (or the
+        # obsolete LVDW = .TRUE. for DFT-D2) is used
+        vdw_flags = (
+            "vdw_a1",
+            "vdw_a2",
+            "vdw_alpha",
+            "vdw_beta",
+            "vdw_c6",
+            "vdw_c6au",
+            "vdw_cnradius",
+            "vdw_d",
+            "vdw_r0",
+            "vdw_r0au",
+            "vdw_radius",
+            "vdw_s6",
+            "vdw_s8",
+            "vdw_s9",
+            "vdw_scaling",
+            "vdw_sr",
+            "vdw_sr8",
+        )
         for vdw_flag in vdw_flags:
             new_user_calc_params.pop(vdw_flag, None)
 
