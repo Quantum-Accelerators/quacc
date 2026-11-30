@@ -83,7 +83,7 @@ Some VASP recipes take `prev_dir` in place of `copy_files` and select the files 
 from ase.build import bulk
 from quacc.recipes.vasp.core import non_scf_job, static_job
 
-scf = static_job(bulk("Si", "diamond", a=5.43), lcharg=True)
+scf = static_job(bulk("Cu"), lcharg=True)
 non_scf_job(scf["atoms"], prev_dir=scf["dir_name"])
 ```
 
