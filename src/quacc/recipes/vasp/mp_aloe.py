@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from quacc import job
 from quacc.calculators.vasp.params import MPtoASEConverter
-from quacc.recipes.vasp._base import run_and_summarize
+from quacc.recipes.vasp._base import get_restart_files, run_and_summarize
 
 if TYPE_CHECKING:
     from typing import Any
@@ -59,7 +59,5 @@ def mp_aloe_static_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": "MP-ALOE Static"} | (additional_fields or {}),
-        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "WAVECAR*"]}]
-        if prev_dir
-        else None,
+        copy_files=get_restart_files(prev_dir) if prev_dir else None,
     )

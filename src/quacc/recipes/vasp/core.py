@@ -11,6 +11,7 @@ from pymatgen.io.vasp import Vasprun
 
 from quacc import flow, job
 from quacc.recipes.vasp._base import (
+    get_restart_files,
     run_and_summarize,
     run_and_summarize_opt,
     run_and_summarize_vib_and_thermo,
@@ -173,7 +174,8 @@ def double_relax_flow(
     relax1_kwargs
         Dictionary of custom kwargs for the first relaxation. By default, the
         first relaxation writes a WAVECAR (`lwave=True`) that is copied to the
-        second relaxation; set `lwave=False` here to skip this.
+        second relaxation. Set `lwave=False` here to skip writing WAVECAR.
+        CHGCAR and TAUCAR are also copied when available.
     relax2_kwargs
         Dictionary of custom kwargs for the second relaxation.
 
@@ -193,7 +195,7 @@ def double_relax_flow(
         summary1["atoms"],
         preset=preset,
         relax_cell=relax_cell,
-        copy_files=[{"source": summary1["dir_name"], "filenames": ["WAVECAR*"]}],
+        copy_files=get_restart_files(summary1["dir_name"]),
         **relax2_kwargs,
     )
 
@@ -343,9 +345,7 @@ def non_scf_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": "VASP Non-SCF"} | (additional_fields or {}),
-        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "WAVECAR*"]}]
-        if prev_dir
-        else None,
+        copy_files=get_restart_files(prev_dir) if prev_dir else None,
     )
 
 

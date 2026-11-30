@@ -24,7 +24,11 @@ from pymatgen.io.vasp.sets import MPRelaxSet
 
 from quacc import flow, job
 from quacc.calculators.vasp.params import MPtoASEConverter
-from quacc.recipes.vasp._base import get_mp_kspacing_handlers, run_and_summarize
+from quacc.recipes.vasp._base import (
+    get_mp_kspacing_handlers,
+    get_restart_files,
+    run_and_summarize,
+)
 from quacc.wflow_tools.customizers import customize_jobs
 
 has_atomate2 = bool(find_spec("atomate2"))
@@ -89,9 +93,7 @@ def mp_gga_relax_job(
         calc_swaps=calc_kwargs,
         report_mp_corrections=True,
         additional_fields={"name": "MP GGA Relax"},
-        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "WAVECAR*"]}]
-        if prev_dir
-        else None,
+        copy_files=get_restart_files(prev_dir) if prev_dir else None,
     )
 
 
@@ -132,9 +134,7 @@ def mp_gga_static_job(
         calc_swaps=calc_kwargs,
         report_mp_corrections=True,
         additional_fields={"name": "MP GGA Static"},
-        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "WAVECAR*"]}]
-        if prev_dir
-        else None,
+        copy_files=get_restart_files(prev_dir) if prev_dir else None,
     )
 
 
@@ -182,9 +182,7 @@ def mp_prerelax_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": "MP Legacy PBEsol Pre-Relax"},
-        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "WAVECAR*"]}]
-        if prev_dir
-        else None,
+        copy_files=get_restart_files(prev_dir) if prev_dir else None,
     )
 
 
@@ -232,9 +230,7 @@ def mp_metagga_relax_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": "MP Legacy r2SCAN Relax"},
-        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "WAVECAR*"]}]
-        if prev_dir
-        else None,
+        copy_files=get_restart_files(prev_dir) if prev_dir else None,
     )
 
 
@@ -282,9 +278,7 @@ def mp_metagga_static_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": "MP Legacy r2SCAN Static"},
-        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "WAVECAR*"]}]
-        if prev_dir
-        else None,
+        copy_files=get_restart_files(prev_dir) if prev_dir else None,
     )
 
 
