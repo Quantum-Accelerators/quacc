@@ -4,9 +4,5 @@ inputs:
   algo: all
   isearch: 1
   ivdw: 13
-  vdw_a1: 0.51559235
-  vdw_a2: 5.77342911
-  vdw_s6: 1.0
-  vdw_s8: 0.60187490
   xc: r2SCAN
 parent: RosenSetGGANov2026

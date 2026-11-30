@@ -1539,17 +1539,6 @@ def test_dispersion(caplog):
     assert calc.parameters["vdw_a2"] == 5.685
 
 
-@pytest.mark.parametrize("preset", ["DefaultSetMetaGGA", "RosenSetMetaGGANov2026"])
-def test_metagga_presets_r2scan_d4(preset):
-    # The r2SCAN-D4 damping parameters come from the preset, not the copilot
-    calc = Vasp(bulk("Cu"), preset=preset, incar_copilot_mode="off")
-    assert calc.parameters["ivdw"] == 13
-    assert calc.parameters["vdw_s6"] == 1.0
-    assert calc.parameters["vdw_s8"] == 0.60187490
-    assert calc.parameters["vdw_a1"] == 0.51559235
-    assert calc.parameters["vdw_a2"] == 5.77342911
-
-
 def test_case_sensitive_params(tmp_path):
     setups_dir = tmp_path / "MyPresets"
     setups_dir.mkdir()

@@ -8,7 +8,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
-- The `DefaultSetMetaGGA` and `RosenSetMetaGGANov2026` VASP presets now set the r2SCAN-D4 damping parameters (`VDW_S6 = 1.0`, `VDW_S8 = 0.60187490`, `VDW_A1 = 0.51559235`, `VDW_A2 = 5.77342911`) explicitly instead of relying on the INCAR copilot to add them
 - The VASP INCAR copilot now recommends a Gamma-centered k-point mesh (`gamma=True`, or `KGAMMA = .TRUE.` with `KSPACING`) for the tetrahedron methods (`ISMEAR = -4, -5, -14, -15`) when the mesh would otherwise be Monkhorst-Pack with an even subdivision, following the [VASP Wiki](https://vasp.at/wiki/ISMEAR)
 
 ### Changed
