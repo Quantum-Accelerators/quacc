@@ -89,7 +89,9 @@ def mp_gga_relax_job(
         calc_swaps=calc_kwargs,
         report_mp_corrections=True,
         additional_fields={"name": "MP GGA Relax"},
-        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "WAVECAR*"]}]
+        copy_files=[
+            {"source": prev_dir, "filenames": ["CHGCAR*", "TAUCAR*", "WAVECAR*"]}
+        ]
         if prev_dir
         else None,
     )
@@ -132,7 +134,9 @@ def mp_gga_static_job(
         calc_swaps=calc_kwargs,
         report_mp_corrections=True,
         additional_fields={"name": "MP GGA Static"},
-        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "WAVECAR*"]}]
+        copy_files=[
+            {"source": prev_dir, "filenames": ["CHGCAR*", "TAUCAR*", "WAVECAR*"]}
+        ]
         if prev_dir
         else None,
     )
@@ -182,7 +186,9 @@ def mp_prerelax_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": "MP Legacy PBEsol Pre-Relax"},
-        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "WAVECAR*"]}]
+        copy_files=[
+            {"source": prev_dir, "filenames": ["CHGCAR*", "TAUCAR*", "WAVECAR*"]}
+        ]
         if prev_dir
         else None,
     )
@@ -232,7 +238,9 @@ def mp_metagga_relax_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": "MP Legacy r2SCAN Relax"},
-        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "WAVECAR*"]}]
+        copy_files=[
+            {"source": prev_dir, "filenames": ["CHGCAR*", "TAUCAR*", "WAVECAR*"]}
+        ]
         if prev_dir
         else None,
     )
@@ -282,7 +290,9 @@ def mp_metagga_static_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": "MP Legacy r2SCAN Static"},
-        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "WAVECAR*"]}]
+        copy_files=[
+            {"source": prev_dir, "filenames": ["CHGCAR*", "TAUCAR*", "WAVECAR*"]}
+        ]
         if prev_dir
         else None,
     )

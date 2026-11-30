@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gzip
 from importlib import util
 from pathlib import Path
 
@@ -234,23 +235,28 @@ def test_doublerelax_flow(patch_metallic_taskdoc):
     assert output["relax1"]["parameters"]["lwave"] is False
 
 
-def test_doublerelax_flow_copies_wavecar(patch_metallic_taskdoc, monkeypatch):
+def test_doublerelax_flow_copies_restart_files(patch_metallic_taskdoc, monkeypatch):
     from quacc.calculators.vasp.vasp import Vasp
 
-    def mock_run_with_wavecar(self, *args, **kwargs):
+    def mock_run_with_restart_files(self, *args, **kwargs):
         from ase.io import write
 
         write(Path(self.directory, "CONTCAR"), self.atoms)
         if self.bool_params.get("lwave"):
             Path(self.directory, "WAVECAR").write_text("wavecar")
+        if self.bool_params.get("lcharg"):
+            Path(self.directory, "CHGCAR").write_text("chgcar")
+            Path(self.directory, "TAUCAR").write_text("taucar")
         return None, None
 
-    monkeypatch.setattr(Vasp, "_run", mock_run_with_wavecar)
+    monkeypatch.setattr(Vasp, "_run", mock_run_with_restart_files)
 
     with change_settings({"GZIP_FILES": False}):
-        output = double_relax_flow(bulk("Al"))
-    assert Path(output["relax1"]["dir_name"], "WAVECAR").exists()
-    assert Path(output["relax2"]["dir_name"], "WAVECAR").exists()
+        output = double_relax_flow(bulk("Al"), relax1_kwargs={"lcharg": True})
+    for filename in ("WAVECAR", "CHGCAR", "TAUCAR"):
+        assert (
+            Path(output["relax2"]["dir_name"], filename).read_text() == filename.lower()
+        )
 
 
 def test_ase_relax_job(patch_metallic_taskdoc):
@@ -1262,6 +1268,18 @@ def test_freq_job():
     assert output["name"] == "VASP Frequency and Thermo"
     assert output["tag"] == "test"
     assert "additional_fields" not in output["parameters"]
+
+
+@pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
+def test_matpes_copies_restart_files(tmp_path, patch_metallic_taskdoc):
+    copy_r(MOCKED_DIR / "metallic", tmp_path)
+    for filename in ("WAVECAR", "CHGCAR", "TAUCAR"):
+        (tmp_path / f"{filename}.gz").write_bytes(gzip.compress(filename.encode()))
+
+    with change_settings({"GZIP_FILES": False}):
+        output = matpes_static_job(bulk("Al"), level="r2SCAN", prev_dir=tmp_path)
+    for filename in ("WAVECAR", "CHGCAR", "TAUCAR"):
+        assert Path(output["dir_name"], filename).read_text() == filename
 
 
 @pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")

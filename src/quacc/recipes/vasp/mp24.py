@@ -82,7 +82,9 @@ def mp_prerelax_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": "MP PBESol Pre-Relax"},
-        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "WAVECAR*"]}]
+        copy_files=[
+            {"source": prev_dir, "filenames": ["CHGCAR*", "TAUCAR*", "WAVECAR*"]}
+        ]
         if prev_dir
         else None,
     )
@@ -126,7 +128,9 @@ def mp_metagga_relax_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": "MP r2SCAN Relax"},
-        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "WAVECAR*"]}]
+        copy_files=[
+            {"source": prev_dir, "filenames": ["CHGCAR*", "TAUCAR*", "WAVECAR*"]}
+        ]
         if prev_dir
         else None,
     )
@@ -171,7 +175,9 @@ def mp_metagga_static_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": "MP r2SCAN Static"},
-        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "WAVECAR*"]}]
+        copy_files=[
+            {"source": prev_dir, "filenames": ["CHGCAR*", "TAUCAR*", "WAVECAR*"]}
+        ]
         if prev_dir
         else None,
     )

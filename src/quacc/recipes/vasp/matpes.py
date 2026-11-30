@@ -127,7 +127,9 @@ def matpes_static_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": f"MatPES {level} Static"},
-        copy_files=[{"source": prev_dir, "filenames": ["WAVECAR*"]}]
+        copy_files=[
+            {"source": prev_dir, "filenames": ["CHGCAR*", "TAUCAR*", "WAVECAR*"]}
+        ]
         if prev_dir
         else None,
     )
