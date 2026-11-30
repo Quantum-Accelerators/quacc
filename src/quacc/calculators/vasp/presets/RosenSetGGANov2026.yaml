@@ -1,7 +1,7 @@
 # Last modified: 11-30-2026
 # PBE-D4 with the October 2026 VASP-recommended potentials
 inputs:
-  algo: fast
+  algo: normal
   ediff: 1.0e-6
   ediffg: -0.02
   efermi: midgap
@@ -17,7 +17,7 @@ inputs:
   lreal: false
   lwave: false
   nelm: 150
-  nelmin: 3
+  nelmin: 4
   nsw: 0
   prec: accurate
   sigma: 0.05

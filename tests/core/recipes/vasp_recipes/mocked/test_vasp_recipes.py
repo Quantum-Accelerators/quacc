@@ -2323,6 +2323,7 @@ def test_md_job_nvt(monkeypatch):
 
     parameters = output["parameters"]
 
+    assert parameters["algo"] == "fast"
     assert parameters["ibrion"] == 0
     assert parameters["potim"] == 1.0
     assert parameters["nsw"] == 1000
@@ -2343,6 +2344,7 @@ def test_md_job_npt(monkeypatch):
 
     parameters = output["parameters"]
 
+    assert parameters["algo"] == "fast"
     assert parameters["mdalgo"] == 3
     assert parameters["isif"] == 3
     assert parameters["pstress"] == 0.01
@@ -2361,9 +2363,32 @@ def test_md_job_nve(monkeypatch):
 
     parameters = output["parameters"]
 
+    assert parameters["algo"] == "fast"
     assert parameters["mdalgo"] == 1
     assert parameters["andersen_prob"] == 0.0
     assert parameters["isif"] == 2
+
+
+def test_md_job_algo(monkeypatch):
+    from quacc.calculators.vasp import Vasp
+    from quacc.utils.dicts import recursive_dict_merge
+
+    def capture_calculator(atoms, preset, calc_defaults, calc_swaps, **kwargs):
+        return Vasp(
+            atoms, preset=preset, **recursive_dict_merge(calc_defaults, calc_swaps)
+        )
+
+    monkeypatch.setattr("quacc.recipes.vasp.md.run_and_summarize", capture_calculator)
+
+    atoms = bulk("Al")
+
+    # The recipe default takes precedence over the preset's ALGO
+    calc = md_job(atoms, preset="DefaultSetMetaGGA")
+    assert calc.string_params["algo"] == "fast"
+
+    # A user-specified ALGO takes precedence over the recipe default
+    calc = md_job(atoms, preset="DefaultSetMetaGGA", algo="all")
+    assert calc.string_params["algo"] == "all"
 
 
 def test_md_job_error():

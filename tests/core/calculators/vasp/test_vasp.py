@@ -2039,13 +2039,22 @@ def test_rosen_nov2026_presets(preset, default):
     assert calc.parameters["ivdw"] == 13
     assert calc.parameters["setups"]["Cu"] == "_pv"
     assert calc.parameters["setups"]["Yb"] == "_3"
+    assert calc.parameters["nelmin"] == 4
+    assert default_calc.parameters["nelmin"] == 3
+    if preset == "RosenSetGGANov2026":
+        assert calc.parameters["algo"] == "normal"
+        assert default_calc.parameters["algo"] == "fast"
+    else:
+        assert calc.parameters["algo"] == default_calc.parameters["algo"]
     excluded = (
+        "algo",
         "ediff",
         "encut",
         "gamma",
         "ivdw",
         "kpts",
         "kspacing",
+        "nelmin",
         "setups",
         "vdw_a1",
         "vdw_a2",
