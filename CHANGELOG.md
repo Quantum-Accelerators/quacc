@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- The VASP INCAR copilot now removes `ISEARCH = 1` in the standard and aggressive modes if the final `ALGO` is not `All` (or its synonym `Conjugate`), since [ISEARCH](https://vasp.at/wiki/ISEARCH) only affects that algorithm. Previously, `ISEARCH = 1` could be written alongside a different `ALGO`, e.g. when the copilot recommended `ALGO = All` but a user-set `ALGO` was kept, or when a critical swap changed `ALGO = All` to `Normal` for `ISMEAR = -5`
 - The VASP INCAR copilot no longer warns that `gamma` should be unset when `kspacing` is also set, since `gamma` is removed in that case anyway
 - The VASP INCAR copilot now applies its "too few k-points for tetrahedron smearing" (ISMEAR = -5 → 0) and "too few k-points to parallelize over k-points" (KPAR → 1) checks when `kspacing` is set. Both checks were previously skipped for `kspacing`, so a large cell whose KSPACING mesh is 1×1×1 could still be run with ISMEAR = -5 or KPAR > 1. The number of k-points is now computed from KSPACING the same way it is for choosing the gamma-only VASP executable
 

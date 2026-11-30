@@ -131,6 +131,59 @@ def test_isearch():
     calc = Vasp(atoms, algo="all", isearch=0)
     assert calc.parameters["isearch"] == 0
 
+    calc = Vasp(atoms, algo="conjugate", isearch=1)
+    assert calc.parameters["isearch"] == 1
+
+
+def test_isearch_removed_without_algo_all(caplog):
+    atoms = bulk("Cu")
+
+    # The user-set ALGO is kept in standard mode, so the ISEARCH=1 that goes
+    # with the ALGO=All recommendation should not be applied either
+    with caplog.at_level(INFO):
+        calc = Vasp(atoms, xc="m06l", algo="fast")
+    assert calc.parameters["algo"] == "fast"
+    assert "isearch" not in calc.parameters
+    assert "ALGO was not changed from 'fast' to 'all'" in caplog.text
+    assert "ISEARCH" not in caplog.text
+    caplog.clear()
+
+    # A user-set ISEARCH=1 has no effect without ALGO=All
+    with caplog.at_level(INFO):
+        calc = Vasp(atoms, isearch=1)
+    assert "isearch" not in calc.parameters
+    assert "ISEARCH was changed from 1 to None" in caplog.text
+    assert "Reason: ISEARCH only applies when ALGO=All." in caplog.text
+    caplog.clear()
+
+    calc = Vasp(atoms, algo="fast", isearch=1)
+    assert calc.parameters["algo"] == "fast"
+    assert "isearch" not in calc.parameters
+
+    # A critical swap away from ALGO=All also drops ISEARCH
+    calc = Vasp(atoms, kpts=(2, 2, 1), ismear=-5, algo="all", isearch=1)
+    assert calc.parameters["algo"] == "normal"
+    assert "isearch" not in calc.parameters
+
+
+def test_isearch_removed_aggressive():
+    calc = Vasp(
+        bulk("Cu"),
+        kpts=(2, 2, 1),
+        ismear=-5,
+        algo="all",
+        isearch=1,
+        incar_copilot_mode="aggressive",
+    )
+    assert calc.parameters["algo"] == "normal"
+    assert "isearch" not in calc.parameters
+
+
+@pytest.mark.parametrize("mode", ["off", "critical"])
+def test_isearch_kept_off_critical(mode):
+    calc = Vasp(bulk("Cu"), algo="fast", isearch=1, incar_copilot_mode=mode)
+    assert calc.parameters["isearch"] == 1
+
 
 def test_gga_preset():
     params = {
@@ -1673,7 +1726,7 @@ def test_logging(caplog):
     with caplog.at_level(INFO):
         Vasp(atoms, nsw=0, kpts=(2, 2, 1), ismear=-5, algo="all", lmaxmix=1)
     assert "================ VASP INCAR COPILOT ================" in caplog.text
-    assert "ISEARCH: None -> 1" in caplog.text
+    assert "ISEARCH" not in caplog.text
     assert "NCORE: None ->" in caplog.text
     assert "ALGO was changed from 'all' to 'normal'" in caplog.text
     assert "LMAXMIX was not changed from 1 to 4" in caplog.text
