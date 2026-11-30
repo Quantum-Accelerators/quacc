@@ -56,17 +56,16 @@ static_job(
 
 ### Continuing from a Prior VASP Job
 
-To continue a relaxation, read the last ionic step from the previous job's `OUTCAR`. If VASP reported per-atom magnetic moments, use those converged values as the initial moments for the next job.
+To continue a relaxation, read the last ionic step from the previous job's `OUTCAR.gz`. We read `OUTCAR` instead of `CONTCAR` so we can restart from the prior job's per-atom magnetic moments, which are not stored in `CONTCAR`. If VASP reported these moments, use the converged values as the initial moments for the next job.
 
 ```python
 from pathlib import Path
 
 from ase.io import read
-from monty.os.path import zpath
 from quacc.recipes.vasp.core import relax_job
 
 prior_dir = Path("/path/to/prior/job")
-atoms = read(zpath(prior_dir / "OUTCAR"), index=-1, format="vasp-out")
+atoms = read(prior_dir / "OUTCAR.gz")
 if "magmoms" in atoms.calc.results:
     atoms.set_initial_magnetic_moments(atoms.get_magnetic_moments())
 
@@ -76,7 +75,9 @@ relax_job(
 )
 ```
 
-`zpath` also finds a compressed `OUTCAR`, such as `OUTCAR.gz`. The glob patterns copy whichever restart files are present and quacc decompresses them in the new job's working directory.
+The glob patterns copy whichever restart files are present and quacc decompresses them in the new job's working directory.
+
+Restarting from `WAVECAR` is useful for reusing converged wavefunctions between runs. However, if the k-point grid or `ENCUT` changes, VASP recommends setting `ICHARG = 1` (`icharg=1` in the recipe) and restarting from `CHGCAR` and, for meta-GGA runs, `TAUCAR` instead. See VASP's [ICHARG documentation](https://vasp.at/wiki/ICHARG) for details.
 
 Some VASP recipes take `prev_dir` in place of `copy_files` and select the files they need. For example, [quacc.recipes.vasp.core.non_scf_job][] reads `vasprun.xml` from a prior self-consistent calculation and copies its `CHGCAR` and any available `TAUCAR`. Compressed files are supported. Set `lcharg=True` on the static job so it writes the required charge density.
 
