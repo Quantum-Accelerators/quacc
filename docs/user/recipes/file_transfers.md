@@ -72,9 +72,7 @@ if "magmoms" in atoms.calc.results:
 
 relax_job(
     atoms,
-    copy_files=[
-        {"source": prior_dir, "filenames": ["WAVECAR*", "CHGCAR*", "TAUCAR*"]}
-    ],
+    copy_files=[{"source": prior_dir, "filenames": ["WAVECAR*", "CHGCAR*", "TAUCAR*"]}],
 )
 ```
 
