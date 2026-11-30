@@ -170,8 +170,10 @@ def double_relax_flow(
         only the positions (ISIF = 2) should be updated.
     relax1_kwargs
         Dictionary of custom kwargs for the first relaxation. By default, the
-        first relaxation writes a WAVECAR (`lwave=True`) that is copied to the
-        second relaxation; set `lwave=False` here to skip this.
+        first relaxation writes CHGCAR (`lcharg=True`) and WAVECAR
+        (`lwave=True`) for the second relaxation. Set either flag to False
+        here to skip writing the corresponding file. If the first relaxation
+        sets `metagga`, its TAUCAR is also copied when available.
     relax2_kwargs
         Dictionary of custom kwargs for the second relaxation.
 
@@ -180,18 +182,23 @@ def double_relax_flow(
     DoubleRelaxSchema
         Dictionary of results from each step.
     """
-    relax1_kwargs = {"lwave": True} | (relax1_kwargs or {})
+    relax1_kwargs = {"lcharg": True, "lwave": True} | (relax1_kwargs or {})
     relax2_kwargs = relax2_kwargs or {}
 
     # Run first relaxation
     summary1 = relax_job(atoms, preset=preset, relax_cell=relax_cell, **relax1_kwargs)
+
+    # Select restart files from the first relaxation using its resolved inputs.
+    filenames: list[str | Path] = ["CHGCAR*", "WAVECAR*"]
+    if summary1["parameters"].get("metagga"):
+        filenames.append("TAUCAR*")
 
     # Run second relaxation
     summary2 = relax_job(
         summary1["atoms"],
         preset=preset,
         relax_cell=relax_cell,
-        copy_files=[{"source": summary1["dir_name"], "filenames": ["WAVECAR*"]}],
+        copy_files=[{"source": summary1["dir_name"], "filenames": filenames}],
         **relax2_kwargs,
     )
 
@@ -341,7 +348,7 @@ def non_scf_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": "VASP Non-SCF"} | (additional_fields or {}),
-        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "WAVECAR*"]}]
+        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "TAUCAR*"]}]
         if prev_dir
         else None,
     )

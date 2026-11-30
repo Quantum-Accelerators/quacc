@@ -235,27 +235,46 @@ def test_doublerelax_flow(patch_metallic_taskdoc):
 
     assert double_relax_flow(atoms, relax1_kwargs={"kpts": [1, 1, 1]})
 
-    output = double_relax_flow(atoms, relax1_kwargs={"lwave": False})
+    output = double_relax_flow(atoms, relax1_kwargs={"lcharg": False, "lwave": False})
+    assert output["relax1"]["parameters"]["lcharg"] is False
     assert output["relax1"]["parameters"]["lwave"] is False
 
 
-def test_doublerelax_flow_copies_wavecar(patch_metallic_taskdoc, monkeypatch):
+@pytest.mark.parametrize(
+    ("preset", "relax1_kwargs", "expect_taucar"),
+    [
+        ("DefaultSetGGA", {}, False),
+        ("DefaultSetGGA", {"metagga": "r2scan"}, True),
+        ("DefaultSetMetaGGA", {}, True),
+    ],
+)
+def test_doublerelax_flow_copies_restart_files(
+    patch_metallic_taskdoc, monkeypatch, preset, relax1_kwargs, expect_taucar
+):
     from quacc.calculators.vasp.vasp import Vasp
 
-    def mock_run_with_wavecar(self, *args, **kwargs):
+    def mock_run_with_restart_files(self, *args, **kwargs):
         from ase.io import write
 
         write(Path(self.directory, "CONTCAR"), self.atoms)
         if self.bool_params.get("lwave"):
             Path(self.directory, "WAVECAR").write_text("wavecar")
+        if self.bool_params.get("lcharg"):
+            Path(self.directory, "CHGCAR").write_text("chgcar")
+            Path(self.directory, "TAUCAR").write_text("taucar")
         return None, None
 
-    monkeypatch.setattr(Vasp, "_run", mock_run_with_wavecar)
+    monkeypatch.setattr(Vasp, "_run", mock_run_with_restart_files)
 
     with change_settings({"GZIP_FILES": False}):
-        output = double_relax_flow(bulk("Al"))
-    assert Path(output["relax1"]["dir_name"], "WAVECAR").exists()
-    assert Path(output["relax2"]["dir_name"], "WAVECAR").exists()
+        output = double_relax_flow(
+            bulk("Al"), preset=preset, relax1_kwargs=relax1_kwargs
+        )
+    assert Path(output["relax2"]["dir_name"], "TAUCAR").exists() == expect_taucar
+    for filename in ("WAVECAR", "CHGCAR"):
+        assert (
+            Path(output["relax2"]["dir_name"], filename).read_text() == filename.lower()
+        )
 
 
 def test_ase_relax_job(patch_metallic_taskdoc):
