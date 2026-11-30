@@ -231,7 +231,8 @@ def test_doublerelax_flow(patch_metallic_taskdoc):
 
     assert double_relax_flow(atoms, relax1_kwargs={"kpts": [1, 1, 1]})
 
-    output = double_relax_flow(atoms, relax1_kwargs={"lwave": False})
+    output = double_relax_flow(atoms, relax1_kwargs={"lcharg": False, "lwave": False})
+    assert output["relax1"]["parameters"]["lcharg"] is False
     assert output["relax1"]["parameters"]["lwave"] is False
 
 
@@ -252,7 +253,7 @@ def test_doublerelax_flow_copies_restart_files(patch_metallic_taskdoc, monkeypat
     monkeypatch.setattr(Vasp, "_run", mock_run_with_restart_files)
 
     with change_settings({"GZIP_FILES": False}):
-        output = double_relax_flow(bulk("Al"), relax1_kwargs={"lcharg": True})
+        output = double_relax_flow(bulk("Al"))
     for filename in ("WAVECAR", "CHGCAR", "TAUCAR"):
         assert (
             Path(output["relax2"]["dir_name"], filename).read_text() == filename.lower()
