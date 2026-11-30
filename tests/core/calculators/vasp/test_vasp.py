@@ -742,6 +742,16 @@ def test_kspacing():
     assert calc.parameters.get("kgamma") is None
 
 
+@pytest.mark.parametrize("mode", ["standard", "aggressive"])
+def test_kspacing_gamma_no_copilot_warning(caplog, mode):
+    with change_settings({"VASP_INCAR_COPILOT_MODE": mode}), caplog.at_level(INFO):
+        calc = Vasp(bulk("Cu"), kspacing=0.1, gamma=True)
+    assert calc.parameters.get("gamma") is None
+    assert calc.kpts is None
+    assert "GAMMA was" not in caplog.text
+    assert "KPTS was" not in caplog.text
+
+
 def test_kspacing_aggressive():
     with change_settings({"VASP_INCAR_COPILOT_MODE": "aggressive"}):
         atoms = bulk("Cu")
@@ -750,6 +760,24 @@ def test_kspacing_aggressive():
 
         calc = Vasp(atoms, kspacing=100, ismear=-5)
         assert calc.parameters["ismear"] == 0
+
+
+def test_kspacing_mesh_checks():
+    # In a 20 Å cubic cell, KSPACING = 0.4 gives a 1x1x1 mesh even though it is
+    # below 0.5, whereas KSPACING = 0.1 gives a 4x4x4 mesh
+    atoms = Atoms("Cu", cell=[20, 20, 20], pbc=True)
+
+    calc = Vasp(atoms, kspacing=0.4, ismear=-5)
+    assert calc.parameters["ismear"] == 0
+
+    calc = Vasp(atoms, kspacing=0.1, ismear=-5)
+    assert calc.parameters["ismear"] == -5
+
+    calc = Vasp(atoms, kspacing=0.4, kpar=4)
+    assert calc.parameters["kpar"] == 1
+
+    calc = Vasp(atoms, kspacing=0.1, kpar=4)
+    assert calc.parameters["kpar"] == 4
 
 
 def test_magmoms(atoms_mag, atoms_nomag, atoms_nospin):
@@ -1281,8 +1309,13 @@ def test_lorbit():
     assert calc.parameters["lorbit"] == 11
 
 
-def test_dispersion():
+def test_dispersion(caplog):
     atoms = bulk("Cu")
+    with caplog.at_level(INFO):
+        get_param_swaps({"xc": "r2scan"}, atoms)
+    assert "  LASPH: None -> True" in caplog.text
+    assert "  METAGGA:" not in caplog.text
+
     calc = Vasp(atoms, xc="r2scan", ivdw=13)
     assert calc.parameters["vdw_s6"] == 1.0
     assert calc.parameters["vdw_s8"] == 0.60187490
@@ -1957,28 +1990,39 @@ def test_qmof_magmoms():
 @pytest.mark.parametrize(
     ("preset", "default"),
     [
-        ("RosenSetGGAOct2026", "DefaultSetGGA"),
-        ("RosenSetMetaGGAOct2026", "DefaultSetMetaGGA"),
-        ("RosenSetHybridOct2026", "DefaultSetHybrid"),
+        ("RosenSetGGANov2026", "DefaultSetGGA"),
+        ("RosenSetMetaGGANov2026", "DefaultSetMetaGGA"),
+        ("RosenSetHybridNov2026", "DefaultSetHybrid"),
     ],
 )
-def test_rosen_oct2026_presets(preset, default):
+def test_rosen_nov2026_presets(preset, default):
     atoms = bulk("Cu")
     calc = Vasp(atoms, preset=preset)
     default_calc = Vasp(atoms, preset=default)
     assert calc.parameters["ediff"] == 1e-6
     assert default_calc.parameters["ediff"] == 1e-5
     assert calc.parameters["encut"] == 650
-    assert calc.parameters["gamma"] is True
+    assert calc.parameters["kspacing"] == 0.25
+    assert calc.kpts is None
     assert calc.parameters["ivdw"] == 13
     assert calc.parameters["setups"]["Cu"] == "_pv"
     assert calc.parameters["setups"]["Yb"] == "_3"
+    assert calc.parameters["nelmin"] == 4
+    assert default_calc.parameters["nelmin"] == 3
+    if preset == "RosenSetGGANov2026":
+        assert calc.parameters["algo"] == "normal"
+        assert default_calc.parameters["algo"] == "fast"
+    else:
+        assert calc.parameters["algo"] == default_calc.parameters["algo"]
     excluded = (
+        "algo",
         "ediff",
         "encut",
         "gamma",
         "ivdw",
         "kpts",
+        "kspacing",
+        "nelmin",
         "setups",
         "vdw_a1",
         "vdw_a2",
@@ -2049,20 +2093,33 @@ def test_vasp_recommended_gw_oct2026_setups(
 
 
 @pytest.mark.parametrize(
-    "preset", ["RosenSetGGAOct2026", "RosenSetMetaGGAOct2026", "RosenSetHybridOct2026"]
+    "preset", ["RosenSetGGANov2026", "RosenSetMetaGGANov2026", "RosenSetHybridNov2026"]
 )
-def test_rosen_oct2026_gamma_and_overrides(preset):
-    # bcc Fe exposes the centering difference hidden by the fcc Cu test.
+def test_rosen_nov2026_kpts_and_overrides(caplog, preset):
     atoms = bulk("Fe")
-    calc = Vasp(atoms, preset=preset)
-    assert calc.parameters["gamma"] is True
+    with caplog.at_level(INFO):
+        calc = Vasp(atoms, preset=preset)
+    assert calc.parameters["kspacing"] == 0.25
+    assert calc.parameters.get("gamma") is None
+    assert calc.kpts is None
+    assert "GAMMA was" not in caplog.text
+
+    # User-provided k-points replace KSPACING. The preset no longer forces
+    # Gamma-centering, so bcc Fe gets pymatgen's default (Monkhorst-Pack) grid.
+    calc = Vasp(atoms, preset=preset, pmg_kpts={"kppvol": 100})
+    assert "kspacing" not in calc.parameters
+    assert calc.parameters["gamma"] is False
     assert len(calc.kpts) == 3
     assert all(k > 0 for k in calc.kpts)
 
     calc = Vasp(atoms, preset=preset, ediff=1e-8, encut=800, kpts=[1, 1, 1])
     assert calc.parameters["ediff"] == 1e-8
     assert calc.parameters["encut"] == 800
+    assert "kspacing" not in calc.parameters
     assert calc.kpts == [1, 1, 1]
 
-    calc = Vasp(atoms, preset=preset, gamma=False)
-    assert calc.parameters["gamma"] is False
+    calc = Vasp(atoms, preset=preset, kspacing=0.5)
+    assert calc.parameters["kspacing"] == 0.5
+
+    calc = Vasp(atoms, preset=preset, pmg_kpts={"kppvol": 100}, gamma=True)
+    assert calc.parameters["gamma"] is True

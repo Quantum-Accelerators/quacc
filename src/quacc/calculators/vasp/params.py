@@ -16,7 +16,7 @@ from pymatgen.io.ase import AseAtomsAdaptor
 
 from quacc.atoms.core import check_is_metal
 from quacc.calculators.vasp.io import get_setup_suffix
-from quacc.utils.kpts import convert_pmg_kpts
+from quacc.utils.kpts import convert_pmg_kpts, kspacing_to_kpts
 
 has_atomate2 = bool(find_spec("atomate2"))
 
@@ -119,6 +119,12 @@ def get_param_swaps(
         The updated user-provided calculator parameters.
     """
     report = CopilotReport()
+    if incar_copilot_mode.lower() not in {"off", "critical"} and user_calc_params.get(
+        "kspacing"
+    ):
+        # `remove_unused_flags` will drop these when KSPACING is set, so don't
+        # report them as recommended changes that were left unapplied.
+        user_calc_params = user_calc_params | {"gamma": None, "kpts": None}
     is_metal = check_is_metal(input_atoms)
     calc = Vasp_(**remove_unused_flags(user_calc_params))
     change_reasons: dict[str, str] = {}
@@ -235,11 +241,15 @@ def get_param_swaps(
                 "LORBIT=11 is recommended for spin-polarized calculations.", lorbit=11
             )
 
-        if (
-            calc.parameters.get("ismear", 1) == -5
-            and (calc.kpts is not None and np.prod(calc.kpts) < 4)
-            and calc.parameters.get("kspacing", None) is None
-        ):
+        # Number of k-points in the mesh, including the one VASP will generate
+        # from KSPACING
+        n_kpts: np.number | None
+        if kspacing := calc.parameters.get("kspacing"):
+            n_kpts = np.prod(kspacing_to_kpts(kspacing, input_atoms))
+        else:
+            n_kpts = np.prod(calc.kpts) if calc.kpts is not None else None
+
+        if calc.parameters.get("ismear", 1) == -5 and n_kpts is not None and n_kpts < 4:
             recommend("There are too few k-points for tetrahedron smearing.", ismear=0)
 
         if (
@@ -290,11 +300,8 @@ def get_param_swaps(
 
         if (
             calc.parameters.get("kpar")
-            and (
-                calc.kpts is not None
-                and calc.parameters.get("kpar", 1) > np.prod(calc.kpts)
-            )
-            and calc.float_params.get("kspacing") is None
+            and n_kpts is not None
+            and calc.parameters.get("kpar", 1) > n_kpts
         ):
             recommend(
                 "There are too few k-points to parallelize over k-points.", kpar=1
@@ -420,7 +427,8 @@ def get_param_swaps(
             change_reasons.get(k, "General INCAR compatibility rule was applied."),
         )
         for k in sorted(new_parameters)
-        if _params_differ(user_calc_params.get(k), new_parameters[k])
+        if k in change_reasons
+        and _params_differ(user_calc_params.get(k), new_parameters[k])
     ]
 
     overridden_user_params = {
