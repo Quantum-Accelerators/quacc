@@ -147,7 +147,7 @@ def _relax_restart_files(
     prev_dir: SourceDirectory, parameters: dict[str, Any]
 ) -> CopyFiles:
     """Select restart files from the first relaxation using its resolved inputs."""
-    filenames = ["CHGCAR*", "WAVECAR*"]
+    filenames: list[str | Path] = ["CHGCAR*", "WAVECAR*"]
     if parameters.get("metagga"):
         filenames.append("TAUCAR*")
     return [{"source": prev_dir, "filenames": filenames}]
