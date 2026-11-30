@@ -8,10 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
+- The `DefaultSetMetaGGA` and `RosenSetMetaGGANov2026` VASP presets now set the r2SCAN-D4 damping parameters (`VDW_S6 = 1.0`, `VDW_S8 = 0.60187490`, `VDW_A1 = 0.51559235`, `VDW_A2 = 5.77342911`) explicitly instead of relying on the INCAR copilot to add them
 - The VASP INCAR copilot now recommends a Gamma-centered k-point mesh (`gamma=True`, or `KGAMMA = .TRUE.` with `KSPACING`) for the tetrahedron methods (`ISMEAR = -4, -5, -14, -15`) when the mesh would otherwise be Monkhorst-Pack with an even subdivision, following the [VASP Wiki](https://vasp.at/wiki/ISMEAR)
 
 ### Changed
 
+- The VASP INCAR copilot no longer sets HSE06-D4 damping parameters for hybrid calculations with `IVDW = 13`. VASP passes the functional name to DFT-D4, which [selects the parameters itself](https://vasp.at/wiki/DFT-D4)
 - The VASP INCAR copilot no longer resets `NCORE`/`NPAR` to 1 for hybrid functionals, `LRPA`, `LEPSILON`, or `IBRION = 5-8`, since the VASP Wiki does not list these as incompatible. A user-set `NCORE`/`NPAR` is now kept for these jobs, which also get the default `NCORE`
 - The VASP INCAR copilot no longer switches `ISMEAR = -5` to `0` whenever `KSPACING > 0.5`. That check was redundant with the "too few k-points for tetrahedron smearing" check, which counts the KSPACING mesh, and it replaced a user-set `ISMEAR = -5` even when the mesh was dense
 
