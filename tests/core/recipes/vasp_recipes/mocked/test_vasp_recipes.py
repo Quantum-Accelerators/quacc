@@ -125,7 +125,8 @@ def test_static_job(patch_metallic_taskdoc):
 
     output = static_job(atoms)
     assert output["structure_metadata"]["nsites"] == len(atoms)
-    assert "isym" not in output["parameters"]
+    assert output["parameters"]["isym"] == 0
+    assert output["parameters"]["symprec"] == 1e-6
     assert output["parameters"]["nsw"] == 0
     assert output["parameters"]["lwave"] is True
     assert output["parameters"]["encut"] == 520
@@ -159,6 +160,7 @@ def test_relax_job(patch_metallic_taskdoc):
     output = relax_job(atoms, relax_cell=True)
     assert output["structure_metadata"]["nsites"] == len(atoms)
     assert output["parameters"]["isym"] == 0
+    assert output["parameters"]["symprec"] == 1e-6
     assert output["parameters"]["nsw"] > 0
     assert output["parameters"]["isif"] == 3
     assert output["parameters"]["lwave"] is False
@@ -404,6 +406,8 @@ def test_slab_static_job(patch_metallic_taskdoc):
 
     output = slab_static_job(atoms)
     assert output["structure_metadata"]["nsites"] == len(atoms)
+    assert output["parameters"]["isym"] == 0
+    assert output["parameters"]["symprec"] == 1e-6
     assert output["parameters"]["idipol"] == 3
     assert output["parameters"]["nsw"] == 0
     assert output["parameters"]["lvhar"] is True
@@ -433,6 +437,7 @@ def test_slab_relax_job(patch_metallic_taskdoc):
     assert output["parameters"]["isif"] == 2
     assert output["parameters"]["nsw"] > 0
     assert output["parameters"]["isym"] == 0
+    assert output["parameters"]["symprec"] == 1e-6
     assert output["parameters"]["lwave"] is False
     assert output["parameters"]["encut"] == 520
 

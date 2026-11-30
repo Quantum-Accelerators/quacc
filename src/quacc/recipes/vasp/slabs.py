@@ -61,6 +61,7 @@ def static_job(
     """
     calc_defaults = {
         "auto_dipole": True,
+        "isym": 0,
         "laechg": True,
         "lcharg": True,
         "lreal": False,
@@ -71,6 +72,7 @@ def static_job(
         "pmg_kpts": {"length_densities": kpts_length_densities}
         if kpts_length_densities
         else None,
+        "symprec": 1e-6,
     }
     return run_and_summarize(
         atoms,
@@ -135,7 +137,7 @@ def relax_job(
         "pmg_kpts": {"length_densities": kpts_length_densities}
         if kpts_length_densities
         else None,
-        "symprec": 1e-8,
+        "symprec": 1e-6,
     }
     return run_and_summarize(
         atoms,

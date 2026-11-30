@@ -69,12 +69,14 @@ def static_job(
         See the type-hint for the data structure.
     """
     calc_defaults = {
+        "isym": 0,
         "laechg": True,
         "lcharg": True,
         "lreal": False,
         "lwave": True,
         "nedos": 3001,
         "nsw": 0,
+        "symprec": 1e-6,
     }
     return run_and_summarize(
         atoms,
