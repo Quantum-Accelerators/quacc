@@ -1256,6 +1256,23 @@ def test_ncore_aggressive():
 
 
 @pytest.mark.parametrize("mode", ["critical", "standard", "aggressive"])
+def test_tetrahedron_too_few_kpts_sets_sigma(mode):
+    atoms = bulk("Si")
+
+    calc = Vasp(atoms, ismear=-5, kpts=(1, 1, 1), incar_copilot_mode=mode)
+    assert calc.parameters["ismear"] == 0
+    assert calc.parameters["sigma"] == 0.05
+
+    calc = Vasp(atoms, ismear=-5, sigma=0.2, kpts=(1, 1, 1), incar_copilot_mode=mode)
+    assert calc.parameters["ismear"] == 0
+    assert calc.parameters["sigma"] == 0.05
+
+    calc = Vasp(atoms, ismear=-5, sigma=0.01, kpts=(1, 1, 1), incar_copilot_mode=mode)
+    assert calc.parameters["ismear"] == 0
+    assert calc.parameters["sigma"] == 0.01
+
+
+@pytest.mark.parametrize("mode", ["critical", "standard", "aggressive"])
 def test_default_ncore(monkeypatch, mode):
     monkeypatch.setattr(
         "quacc.calculators.vasp.params.psutil.cpu_count", lambda logical=False: 16

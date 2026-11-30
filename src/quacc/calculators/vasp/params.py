@@ -253,6 +253,10 @@ def get_param_swaps(
 
         if calc.parameters.get("ismear", 1) == -5 and n_kpts is not None and n_kpts < 4:
             recommend("There are too few k-points for tetrahedron smearing.", ismear=0)
+            # The general SIGMA rule has already run, so apply it here too.
+            # Otherwise, an unset SIGMA falls back to VASP's default of 0.2 eV.
+            if (sigma := calc.parameters.get("sigma")) is None or sigma > 0.05:
+                recommend("SIGMA should be <=0.05 when ISMEAR=0.", sigma=0.05)
 
         if (
             calc.parameters.get("kspacing", 0.5) > 0.5
