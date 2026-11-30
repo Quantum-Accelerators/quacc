@@ -276,7 +276,9 @@ jobs:
           activate-environment: quacc-env
 
       - name: Install conda packages
-        run: conda install -c conda-forge dftbplus
+        run: |
+          conda create -y -p "$RUNNER_TEMP/dftbplus" -c conda-forge dftbplus=26.1
+          ln -s "$RUNNER_TEMP/dftbplus/bin/dftb+" "$CONDA_PREFIX/bin/dftb+"
 
       - name: Install build dependencies for h5py and tblite
         run: sudo apt-get update && sudo apt-get install -y libhdf5-dev liblapack-dev pkg-config
