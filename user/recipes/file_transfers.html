@@ -657,6 +657,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#continuing-from-a-prior-vasp-job" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Continuing from a Prior VASP Job
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -6325,6 +6336,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#continuing-from-a-prior-vasp-job" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Continuing from a Prior VASP Job
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -6496,6 +6518,31 @@
 </span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>    <span class="n">results1</span><span class="p">[</span><span class="s2">"atoms"</span><span class="p">],</span>
 </span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>    <span class="n">copy_files</span><span class="o">=</span><span class="p">[{</span><span class="s2">"source"</span><span class="p">:</span> <span class="n">results1</span><span class="p">[</span><span class="s2">"dir_name"</span><span class="p">],</span> <span class="s2">"filenames"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"CHGCAR.gz"</span><span class="p">]}],</span>
 </span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="p">)</span>
+</span></code></pre></div>
+<h3 id="continuing-from-a-prior-vasp-job">Continuing from a Prior VASP Job<a class="headerlink" href="#continuing-from-a-prior-vasp-job" title="Permanent link">&para;</a></h3>
+<p>To continue a relaxation, read the last ionic step from the previous job's <code>OUTCAR.gz</code>. We read the <code>OUTCAR</code> instead of the <code>CONTCAR</code> so we can set the initial magnetic moments to the prior job's converged per-atom magnetic moments, which are not stored in <code>CONTCAR</code>. If VASP reported these moments, the example below carries them forward to the next job.</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">ase.io</span><span class="w"> </span><span class="kn">import</span> <span class="n">read</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">quacc.recipes.vasp.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">relax_job</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="n">prev_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"/path/to/prior/job"</span><span class="p">)</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="n">atoms</span> <span class="o">=</span> <span class="n">read</span><span class="p">(</span><span class="n">prev_dir</span> <span class="o">/</span> <span class="s2">"OUTCAR.gz"</span><span class="p">)</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="k">if</span> <span class="s2">"magmoms"</span> <span class="ow">in</span> <span class="n">atoms</span><span class="o">.</span><span class="n">calc</span><span class="o">.</span><span class="n">results</span><span class="p">:</span>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>    <span class="n">atoms</span><span class="o">.</span><span class="n">set_initial_magnetic_moments</span><span class="p">(</span><span class="n">atoms</span><span class="o">.</span><span class="n">get_magnetic_moments</span><span class="p">())</span>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="n">relax_job</span><span class="p">(</span>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>    <span class="n">atoms</span><span class="p">,</span>
+</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>    <span class="n">copy_files</span><span class="o">=</span><span class="p">[{</span><span class="s2">"source"</span><span class="p">:</span> <span class="n">prev_dir</span><span class="p">,</span> <span class="s2">"filenames"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"WAVECAR*"</span><span class="p">,</span> <span class="s2">"CHGCAR*"</span><span class="p">,</span> <span class="s2">"TAUCAR*"</span><span class="p">]}],</span>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="p">)</span>
+</span></code></pre></div>
+<p>Restarting from <code>WAVECAR</code> is useful for reusing converged wavefunctions between runs. However, if the k-point grid or <code>ENCUT</code> changes, VASP recommends setting <code>ICHARG = 1</code> (<code>icharg=1</code> in the recipe) and restarting from <code>CHGCAR</code> and, for meta-GGA runs, <code>TAUCAR</code> instead. See VASP's <a href="https://vasp.at/wiki/ICHARG">ICHARG documentation</a> for details.</p>
+<p>Some VASP recipes take <code>prev_dir</code> in place of <code>copy_files</code> and select the files they need. For example, <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;non_scf_job&lt;/span&gt;" href="../../reference/quacc/recipes/vasp/core.html#quacc.recipes.vasp.core.non_scf_job">quacc.recipes.vasp.core.non_scf_job</a> reads <code>vasprun.xml</code> from a prior self-consistent calculation and copies its <code>CHGCAR</code> and any available <code>TAUCAR</code>. Compressed files are supported. The static job writes the required charge density by default.</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">ase.build</span><span class="w"> </span><span class="kn">import</span> <span class="n">bulk</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">quacc.recipes.vasp.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">non_scf_job</span><span class="p">,</span> <span class="n">static_job</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">scf</span> <span class="o">=</span> <span class="n">static_job</span><span class="p">(</span><span class="n">bulk</span><span class="p">(</span><span class="s2">"Cu"</span><span class="p">))</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="n">non_scf_job</span><span class="p">(</span><span class="n">scf</span><span class="p">[</span><span class="s2">"atoms"</span><span class="p">],</span> <span class="n">prev_dir</span><span class="o">=</span><span class="n">scf</span><span class="p">[</span><span class="s2">"dir_name"</span><span class="p">])</span>
 </span></code></pre></div>
 <h2 id="non-local-file-transfers">Non-Local File Transfers<a class="headerlink" href="#non-local-file-transfers" title="Permanent link">&para;</a></h2>
 <p>If using quacc across distributed computing environments, there may not be a guarantee that the file you wish to transfer is even on the same machine as your current job. In this scenario, the best approach is to create a dedicated file staging area on your machine of choice where you can store files you wish to transfer.</p>
