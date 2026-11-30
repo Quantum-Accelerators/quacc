@@ -235,7 +235,17 @@ def test_doublerelax_flow(patch_metallic_taskdoc):
     assert output["relax1"]["parameters"]["lwave"] is False
 
 
-def test_doublerelax_flow_copies_restart_files(patch_metallic_taskdoc, monkeypatch):
+@pytest.mark.parametrize(
+    ("preset", "relax1_kwargs", "expect_taucar"),
+    [
+        ("DefaultSetGGA", {}, False),
+        ("DefaultSetGGA", {"metagga": "r2scan"}, True),
+        ("DefaultSetMetaGGA", {}, True),
+    ],
+)
+def test_doublerelax_flow_copies_restart_files(
+    patch_metallic_taskdoc, monkeypatch, preset, relax1_kwargs, expect_taucar
+):
     from quacc.calculators.vasp.vasp import Vasp
 
     def mock_run_with_restart_files(self, *args, **kwargs):
@@ -252,8 +262,11 @@ def test_doublerelax_flow_copies_restart_files(patch_metallic_taskdoc, monkeypat
     monkeypatch.setattr(Vasp, "_run", mock_run_with_restart_files)
 
     with change_settings({"GZIP_FILES": False}):
-        output = double_relax_flow(bulk("Al"))
-    for filename in ("WAVECAR", "CHGCAR", "TAUCAR"):
+        output = double_relax_flow(
+            bulk("Al"), preset=preset, relax1_kwargs=relax1_kwargs
+        )
+    assert Path(output["relax2"]["dir_name"], "TAUCAR").exists() == expect_taucar
+    for filename in ("WAVECAR", "CHGCAR"):
         assert (
             Path(output["relax2"]["dir_name"], filename).read_text() == filename.lower()
         )
