@@ -6584,28 +6584,13 @@
 <a href="#quacc.recipes.common.eos.eos_flow" class="headerlink" title="Permanent link">&para;</a></h2>
 <div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">eos_flow</span><span class="p">(</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">atoms</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;ase.atoms.Atoms&lt;/code&gt;" href="https://docs.ase-lib.org/ase/atoms.html#ase.Atoms">Atoms</a></span><span class="p">,</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">relax_job</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;collections.abc.Callable&lt;/code&gt;" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a></span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-attribute-name&quot;&gt;Schema&lt;/span&gt;
-
-
-  &lt;span class=&quot;doc doc-labels&quot;&gt;
-      &lt;small class=&quot;doc doc-label doc-label-module-attribute&quot;&gt;&lt;code&gt;module-attribute&lt;/code&gt;&lt;/small&gt;
-  &lt;/span&gt; (&lt;code&gt;quacc.recipes.common.eos.Schema&lt;/code&gt;)" href="#quacc.recipes.common.eos.Schema">Schema</a></span><span class="p">],</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">static_job</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;collections.abc.Callable&lt;/code&gt;" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a></span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-attribute-name&quot;&gt;Schema&lt;/span&gt;
-
-
-  &lt;span class=&quot;doc doc-labels&quot;&gt;
-      &lt;small class=&quot;doc doc-label doc-label-module-attribute&quot;&gt;&lt;code&gt;module-attribute&lt;/code&gt;&lt;/small&gt;
-  &lt;/span&gt; (&lt;code&gt;quacc.recipes.common.eos.Schema&lt;/code&gt;)" href="#quacc.recipes.common.eos.Schema">Schema</a></span><span class="p">],</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">relax_job</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;collections.abc.Callable&lt;/code&gt;" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a></span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n"><span title="quacc.recipes.common.eos.eos_flow[Schema]">Schema</span></span><span class="p">],</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">static_job</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;collections.abc.Callable&lt;/code&gt;" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a></span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n"><span title="quacc.recipes.common.eos.eos_flow[Schema]">Schema</span></span><span class="p">],</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">pre_relax</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">run_static</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">strain_kwargs</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#dict">dict</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;typing.Any&lt;/code&gt;" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">include_undeformed</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;EOSSchema&lt;/span&gt; (&lt;code&gt;quacc.types.EOSSchema&lt;/code&gt;)" href="../../types.html#quacc.types.EOSSchema">EOSSchema</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-attribute-name&quot;&gt;Schema&lt;/span&gt;
-
-
-  &lt;span class=&quot;doc doc-labels&quot;&gt;
-      &lt;small class=&quot;doc doc-label doc-label-module-attribute&quot;&gt;&lt;code&gt;module-attribute&lt;/code&gt;&lt;/small&gt;
-  &lt;/span&gt; (&lt;code&gt;quacc.recipes.common.eos.Schema&lt;/code&gt;)" href="#quacc.recipes.common.eos.Schema">Schema</a></span><span class="p">]</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;EOSSchema&lt;/span&gt; (&lt;code&gt;quacc.types.EOSSchema&lt;/code&gt;)" href="../../types.html#quacc.types.EOSSchema">EOSSchema</a></span><span class="p">[</span><span class="n"><span title="quacc.recipes.common.eos.eos_flow[Schema]">Schema</span></span><span class="p">]</span>
 </span></code></pre></div>
 
     <div class="doc doc-contents ">
@@ -6625,12 +6610,7 @@
         </li>
         <li class="doc-section-item field-body">
             <b><code>relax_job</code></b>
-              (<code><a class="autorefs autorefs-external" title="&lt;code&gt;collections.abc.Callable&lt;/code&gt;" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a>[..., <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-attribute-name&quot;&gt;Schema&lt;/span&gt;
-
-
-  &lt;span class=&quot;doc doc-labels&quot;&gt;
-      &lt;small class=&quot;doc doc-label doc-label-module-attribute&quot;&gt;&lt;code&gt;module-attribute&lt;/code&gt;&lt;/small&gt;
-  &lt;/span&gt; (&lt;code&gt;quacc.recipes.common.eos.Schema&lt;/code&gt;)" href="#quacc.recipes.common.eos.Schema">Schema</a>]</code>)
+              (<code><a class="autorefs autorefs-external" title="&lt;code&gt;collections.abc.Callable&lt;/code&gt;" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a>[..., <span title="quacc.recipes.common.eos.eos_flow[Schema]">Schema</span>]</code>)
           –
           <div class="doc-md-description">
             <p>The relaxation function. Pass one with <code>relax_cell=True</code> to relax the
@@ -6639,12 +6619,7 @@ bulk cell in <code>pre_relax</code>.</p>
         </li>
         <li class="doc-section-item field-body">
             <b><code>static_job</code></b>
-              (<code><a class="autorefs autorefs-external" title="&lt;code&gt;collections.abc.Callable&lt;/code&gt;" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a>[..., <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-attribute-name&quot;&gt;Schema&lt;/span&gt;
-
-
-  &lt;span class=&quot;doc doc-labels&quot;&gt;
-      &lt;small class=&quot;doc doc-label doc-label-module-attribute&quot;&gt;&lt;code&gt;module-attribute&lt;/code&gt;&lt;/small&gt;
-  &lt;/span&gt; (&lt;code&gt;quacc.recipes.common.eos.Schema&lt;/code&gt;)" href="#quacc.recipes.common.eos.Schema">Schema</a>]</code>)
+              (<code><a class="autorefs autorefs-external" title="&lt;code&gt;collections.abc.Callable&lt;/code&gt;" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a>[..., <span title="quacc.recipes.common.eos.eos_flow[Schema]">Schema</span>]</code>)
           –
           <div class="doc-md-description">
             <p>The static function.</p>
@@ -6769,7 +6744,7 @@ the fit. See <a class="autorefs autorefs-internal" title="&lt;span class=&quot;d
 <span class="normal"><a href="#quacc.recipes.common.eos.eos_flow--source--__codelineno-0-76">76</a></span>
 <span class="normal"><a href="#quacc.recipes.common.eos.eos_flow--source--__codelineno-0-77">77</a></span>
 <span class="normal"><a href="#quacc.recipes.common.eos.eos_flow--source--__codelineno-0-78">78</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="quacc.recipes.common.eos.eos_flow--source--__span-0-23"><a id="quacc.recipes.common.eos.eos_flow--source--__codelineno-0-23" name="quacc.recipes.common.eos.eos_flow--source--__codelineno-0-23"></a><span class="nd">@flow</span>
-</span><span id="quacc.recipes.common.eos.eos_flow--source--__span-0-24"><a id="quacc.recipes.common.eos.eos_flow--source--__codelineno-0-24" name="quacc.recipes.common.eos.eos_flow--source--__codelineno-0-24"></a><span class="k">def</span><span class="w"> </span><span class="nf">eos_flow</span><span class="p">(</span>
+</span><span id="quacc.recipes.common.eos.eos_flow--source--__span-0-24"><a id="quacc.recipes.common.eos.eos_flow--source--__codelineno-0-24" name="quacc.recipes.common.eos.eos_flow--source--__codelineno-0-24"></a><span class="k">def</span><span class="w"> </span><span class="nf">eos_flow</span><span class="p">[</span><span class="n">Schema</span><span class="p">:</span> <span class="n">RunSchema</span><span class="p">](</span>
 </span><span id="quacc.recipes.common.eos.eos_flow--source--__span-0-25"><a id="quacc.recipes.common.eos.eos_flow--source--__codelineno-0-25" name="quacc.recipes.common.eos.eos_flow--source--__codelineno-0-25"></a>    <span class="n">atoms</span><span class="p">:</span> <span class="n">Atoms</span><span class="p">,</span>
 </span><span id="quacc.recipes.common.eos.eos_flow--source--__span-0-26"><a id="quacc.recipes.common.eos.eos_flow--source--__codelineno-0-26" name="quacc.recipes.common.eos.eos_flow--source--__codelineno-0-26"></a>    <span class="n">relax_job</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Schema</span><span class="p">],</span>
 </span><span id="quacc.recipes.common.eos.eos_flow--source--__span-0-27"><a id="quacc.recipes.common.eos.eos_flow--source--__codelineno-0-27" name="quacc.recipes.common.eos.eos_flow--source--__codelineno-0-27"></a>    <span class="n">static_job</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Schema</span><span class="p">],</span>
@@ -6840,26 +6815,11 @@ the fit. See <a class="autorefs autorefs-internal" title="&lt;span class=&quot;d
 <a href="#quacc.recipes.common.eos.eos_subflow" class="headerlink" title="Permanent link">&para;</a></h2>
 <div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">eos_subflow</span><span class="p">(</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">undeformed_result</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;RunSchema&lt;/span&gt; (&lt;code&gt;quacc.types.RunSchema&lt;/code&gt;)" href="../../types.html#quacc.types.RunSchema">RunSchema</a></span><span class="p">,</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">relax_job</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;collections.abc.Callable&lt;/code&gt;" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a></span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-attribute-name&quot;&gt;Schema&lt;/span&gt;
-
-
-  &lt;span class=&quot;doc doc-labels&quot;&gt;
-      &lt;small class=&quot;doc doc-label doc-label-module-attribute&quot;&gt;&lt;code&gt;module-attribute&lt;/code&gt;&lt;/small&gt;
-  &lt;/span&gt; (&lt;code&gt;quacc.recipes.common.eos.Schema&lt;/code&gt;)" href="#quacc.recipes.common.eos.Schema">Schema</a></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">static_job</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;collections.abc.Callable&lt;/code&gt;" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a></span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-attribute-name&quot;&gt;Schema&lt;/span&gt;
-
-
-  &lt;span class=&quot;doc doc-labels&quot;&gt;
-      &lt;small class=&quot;doc doc-label doc-label-module-attribute&quot;&gt;&lt;code&gt;module-attribute&lt;/code&gt;&lt;/small&gt;
-  &lt;/span&gt; (&lt;code&gt;quacc.recipes.common.eos.Schema&lt;/code&gt;)" href="#quacc.recipes.common.eos.Schema">Schema</a></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">relax_job</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;collections.abc.Callable&lt;/code&gt;" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a></span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n"><span title="quacc.recipes.common.eos.eos_subflow[Schema]">Schema</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">static_job</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;collections.abc.Callable&lt;/code&gt;" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a></span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n"><span title="quacc.recipes.common.eos.eos_subflow[Schema]">Schema</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">strain_kwargs</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#dict">dict</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;typing.Any&lt;/code&gt;" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">include_undeformed</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;EOSSchema&lt;/span&gt; (&lt;code&gt;quacc.types.EOSSchema&lt;/code&gt;)" href="../../types.html#quacc.types.EOSSchema">EOSSchema</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-attribute-name&quot;&gt;Schema&lt;/span&gt;
-
-
-  &lt;span class=&quot;doc doc-labels&quot;&gt;
-      &lt;small class=&quot;doc doc-label doc-label-module-attribute&quot;&gt;&lt;code&gt;module-attribute&lt;/code&gt;&lt;/small&gt;
-  &lt;/span&gt; (&lt;code&gt;quacc.recipes.common.eos.Schema&lt;/code&gt;)" href="#quacc.recipes.common.eos.Schema">Schema</a></span><span class="p">]</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;EOSSchema&lt;/span&gt; (&lt;code&gt;quacc.types.EOSSchema&lt;/code&gt;)" href="../../types.html#quacc.types.EOSSchema">EOSSchema</a></span><span class="p">[</span><span class="n"><span title="quacc.recipes.common.eos.eos_subflow[Schema]">Schema</span></span><span class="p">]</span>
 </span></code></pre></div>
 
     <div class="doc doc-contents ">
@@ -6902,12 +6862,7 @@ which is only exact when symmetry fixes all atomic positions (e.g. fcc metals).<
         </li>
         <li class="doc-section-item field-body">
             <b><code>relax_job</code></b>
-              (<code><a class="autorefs autorefs-external" title="&lt;code&gt;collections.abc.Callable&lt;/code&gt;" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a>[..., <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-attribute-name&quot;&gt;Schema&lt;/span&gt;
-
-
-  &lt;span class=&quot;doc doc-labels&quot;&gt;
-      &lt;small class=&quot;doc doc-label doc-label-module-attribute&quot;&gt;&lt;code&gt;module-attribute&lt;/code&gt;&lt;/small&gt;
-  &lt;/span&gt; (&lt;code&gt;quacc.recipes.common.eos.Schema&lt;/code&gt;)" href="#quacc.recipes.common.eos.Schema">Schema</a>] | None</code>, default:
+              (<code><a class="autorefs autorefs-external" title="&lt;code&gt;collections.abc.Callable&lt;/code&gt;" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a>[..., <span title="quacc.recipes.common.eos.eos_subflow[Schema]">Schema</span>] | None</code>, default:
                   <code>None</code>
 )
           –
@@ -6918,12 +6873,7 @@ called with <code>relax_cell=False</code>, so only the atomic positions relax.</
         </li>
         <li class="doc-section-item field-body">
             <b><code>static_job</code></b>
-              (<code><a class="autorefs autorefs-external" title="&lt;code&gt;collections.abc.Callable&lt;/code&gt;" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a>[..., <a class="autorefs autorefs-internal" title="&lt;span class=&quot;doc doc-object-name doc-attribute-name&quot;&gt;Schema&lt;/span&gt;
-
-
-  &lt;span class=&quot;doc doc-labels&quot;&gt;
-      &lt;small class=&quot;doc doc-label doc-label-module-attribute&quot;&gt;&lt;code&gt;module-attribute&lt;/code&gt;&lt;/small&gt;
-  &lt;/span&gt; (&lt;code&gt;quacc.recipes.common.eos.Schema&lt;/code&gt;)" href="#quacc.recipes.common.eos.Schema">Schema</a>] | None</code>, default:
+              (<code><a class="autorefs autorefs-external" title="&lt;code&gt;collections.abc.Callable&lt;/code&gt;" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable">Callable</a>[..., <span title="quacc.recipes.common.eos.eos_subflow[Schema]">Schema</span>] | None</code>, default:
                   <code>None</code>
 )
           –
@@ -7068,7 +7018,7 @@ See the return type-hint for the data structure.</p>
 <span class="normal"><a href="#quacc.recipes.common.eos.eos_subflow--source--__codelineno-0-170">170</a></span>
 <span class="normal"><a href="#quacc.recipes.common.eos.eos_subflow--source--__codelineno-0-171">171</a></span>
 <span class="normal"><a href="#quacc.recipes.common.eos.eos_subflow--source--__codelineno-0-172">172</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="quacc.recipes.common.eos.eos_subflow--source--__span-0-81"><a id="quacc.recipes.common.eos.eos_subflow--source--__codelineno-0-81" name="quacc.recipes.common.eos.eos_subflow--source--__codelineno-0-81"></a><span class="nd">@subflow</span>
-</span><span id="quacc.recipes.common.eos.eos_subflow--source--__span-0-82"><a id="quacc.recipes.common.eos.eos_subflow--source--__codelineno-0-82" name="quacc.recipes.common.eos.eos_subflow--source--__codelineno-0-82"></a><span class="k">def</span><span class="w"> </span><span class="nf">eos_subflow</span><span class="p">(</span>
+</span><span id="quacc.recipes.common.eos.eos_subflow--source--__span-0-82"><a id="quacc.recipes.common.eos.eos_subflow--source--__codelineno-0-82" name="quacc.recipes.common.eos.eos_subflow--source--__codelineno-0-82"></a><span class="k">def</span><span class="w"> </span><span class="nf">eos_subflow</span><span class="p">[</span><span class="n">Schema</span><span class="p">:</span> <span class="n">RunSchema</span><span class="p">](</span>
 </span><span id="quacc.recipes.common.eos.eos_subflow--source--__span-0-83"><a id="quacc.recipes.common.eos.eos_subflow--source--__codelineno-0-83" name="quacc.recipes.common.eos.eos_subflow--source--__codelineno-0-83"></a>    <span class="n">undeformed_result</span><span class="p">:</span> <span class="n">RunSchema</span><span class="p">,</span>
 </span><span id="quacc.recipes.common.eos.eos_subflow--source--__span-0-84"><a id="quacc.recipes.common.eos.eos_subflow--source--__codelineno-0-84" name="quacc.recipes.common.eos.eos_subflow--source--__codelineno-0-84"></a>    <span class="n">relax_job</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Schema</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span id="quacc.recipes.common.eos.eos_subflow--source--__span-0-85"><a id="quacc.recipes.common.eos.eos_subflow--source--__codelineno-0-85" name="quacc.recipes.common.eos.eos_subflow--source--__codelineno-0-85"></a>    <span class="n">static_job</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Schema</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
