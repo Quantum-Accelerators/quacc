@@ -77,13 +77,13 @@ relax_job(
 
 Restarting from `WAVECAR` is useful for reusing converged wavefunctions between runs. However, if the k-point grid or `ENCUT` changes, VASP recommends setting `ICHARG = 1` (`icharg=1` in the recipe) and restarting from `CHGCAR` and, for meta-GGA runs, `TAUCAR` instead. See VASP's [ICHARG documentation](https://vasp.at/wiki/ICHARG) for details.
 
-Some VASP recipes take `prev_dir` in place of `copy_files` and select the files they need. For example, [quacc.recipes.vasp.core.non_scf_job][] reads `vasprun.xml` from a prior self-consistent calculation and copies its `CHGCAR` and any available `TAUCAR`. Compressed files are supported. Set `lcharg=True` on the static job so it writes the required charge density.
+Some VASP recipes take `prev_dir` in place of `copy_files` and select the files they need. For example, [quacc.recipes.vasp.core.non_scf_job][] reads `vasprun.xml` from a prior self-consistent calculation and copies its `CHGCAR` and any available `TAUCAR`. Compressed files are supported. The static job writes the required charge density by default.
 
 ```python
 from ase.build import bulk
 from quacc.recipes.vasp.core import non_scf_job, static_job
 
-scf = static_job(bulk("Cu"), lcharg=True)
+scf = static_job(bulk("Cu"))
 non_scf_job(scf["atoms"], prev_dir=scf["dir_name"])
 ```
 
