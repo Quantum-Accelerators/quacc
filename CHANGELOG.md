@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - Renamed the `RosenSetGGAOct2026`, `RosenSetMetaGGAOct2026`, and `RosenSetHybridOct2026` VASP presets to `RosenSetGGANov2026`, `RosenSetMetaGGANov2026`, and `RosenSetHybridNov2026`. Update any references to the old names
 - The `RosenSetGGANov2026`, `RosenSetMetaGGANov2026`, and `RosenSetHybridNov2026` VASP presets now use `KSPACING = 0.25` instead of `pmg_kpts={"kppvol": 100}` and no longer set `gamma=True`. The default mesh is still Gamma-centered because VASP's `KGAMMA` defaults to `.TRUE.`, but user-provided `kpts` or `pmg_kpts` are no longer forced to be Gamma-centered unless `gamma=True` is also passed
+- The `RosenSetGGANov2026` VASP preset now uses `ALGO = Normal` instead of `ALGO = Fast`, following the VASP wiki's recommendation of blocked Davidson as the most robust default. `RosenSetGGANov2026`, `RosenSetMetaGGANov2026`, and `RosenSetHybridNov2026` now use `NELMIN = 4` instead of `NELMIN = 3`, as the VASP wiki recommends 4–8 for ionic relaxations
 
 ### Fixed
 
