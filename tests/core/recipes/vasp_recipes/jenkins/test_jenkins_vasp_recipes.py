@@ -25,8 +25,8 @@ def test_static_job(tmp_path, monkeypatch):
 
     output = static_job(atoms, kpts=[3, 3, 3])
     assert output["structure_metadata"]["nsites"] == len(atoms)
-    assert output["parameters"]["isym"] == 0
-    assert output["parameters"]["symprec"] == 1e-6
+    assert "isym" not in output["parameters"]
+    assert "symprec" not in output["parameters"]
     assert output["parameters"]["nsw"] == 0
     assert output["parameters"]["lwave"] is True
     assert output["parameters"]["encut"] == 520
@@ -45,8 +45,8 @@ def test_static_job_spin(tmp_path, monkeypatch):
 
     output = static_job(atoms, kpts=[3, 3, 3])
     assert output["structure_metadata"]["nsites"] == len(atoms)
-    assert output["parameters"]["isym"] == 0
-    assert output["parameters"]["symprec"] == 1e-6
+    assert "isym" not in output["parameters"]
+    assert "symprec" not in output["parameters"]
     assert output["parameters"]["nsw"] == 0
     assert output["parameters"]["lwave"] is True
     assert output["parameters"]["encut"] == 520
