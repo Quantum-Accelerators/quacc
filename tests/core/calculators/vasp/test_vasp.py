@@ -1972,12 +1972,12 @@ def test_qmof_magmoms():
 @pytest.mark.parametrize(
     ("preset", "default"),
     [
-        ("RosenSetGGAOct2026", "DefaultSetGGA"),
-        ("RosenSetMetaGGAOct2026", "DefaultSetMetaGGA"),
-        ("RosenSetHybridOct2026", "DefaultSetHybrid"),
+        ("RosenSetGGANov2026", "DefaultSetGGA"),
+        ("RosenSetMetaGGANov2026", "DefaultSetMetaGGA"),
+        ("RosenSetHybridNov2026", "DefaultSetHybrid"),
     ],
 )
-def test_rosen_oct2026_presets(preset, default):
+def test_rosen_nov2026_presets(preset, default):
     atoms = bulk("Cu")
     calc = Vasp(atoms, preset=preset)
     default_calc = Vasp(atoms, preset=default)
@@ -1991,7 +1991,7 @@ def test_rosen_oct2026_presets(preset, default):
     assert calc.parameters["setups"]["Yb"] == "_3"
     assert calc.parameters["nelmin"] == 4
     assert default_calc.parameters["nelmin"] == 3
-    if preset == "RosenSetGGAOct2026":
+    if preset == "RosenSetGGANov2026":
         assert calc.parameters["algo"] == "normal"
         assert default_calc.parameters["algo"] == "fast"
     else:
@@ -2075,9 +2075,9 @@ def test_vasp_recommended_gw_oct2026_setups(
 
 
 @pytest.mark.parametrize(
-    "preset", ["RosenSetGGAOct2026", "RosenSetMetaGGAOct2026", "RosenSetHybridOct2026"]
+    "preset", ["RosenSetGGANov2026", "RosenSetMetaGGANov2026", "RosenSetHybridNov2026"]
 )
-def test_rosen_oct2026_kpts_and_overrides(caplog, preset):
+def test_rosen_nov2026_kpts_and_overrides(caplog, preset):
     atoms = bulk("Fe")
     with caplog.at_level(INFO):
         calc = Vasp(atoms, preset=preset)
