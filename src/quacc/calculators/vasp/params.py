@@ -35,9 +35,6 @@ if TYPE_CHECKING:
 
 LOGGER = getLogger(__name__)
 
-# Lanthanides (La-Lu) and actinides (Ac-Lr)
-F_BLOCK_ATOMIC_NUMBERS = frozenset([*range(57, 72), *range(89, 104)])
-
 
 @dataclass(frozen=True)
 class CopilotChange:
@@ -165,7 +162,10 @@ def get_param_swaps(
         if (
             calc.parameters.get("metagga", "")
             and calc.parameters.get("lmaxtau", 6) < 8
-            and F_BLOCK_ATOMIC_NUMBERS.intersection(input_atoms.get_atomic_numbers())
+            and any(
+                57 <= z <= 71 or 89 <= z <= 103  # La-Lu or Ac-Lr
+                for z in input_atoms.get_atomic_numbers()
+            )
         ):
             recommend(
                 "LMAXTAU=8 is recommended for meta-GGA calculations with f-block elements.",
