@@ -8,17 +8,14 @@ from ase.atoms import Atoms
 from ase.io.espresso import Namelist
 from ase.io.espresso_namelist.keys import ALL_KEYS
 
-from quacc.calculators.espresso.espresso import (
-    Espresso,
-    EspressoProfile,
-    EspressoTemplate,
-)
+from quacc.calculators.espresso.espresso import Espresso, EspressoTemplate
 from quacc.calculators.espresso.utils import remove_conflicting_kpts_kspacing
 from quacc.runners.ase import Runner
 from quacc.schemas.ase import Summarize
 from quacc.utils.dicts import recursive_dict_merge
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from typing import Any
 
     from quacc.types import CopyFiles, OptParams, RunSchema
@@ -28,8 +25,7 @@ def run_and_summarize(
     atoms: Atoms | None = None,
     preset: str | None = None,
     template: EspressoTemplate | None = None,
-    profile: EspressoProfile | None = None,
-    calc_defaults: dict[str, Any] | None = None,
+    calc_defaults: Mapping[str, Any] | None = None,
     calc_swaps: dict[str, Any] | None = None,
     additional_fields: dict[str, Any] | None = None,
     copy_files: CopyFiles | None = None,
@@ -45,8 +41,6 @@ def run_and_summarize(
         Name of the preset to use
     template
         EspressoTemplate to use
-    profile
-        EspressoProfile to use
     calc_defaults
         The default calculator parameters.
     calc_swaps
@@ -68,7 +62,6 @@ def run_and_summarize(
         atoms,
         preset=preset,
         template=template,
-        profile=profile,
         calc_defaults=calc_defaults,
         calc_swaps=calc_swaps,
     )
@@ -88,8 +81,7 @@ def run_and_summarize_opt(
     atoms: Atoms | None = None,
     preset: str | None = None,
     template: EspressoTemplate | None = None,
-    profile: EspressoProfile | None = None,
-    calc_defaults: dict[str, Any] | None = None,
+    calc_defaults: Mapping[str, Any] | None = None,
     calc_swaps: dict[str, Any] | None = None,
     opt_defaults: dict[str, Any] | None = None,
     opt_params: OptParams | None = None,
@@ -107,8 +99,6 @@ def run_and_summarize_opt(
         Name of the preset to use
     template
         EspressoTemplate to use
-    profile
-        EspressoProfile to use
     calc_defaults
         The default calculator parameters.
     calc_swaps
@@ -135,7 +125,6 @@ def run_and_summarize_opt(
         atoms,
         preset=preset,
         template=template,
-        profile=profile,
         calc_defaults=calc_defaults,
         calc_swaps=calc_swaps,
     )
@@ -151,8 +140,7 @@ def prepare_calc(
     atoms: Atoms,
     preset: str | None = None,
     template: EspressoTemplate | None = None,
-    profile: EspressoProfile | None = None,
-    calc_defaults: dict[str, Any] | None = None,
+    calc_defaults: Mapping[str, Any] | None = None,
     calc_swaps: dict[str, Any] | None = None,
 ) -> Espresso:
     """
@@ -167,8 +155,6 @@ def prepare_calc(
         Name of the preset to use
     template
         EspressoTemplate to use
-    profile
-        EspressoProfile to use
     calc_defaults
         The default calculator parameters.
     calc_swaps
@@ -181,7 +167,7 @@ def prepare_calc(
     Espresso
         The Espresso calculator.
     """
-    calc_defaults = calc_defaults or {}
+    calc_defaults = dict(calc_defaults or {})
     calc_swaps = calc_swaps or {}
 
     calc_defaults["input_data"] = Namelist(calc_defaults.get("input_data"))
@@ -196,10 +182,4 @@ def prepare_calc(
     calc_defaults = remove_conflicting_kpts_kspacing(calc_defaults, calc_swaps)
     calc_flags = recursive_dict_merge(calc_defaults, calc_swaps)
 
-    return Espresso(
-        input_atoms=atoms,
-        preset=preset,
-        template=template,
-        profile=profile,
-        **calc_flags,
-    )
+    return Espresso(input_atoms=atoms, preset=preset, template=template, **calc_flags)

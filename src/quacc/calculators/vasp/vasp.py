@@ -15,8 +15,7 @@ from ase.calculators.vasp import setups as ase_setups
 from quacc import QuaccDefault, get_settings
 from quacc.calculators.vasp.io import load_vasp_yaml_calc
 from quacc.calculators.vasp.params import (
-    _get_param_swaps,
-    log_copilot_report,
+    get_param_swaps,
     normalize_params,
     remove_unused_flags,
     set_auto_dipole,
@@ -24,15 +23,16 @@ from quacc.calculators.vasp.params import (
 )
 from quacc.calculators.vasp.vasp_custodian import run_custodian
 from quacc.schemas.prep import set_magmoms
+from quacc.types import DefaultSetting
 from quacc.utils.dicts import sort_dict
 from quacc.utils.kpts import kspacing_to_kpts
 
 if TYPE_CHECKING:
-    from typing import Any, Literal
+    from typing import Any, Literal, TextIO
 
     from ase.atoms import Atoms
 
-    from quacc.types import DefaultSetting
+    from quacc.types import PmgKpts
 
 LOGGER = getLogger(__name__)
 
@@ -59,17 +59,14 @@ class Vasp(Vasp_):
         input_atoms: Atoms,
         preset: str | Path | None = None,
         use_custodian: bool | DefaultSetting = QuaccDefault,
+        custodian_handlers: list[str] | None = None,
         incar_copilot_mode: Literal["off", "critical", "standard", "aggressive"]
         | DefaultSetting = QuaccDefault,
         copy_magmoms: bool | DefaultSetting = QuaccDefault,
         preset_mag_default: float | DefaultSetting = QuaccDefault,
         mag_cutoff: float | DefaultSetting = QuaccDefault,
         elemental_magmoms: dict[str, float] | None = None,
-        pmg_kpts: (
-            dict[Literal["line_density", "kppvol", "kppa"], float]
-            | dict[Literal["length_densities"], list[float]]
-            | None
-        ) = None,
+        pmg_kpts: PmgKpts | None = None,
         auto_dipole: bool | None = None,
         **kwargs: Any,
     ) -> None:
@@ -89,6 +86,10 @@ class Vasp(Vasp_):
             override any corresponding preset values.
         use_custodian
             Whether to use Custodian to run VASP. Default is True in settings.
+        custodian_handlers
+            Names of the Custodian error handlers to use for this calculation.
+            If None, the `VASP_CUSTODIAN_HANDLERS` setting is used. Only used
+            if `use_custodian` is True.
         incar_copilot_mode
             Controls VASP co-pilot mode for automated INCAR parameter handling.
 
@@ -133,32 +134,35 @@ class Vasp(Vasp_):
         # Set defaults
         use_custodian = (
             self._settings.VASP_USE_CUSTODIAN
-            if use_custodian == QuaccDefault
+            if isinstance(use_custodian, DefaultSetting)
             else use_custodian
         )
         incar_copilot_mode = (
             self._settings.VASP_INCAR_COPILOT_MODE
-            if incar_copilot_mode == QuaccDefault
+            if isinstance(incar_copilot_mode, DefaultSetting)
             else incar_copilot_mode
         )
         copy_magmoms = (
             self._settings.VASP_COPY_MAGMOMS
-            if copy_magmoms == QuaccDefault
+            if isinstance(copy_magmoms, DefaultSetting)
             else copy_magmoms
         )
         preset_mag_default = (
             self._settings.VASP_PRESET_MAG_DEFAULT
-            if preset_mag_default == QuaccDefault
+            if isinstance(preset_mag_default, DefaultSetting)
             else preset_mag_default
         )
         mag_cutoff = (
-            self._settings.VASP_MAG_CUTOFF if mag_cutoff == QuaccDefault else mag_cutoff
+            self._settings.VASP_MAG_CUTOFF
+            if isinstance(mag_cutoff, DefaultSetting)
+            else mag_cutoff
         )
 
         # Assign variables to self
         self.input_atoms = input_atoms
         self.preset = preset
         self.use_custodian = use_custodian
+        self.custodian_handlers = custodian_handlers
         self.incar_copilot_mode = incar_copilot_mode
         self.copy_magmoms = copy_magmoms
         self.preset_mag_default = preset_mag_default
@@ -224,6 +228,14 @@ class Vasp(Vasp_):
         elif np.prod(self.user_calc_params.get("kpts", [1, 1, 1])) == 1:
             use_gamma = True
         else:
+            use_gamma = False
+
+        if (
+            self.user_calc_params.get("kpts_opt") is not None
+            or self.user_calc_params.get("kspacing_opt") is not None
+        ):
+            # The optional grid can contain non-Gamma points even for a
+            # Gamma-only SCF calculation.
             use_gamma = False
 
         vasp_cmd = (
@@ -313,7 +325,7 @@ class Vasp(Vasp_):
         )
 
         # Handle INCAR swaps
-        self.user_calc_params, copilot_report = _get_param_swaps(
+        self.user_calc_params = get_param_swaps(
             self.user_calc_params,
             self.input_atoms,
             incar_copilot_mode=self.incar_copilot_mode,
@@ -322,18 +334,15 @@ class Vasp(Vasp_):
         if self.incar_copilot_mode.lower() not in {"off", "critical"}:
             self.user_calc_params = remove_unused_flags(self.user_calc_params)
 
-        if self.incar_copilot_mode.lower() != "off":
-            log_copilot_report(copilot_report)
-
         # Clean up the user calc parameters
         self.user_calc_params = sort_dict(self.user_calc_params)
 
     def _run(
         self,
         command: str | None = None,
-        out: Path | str | None = None,
+        out: TextIO | None = None,
         directory: Path | str | None = None,
-    ) -> tuple[int, str]:
+    ) -> tuple[int, str | None]:
         """
         Override the Vasp calculator's run method to use Custodian if necessary.
 
@@ -350,7 +359,7 @@ class Vasp(Vasp_):
 
         Returns
         -------
-        int, str
+        int, str | None
             The return code and stderr.
         """
         if command is None:
@@ -359,8 +368,12 @@ class Vasp(Vasp_):
             directory = self.directory
 
         if self.use_custodian:
-            custodian_kwargs = {"directory": directory}
-            if self.int_params.get("ibrion") == 0 and self.int_params.get("nsw", 0) > 0:
+            custodian_kwargs: dict[str, Any] = {"directory": directory}
+            if self.custodian_handlers is not None:
+                custodian_kwargs["vasp_custodian_handlers"] = self.custodian_handlers
+            elif (
+                self.int_params.get("ibrion") == 0 and self.int_params.get("nsw", 0) > 0
+            ):
                 custodian_kwargs["vasp_custodian_handlers"] = AIMD_CUSTODIAN_HANDLERS
             run_custodian(**custodian_kwargs)
             return 0, None

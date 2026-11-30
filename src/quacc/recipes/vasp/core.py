@@ -15,6 +15,7 @@ from quacc.recipes.vasp._base import (
     run_and_summarize_opt,
     run_and_summarize_vib_and_thermo,
 )
+from quacc.utils.kpts import convert_pmg_kpts
 
 if TYPE_CHECKING:
     from typing import Any
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
         CopyFiles,
         DoubleRelaxSchema,
         OptParams,
+        PmgKpts,
         SourceDirectory,
         VaspASEOptSchema,
         VaspSchema,
@@ -42,9 +44,7 @@ def static_job(
     **calc_kwargs: Any,
 ) -> VaspSchema:
     """
-    Carry out a single-point calculation. If you want high quality forces,
-    then you should set ISMEAR = 0 instead of ISMEAR = -5 (particularly for
-    metals).
+    Carry out a single-point calculation.
 
     Parameters
     ----------
@@ -69,7 +69,6 @@ def static_job(
         See the type-hint for the data structure.
     """
     calc_defaults = {
-        "ismear": -5,
         "laechg": True,
         "lcharg": True,
         "lreal": False,
@@ -172,7 +171,11 @@ def double_relax_flow(
         True if a volume relaxation (ISIF = 3) should be performed. False if
         only the positions (ISIF = 2) should be updated.
     relax1_kwargs
-        Dictionary of custom kwargs for the first relaxation.
+        Dictionary of custom kwargs for the first relaxation. By default, the
+        first relaxation writes CHGCAR (`lcharg=True`) and WAVECAR
+        (`lwave=True`) for the second relaxation. Set either flag to False
+        here to skip writing the corresponding file. If the first relaxation
+        sets `metagga`, its TAUCAR is also copied when available.
     relax2_kwargs
         Dictionary of custom kwargs for the second relaxation.
 
@@ -181,18 +184,23 @@ def double_relax_flow(
     DoubleRelaxSchema
         Dictionary of results from each step.
     """
-    relax1_kwargs = relax1_kwargs or {}
+    relax1_kwargs = {"lcharg": True, "lwave": True} | (relax1_kwargs or {})
     relax2_kwargs = relax2_kwargs or {}
 
     # Run first relaxation
     summary1 = relax_job(atoms, preset=preset, relax_cell=relax_cell, **relax1_kwargs)
+
+    # Select restart files from the first relaxation using its resolved inputs.
+    filenames: list[str | Path] = ["CHGCAR*", "WAVECAR*"]
+    if summary1["parameters"].get("metagga"):
+        filenames.append("TAUCAR*")
 
     # Run second relaxation
     summary2 = relax_job(
         summary1["atoms"],
         preset=preset,
         relax_cell=relax_cell,
-        copy_files=[{"source": summary1["dir_name"], "filenames": ["WAVECAR*"]}],
+        copy_files=[{"source": summary1["dir_name"], "filenames": filenames}],
         **relax2_kwargs,
     )
 
@@ -342,9 +350,93 @@ def non_scf_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": "VASP Non-SCF"} | (additional_fields or {}),
-        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "WAVECAR*"]}]
+        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "TAUCAR*"]}]
         if prev_dir
         else None,
+    )
+
+
+@job
+def non_scf_opt_job(
+    atoms: Atoms,
+    preset: str | None = "DefaultSetGGA",
+    kpts_mode: Literal["uniform", "line"] = "uniform",
+    uniform_kppvol: float = 100,
+    line_kpt_density: float = 20,
+    calculate_optics: bool = False,
+    copy_files: CopyFiles | None = None,
+    additional_fields: dict[str, Any] | None = None,
+    **calc_kwargs: Any,
+) -> VaspSchema:
+    """
+    Carry out SCF followed by NSCF using VASP's optional k-point driver.
+
+    Requires ASE with KPOINTS_OPT support and VASP 6.3 or newer.
+
+    Parameters
+    ----------
+    atoms
+        Atoms object.
+    preset
+        Preset to use from `quacc.calculators.vasp.presets`. The preset and
+        ordinary k-point kwargs control the uniform SCF grid.
+    kpts_mode
+        NSCF k-point mode: "uniform" or "line".
+    uniform_kppvol
+        The k-point per volume density for the uniform NSCF grid.
+    line_kpt_density
+        The k-point density for the NSCF band path.
+    calculate_optics
+        Whether to calculate optical properties.
+    copy_files
+        Files to copy (and decompress) from source to the runtime directory.
+    additional_fields
+        Additional fields to add to the results dictionary.
+    **calc_kwargs
+        Custom kwargs for the Vasp calculator. Override the generated NSCF
+        grid with `kpts_opt` or `kspacing_opt` (VASP 6.6+). Set `nbands`
+        explicitly if more empty bands are needed. For unscreened hybrid
+        functionals, use `hfrcut=-1` as required by VASP for optional k points.
+
+    Returns
+    -------
+    VaspSchema
+        Dictionary of results from [quacc.schemas.vasp.VaspSummarize.run][].
+    """
+    calc_defaults: dict[str, Any] = {
+        "icharg": 1,
+        "lcharg": False,
+        "lkpoints_opt": True,
+        "lorbit": 11,
+        "lwave": False,
+        "nsw": 0,
+    }
+    pmg_kpts: PmgKpts
+    if kpts_mode == "uniform":
+        pmg_kpts = {"kppvol": uniform_kppvol}
+        calc_defaults["nedos"] = 6001
+    elif kpts_mode == "line":
+        pmg_kpts = {"line_density": line_kpt_density}
+    else:
+        raise ValueError("Supported kpoint modes are 'uniform' and 'line' at present")
+
+    if calc_kwargs.get("kpts_opt") is None and calc_kwargs.get("kspacing_opt") is None:
+        kpts_opt, gamma_opt = convert_pmg_kpts(pmg_kpts, atoms)
+        calc_defaults |= {
+            "kpts_opt": kpts_opt,
+            "gamma_opt": gamma_opt,
+            "reciprocal_opt": True,
+        }
+    if calculate_optics:
+        calc_defaults |= {"cshift": 1e-5, "loptics": True, "lreal": False}
+
+    return run_and_summarize(
+        atoms,
+        preset=preset,
+        calc_defaults=calc_defaults,
+        calc_swaps=calc_kwargs,
+        additional_fields={"name": "VASP Non-SCF Opt"} | (additional_fields or {}),
+        copy_files=copy_files,
     )
 
 
@@ -358,6 +450,7 @@ def freq_job(
     thermo_method: Literal["harmonic", "ideal_gas"] = "harmonic",
     vib_kwargs: VibKwargs | None = None,
     copy_files: CopyFiles | None = None,
+    additional_fields: dict[str, Any] | None = None,
     **calc_kwargs: Any,
 ) -> VibThermoSchema:
     """
@@ -381,6 +474,8 @@ def freq_job(
         Dictionary of kwargs for the [ase.vibrations.Vibrations][] class.
     copy_files
         Files to copy (and decompress) from source to the runtime directory.
+    additional_fields
+        Additional fields to add to the results dictionary.
     **calc_kwargs
         Custom kwargs for the Vasp calculator. Set a value to
         `None` to remove a pre-existing key entirely. For a list of available
@@ -406,5 +501,6 @@ def freq_job(
         calc_swaps=calc_kwargs,
         vib_kwargs=vib_kwargs,
         copy_files=copy_files,
-        additional_fields={"name": "VASP Frequency and Thermo"},
+        additional_fields={"name": "VASP Frequency and Thermo"}
+        | (additional_fields or {}),
     )

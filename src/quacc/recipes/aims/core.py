@@ -50,9 +50,7 @@ KSPACING_NON_METAL = 0.045
 @job
 def static_job(
     atoms: Atoms,
-    species_defaults: Literal[
-        "light", "intermediate", "tight", "really_tight"
-    ] = "intermediate",
+    species_defaults: str = "intermediate",
     kspacing: float | None = None,
     spin: Literal["none", "collinear", "non-collinear"] | None = None,
     copy_files: CopyFiles | None = None,
@@ -69,7 +67,9 @@ def static_job(
         The Atoms object.
     species_defaults
         The level of accuracy for the basis set and integration grids.
-        Options: "light", "intermediate", "tight", "really_tight".
+        This is the name of a subdirectory within the `AIMS_SPECIES_DEFAULTS`
+        directory. Common options include "light", "intermediate", "tight",
+        and "really_tight".
         Default is "intermediate" which is suitable for production SCF calculations.
     kspacing
         The kpoint spacing in Å^-1. If not provided, defaults to
@@ -97,14 +97,13 @@ def static_job(
         Dictionary of results, specified in [quacc.schemas.ase.Summarize.run][].
         See the type-hint for the data structure.
     """
+    calc_defaults: dict[str, Any]
     if agnostic_params:
-        calc_defaults = BASE_SET_AGNOSTIC.copy()
+        calc_defaults = dict(BASE_SET_AGNOSTIC)
         default_kspacing = KSPACING_AGNOSTIC
     else:
         calc_defaults = (
-            BASE_SET_METAL.copy()
-            if check_is_metal(atoms)
-            else BASE_SET_NON_METAL.copy()
+            dict(BASE_SET_METAL) if check_is_metal(atoms) else dict(BASE_SET_NON_METAL)
         )
         default_kspacing = (
             KSPACING_METAL if check_is_metal(atoms) else KSPACING_NON_METAL
@@ -132,9 +131,7 @@ def static_job(
 @job
 def relax_job(
     atoms: Atoms,
-    species_defaults: Literal[
-        "light", "intermediate", "tight", "really_tight"
-    ] = "light",
+    species_defaults: str = "light",
     kspacing: float | None = None,
     spin: Literal["none", "collinear", "non-collinear"] | None = None,
     relax_cell: bool = False,
@@ -152,7 +149,9 @@ def relax_job(
         The Atoms object.
     species_defaults
         The level of accuracy for the basis set and integration grids.
-        Options: "light", "intermediate", "tight", "really_tight".
+        This is the name of a subdirectory within the `AIMS_SPECIES_DEFAULTS`
+        directory. Common options include "light", "intermediate", "tight",
+        and "really_tight".
         Default is "light" which is suitable for geometry optimizations.
     kspacing
         The kpoint spacing in Å^-1. If not provided, defaults to
@@ -182,14 +181,13 @@ def relax_job(
         Dictionary of results from [quacc.schemas.ase.Summarize.run][].
         See the type-hint for the data structure.
     """
+    calc_defaults: dict[str, Any]
     if agnostic_params:
-        calc_defaults = BASE_SET_AGNOSTIC.copy()
+        calc_defaults = dict(BASE_SET_AGNOSTIC)
         default_kspacing = KSPACING_AGNOSTIC
     else:
         calc_defaults = (
-            BASE_SET_METAL.copy()
-            if check_is_metal(atoms)
-            else BASE_SET_NON_METAL.copy()
+            dict(BASE_SET_METAL) if check_is_metal(atoms) else dict(BASE_SET_NON_METAL)
         )
         default_kspacing = (
             KSPACING_METAL if check_is_metal(atoms) else KSPACING_NON_METAL

@@ -3,12 +3,13 @@ from __future__ import annotations
 import os
 from copy import deepcopy
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from ase.build import bulk, molecule
 from ase.calculators.emt import EMT
-from ase.io import read
+from ase.io import Trajectory, read
 from ase.mep import NEB
 from ase.optimize import BFGS
 from ase.vibrations import Vibrations
@@ -394,7 +395,8 @@ def test_errors(tmp_path, monkeypatch):
         VibSummarize(vib, directory=tmp_path).vib_and_thermo("bad")
 
 
-def test_summarize_neb(monkeypatch, tmp_path):
+@pytest.mark.parametrize("trajectory_source", ["str", "path", "writer"])
+def test_summarize_neb(monkeypatch, tmp_path, trajectory_source):
     monkeypatch.chdir(tmp_path)
 
     # Read initial and final states:
@@ -412,11 +414,52 @@ def test_summarize_neb(monkeypatch, tmp_path):
         1.0875330074934446, abs=1e-4
     )
 
+    # The transition state must come from the final iteration, even when
+    # earlier iterations are also returned
+    final_images = neb_summary["trajectory"][-len(images) :]
+    final_energies = [
+        result["energy"]
+        for result in neb_summary["trajectory_results"][-len(images) + 1 : -1]
+    ]
     ts_atoms = neb_summary["ts_atoms"]
+    assert any(ts_atoms is image for image in final_images)
     ts_atoms.calc = EMT()
-    assert ts_atoms.get_potential_energy() == pytest.approx(1.1603536513693768, 1e-4)
+    assert ts_atoms.get_potential_energy() == pytest.approx(max(final_energies))
+    assert ts_atoms.get_potential_energy() == pytest.approx(
+        1.1431951331447698, abs=1e-4
+    )
 
     final_iteration = Summarize().neb(
         optimizer, len(images), n_iter_return=-1, trajectory=read("opt.traj", index=":")
     )
     assert len(final_iteration["trajectory"]) == len(images)
+
+    # Loading the optimizer's saved trajectory must give the same final images
+    # and results as an explicitly supplied trajectory.
+    with Trajectory("opt.traj", mode="a") as writer:
+        optimizer.trajectory = {
+            "str": "opt.traj",
+            "path": Path("opt.traj"),
+            "writer": writer,
+        }[trajectory_source]
+        from_optimizer = Summarize().neb(optimizer, len(images))
+    assert len(from_optimizer["trajectory"]) == len(images)
+    np.testing.assert_allclose(
+        [image.positions for image in from_optimizer["trajectory"]],
+        [image.positions for image in final_iteration["trajectory"]],
+    )
+    np.testing.assert_allclose(
+        [result["energy"] for result in from_optimizer["trajectory_results"]],
+        [result["energy"] for result in final_iteration["trajectory_results"]],
+    )
+
+    # A supplied reader must take precedence over the optimizer's trajectory.
+    optimizer.trajectory = SimpleNamespace(filename="missing.traj")
+    with Trajectory("opt.traj") as trajectory:
+        from_reader = Summarize().neb(
+            optimizer, len(images), n_iter_return=-1, trajectory=trajectory
+        )
+    assert len(from_reader["trajectory"]) == len(images)
+    assert "ts_atoms" in from_reader
+    assert "converged" not in from_reader
+    assert "results" not in from_reader

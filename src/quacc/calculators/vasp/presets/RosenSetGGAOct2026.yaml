@@ -1,15 +1,16 @@
-# WILL BE REMOVED
+# Last modified: 11-20-2026
+# PBE-D4 with the October 2026 VASP-recommended potentials
 inputs:
-  algo: all
+  algo: fast
   ediff: 1.0e-6
   ediffg: -0.02
   efermi: midgap
-  encut: 520
+  encut: 650
+  gamma: true
   gga_compat: false
   ibrion: 2
   ismear: 0
-  ivdw: 12
-  kspacing: 0.2
+  ivdw: 13
   lasph: true
   lcharg: false
   lorbit: 11
@@ -18,8 +19,10 @@ inputs:
   nelm: 150
   nelmin: 3
   nsw: 0
+  pmg_kpts:
+    kppvol: 100
   prec: accurate
   sigma: 0.05
   xc: pbe
 parent_magmoms: magmoms_high
-parent_setups: setups_default
+parent_setups: setups_vasp_recommended_oct2026

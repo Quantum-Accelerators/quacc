@@ -211,5 +211,61 @@ def test_fairchem_omol(tmp_path, monkeypatch):
     assert output["parameters"]["mult"] == 1
     assert (
         output["parameters"]["orcasimpleinput"]
-        == "allpop def2-tzvpd def2/j defgrid3 diis engrad nonbo nonpa normalconv nososcf nousesym rijcosx wb97m-v xyzfile"
+        == "ALLPOP def2-TZVPD def2/J DEFGRID3 DIIS EnGrad NONBO NONPA NormalConv NOSOSCF NoUseSym RIJCOSX wB97M-V xyzfile"
     )
+
+
+@pytest.mark.skipif(not has_fairchem_omol, reason="fairchem not installed")
+def test_fairchem_omol_swaps(tmp_path, monkeypatch):
+    from quacc.recipes.orca.fairchem import omol_static_job
+
+    monkeypatch.chdir(tmp_path)
+
+    output = omol_static_job(
+        molecule("H2"),
+        orcasimpleinput=["TightSCF", "#DEFGRID3"],
+        orcablocks=["%maxcore 1000"],
+        nprocs=2,
+    )
+    assert (
+        output["parameters"]["orcasimpleinput"]
+        == "ALLPOP def2-TZVPD def2/J DIIS EnGrad NONBO NONPA NormalConv NOSOSCF NoUseSym RIJCOSX TightSCF wB97M-V xyzfile"
+    )
+    assert "%maxcore 1000" in output["parameters"]["orcablocks"]
+    assert "%pal nprocs 2 end" in output["parameters"]["orcablocks"]
+    assert (
+        "%scf Convergence Tight maxiter 300 end" in output["parameters"]["orcablocks"]
+    )
+
+
+@pytest.mark.skipif(not has_fairchem_omol, reason="fairchem not installed")
+def test_fairchem_omol_open_shell_singlet(tmp_path, monkeypatch):
+    from ase import Atoms
+    from fairchem.data.omol.orca.calc import Vertical
+
+    from quacc.recipes.orca.fairchem import omol_static_job
+
+    monkeypatch.chdir(tmp_path)
+
+    # Stretched H2: OMol25 ran open-shell singlets with UKS and a 20 degree
+    # HOMO-LUMO rotation to break spin symmetry
+    atoms = Atoms("H2", positions=[[0, 0, 0], [0, 0, 2.5]])
+    output = omol_static_job(atoms, vertical=Vertical.Oss, nprocs=2)
+    assert "UKS" in output["parameters"]["orcasimpleinput"].split()
+    assert "%scf rotate {0, 1, 20, 1, 1} end end" in output["parameters"]["orcablocks"]
+
+    # Swaps are still applied alongside the symmetry breaking
+    output = omol_static_job(
+        atoms, vertical=Vertical.Oss, orcasimpleinput=["TightSCF"], nprocs=2
+    )
+    assert {"UKS", "TightSCF"} <= set(output["parameters"]["orcasimpleinput"].split())
+    assert "%scf rotate {0, 1, 20, 1, 1} end end" in output["parameters"]["orcablocks"]
+
+    # Triplets are already unrestricted, and the default vertical is unchanged
+    output = omol_static_job(
+        atoms, vertical=Vertical.Oss, spin_multiplicity=3, nprocs=2
+    )
+    assert "rotate" not in output["parameters"]["orcablocks"]
+    output = omol_static_job(atoms, nprocs=2)
+    assert "UKS" not in output["parameters"]["orcasimpleinput"].split()
+    assert "rotate" not in output["parameters"]["orcablocks"]

@@ -21,7 +21,8 @@ if TYPE_CHECKING:
 @job
 def static_job(
     atoms: Atoms,
-    preset: str | None = "SlabSetPBE",
+    preset: str | None = "DefaultSetGGA",
+    kpts_length_densities: tuple[float, float, float] | None = (50, 50, 1),
     copy_files: CopyFiles | None = None,
     additional_fields: dict[str, Any] | None = None,
     **calc_kwargs: Any,
@@ -35,6 +36,13 @@ def static_job(
         Atoms object
     preset
         Preset to use from `quacc.calculators.vasp.presets`.
+    kpts_length_densities
+        Number of k-points per inverse Angstrom of lattice-vector length along
+        the a, b, and c axes, used to build the k-point mesh (see
+        `length_densities` in [quacc.utils.kpts.convert_pmg_kpts][]). The default
+        of 1 along c assumes the vacuum is along the c axis. Set to `None` to use
+        the k-points from the preset instead. Ignored if `kpts` or `kspacing` is
+        passed in `calc_kwargs`.
     copy_files
         Files to copy (and decompress) from source to the runtime directory.
     additional_fields
@@ -53,7 +61,6 @@ def static_job(
     """
     calc_defaults = {
         "auto_dipole": True,
-        "ismear": -5,
         "laechg": True,
         "lcharg": True,
         "lreal": False,
@@ -61,6 +68,9 @@ def static_job(
         "lwave": True,
         "nedos": 3001,
         "nsw": 0,
+        "pmg_kpts": {"length_densities": kpts_length_densities}
+        if kpts_length_densities
+        else None,
     }
     return run_and_summarize(
         atoms,
@@ -75,7 +85,8 @@ def static_job(
 @job
 def relax_job(
     atoms: Atoms,
-    preset: str | None = "SlabSetPBE",
+    preset: str | None = "DefaultSetGGA",
+    kpts_length_densities: tuple[float, float, float] | None = (50, 50, 1),
     copy_files: CopyFiles | None = None,
     additional_fields: dict[str, Any] | None = None,
     **calc_kwargs: Any,
@@ -89,6 +100,13 @@ def relax_job(
         Atoms object
     preset
         Preset to use from `quacc.calculators.vasp.presets`.
+    kpts_length_densities
+        Number of k-points per inverse Angstrom of lattice-vector length along
+        the a, b, and c axes, used to build the k-point mesh (see
+        `length_densities` in [quacc.utils.kpts.convert_pmg_kpts][]). The default
+        of 1 along c assumes the vacuum is along the c axis. Set to `None` to use
+        the k-points from the preset instead. Ignored if `kpts` or `kspacing` is
+        passed in `calc_kwargs`.
     copy_files
         Files to copy (and decompress) from source to the runtime directory.
     additional_fields
@@ -114,6 +132,9 @@ def relax_job(
         "lcharg": False,
         "lwave": False,
         "nsw": 200,
+        "pmg_kpts": {"length_densities": kpts_length_densities}
+        if kpts_length_densities
+        else None,
         "symprec": 1e-8,
     }
     return run_and_summarize(
@@ -133,7 +154,7 @@ def bulk_to_slabs_flow(
     run_static: bool = True,
     job_params: dict[str, dict[str, Any]] | None = None,
     job_decorators: dict[str, Callable | None] | None = None,
-) -> list[VaspSchema]:
+) -> dict[str, list[VaspSchema]]:
     """
     Workflow consisting of:
 
@@ -164,8 +185,9 @@ def bulk_to_slabs_flow(
 
     Returns
     -------
-    list[VaspSchema]
-        List of dictionary results from [quacc.schemas.vasp.VaspSummarize.run][].
+    dict[str, list[VaspSchema]]
+        VASP results grouped under "relax" and "static".
+        The "static" list is empty when run_static is False.
         See the type-hint for the data structure.
     """
     relax_job_, static_job_ = customize_jobs(
@@ -190,7 +212,7 @@ def slab_to_ads_flow(
     make_ads_kwargs: dict[str, Any] | None = None,
     job_params: dict[str, dict[str, Any]] | None = None,
     job_decorators: dict[str, Callable | None] | None = None,
-) -> list[VaspSchema]:
+) -> dict[str, list[VaspSchema]]:
     """
     Workflow consisting of:
 
@@ -223,8 +245,9 @@ def slab_to_ads_flow(
 
     Returns
     -------
-    list[VaspSchema]
-        List of dictionaries of results from [quacc.schemas.vasp.VaspSummarize.run][].
+    dict[str, list[VaspSchema]]
+        VASP results grouped under "relax" and "static".
+        The "static" list is empty when run_static is False.
         See the type-hint for the data structure.
     """
     relax_job_, static_job_ = customize_jobs(

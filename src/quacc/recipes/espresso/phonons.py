@@ -34,6 +34,12 @@ if TYPE_CHECKING:
     )
 
 
+_PHONON_ASR_DEFAULTS: dict[str, dict[str, Any]] = {
+    "q2r_job": {"input_data": {"input": {"zasr": "crystal"}}},
+    "matdyn_job": {"input_data": {"input": {"asr": "crystal"}}},
+}
+
+
 @job
 def phonon_job(
     copy_files: CopyFiles | None = None,
@@ -204,6 +210,30 @@ def phonon_dos_flow(
     out on a coarse q-grid, the force constants are calculated and extrapolated to a
     finer q-grid, and the phonon DOS is calculated.
 
+    Between steps, only the files the next program reads are copied: the dynamical
+    matrices (`matdyn*`) from ph.x to q2r.x, and the force constants (`q2r.fc*`) from
+    q2r.x to matdyn.x.
+
+    By default, the acoustic sum rule `crystal` is applied in q2r.x and matdyn.x. For
+    the force constants (matdyn.x `asr`), it imposes the three translational sum rules
+    by an optimized projection; for the Born effective charges (q2r.x `zasr`), it
+    imposes charge neutrality. This assumes a 3D crystal. Override it through
+    `job_params`, for example:
+
+    ```python
+    {"matdyn_job": {"input_data": {"input": {"asr": "simple"}}}}
+    ```
+
+    - `all` (matdyn.x only): adds rotational invariance and the Huang conditions,
+      e.g. for 2D materials or accurate long-wavelength acoustic branches. The
+      Huang conditions assume a stress-free structure. For infrared-active solids,
+      also set `write_lr=True` in `q2r_job` and `read_lr=True` in `matdyn_job`, e.g.,
+      `{"q2r_job": {"input_data": {"input": {"write_lr": True}}}}`.
+    - `one-dim` / `zero-dim`: for 1D systems and molecules.
+
+    The Gamma-point frequencies printed by ph.x are not ASR-corrected; a large
+    correction may indicate an unconverged calculation.
+
     Consists of following jobs that can be modified:
 
     1. ph.x calculation
@@ -212,9 +242,11 @@ def phonon_dos_flow(
     2. q2r.x calculation
         - name: "q2r_job"
         - job: [quacc.recipes.espresso.phonons.q2r_job][]
+        - default: `zasr="crystal"`
     3. matdyn.x calculation
         - name: "matdyn_job"
         - job: [quacc.recipes.espresso.phonons.matdyn_job][]
+        - default: `asr="crystal"`
 
     !!! Note
 
@@ -248,7 +280,7 @@ def phonon_dos_flow(
         Dictionary of results from [quacc.schemas.ase.Summarize.run][].
         See the type-hint for the data structure.
     """
-    default_job_params = {
+    default_job_params: dict[str, dict[str, Any]] = {
         "phonon_job": {
             "input_data": {
                 "inputph": {
@@ -266,6 +298,7 @@ def phonon_dos_flow(
             "input_data": {"input": {"dos": True, "nk1": 32, "nk2": 32, "nk3": 32}}
         },
     }
+    default_job_params = recursive_dict_merge(_PHONON_ASR_DEFAULTS, default_job_params)
     ph_job, fc_job, dos_job = customize_jobs(
         {"phonon_job": phonon_job, "q2r_job": q2r_job, "matdyn_job": matdyn_job},
         param_defaults=default_job_params,
@@ -273,10 +306,20 @@ def phonon_dos_flow(
         decorators=job_decorators,
     ).values()
 
+    dynamical_matrix_files = "matdyn*"
+    real_space_force_constant_files = "q2r.fc*"
+
     ph_job_results = ph_job(copy_files=copy_files, prev_outdir=prev_outdir)
-    fc_job_results = fc_job([{"source": ph_job_results["dir_name"], "filenames": "*"}])
+    fc_job_results = fc_job(
+        [{"source": ph_job_results["dir_name"], "filenames": dynamical_matrix_files}]
+    )
     dos_job_results = dos_job(
-        [{"source": fc_job_results["dir_name"], "filenames": "*"}]
+        [
+            {
+                "source": fc_job_results["dir_name"],
+                "filenames": real_space_force_constant_files,
+            }
+        ]
     )
 
     return {
@@ -446,7 +489,7 @@ def grid_phonon_flow(
         return grid_results
 
     job_params = job_params or {}
-    default_job_params = {
+    default_job_params: dict[str, dict[str, Any]] = {
         "ph_init_job": recursive_dict_merge(
             {"input_data": {"inputph": {"lqdir": True, "only_init": True}}},
             job_params.get("ph_job"),

@@ -4,6 +4,182 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project generally adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.11.0]
+
+### Added
+
+- Added a `setups_vasp_recommended_oct2026.yaml` VASP setups preset with the current [VASP-recommended PBE potentials](https://vasp.at/wiki/Recommended_pseudopotentials#Current_recommendation) (potpaw.64, valid since October 2026). The previous recommendations are available as `setups_vasp_recommended_preoct2026.yaml`
+- Added `RosenSetGGAOct2026`, `RosenSetMetaGGAOct2026`, and `RosenSetHybridOct2026` VASP presets. They match `DefaultSetGGA`, `DefaultSetMetaGGA`, and `DefaultSetHybrid` except for using `setups_vasp_recommended_oct2026`, ENCUT = 650 eV, EDIFF = 1e-6, Gamma-centered k-points, and D4 dispersion
+- Added a `kpts_length_densities` keyword argument to `quacc.recipes.vasp.slabs.static_job` and `relax_job` to set the k-point density along each lattice vector
+
+### Changed
+
+- Renamed the `setups_vasp_recommended.yaml` VASP setups preset to `setups_vasp_recommended_preoct2026.yaml` to distinguish it from the October 2026 recommendations. Update any direct references to the old name
+- No longer runs Bader or Chargemol analyses by default for VASP runs. This is now opt-in via a global setting.
+
+### Removed
+
+- Removed the `SlabSetPBE` VASP preset. The slab recipes in `quacc.recipes.vasp.slabs` now use `preset="DefaultSetGGA"` and a new `kpts_length_densities` keyword argument (default `(50, 50, 1)`; set to `None` to use the preset's k-points), alongside the existing `auto_dipole=True` default, so their default calculator parameters are unchanged. If you used `preset="SlabSetPBE"` directly, use `preset="DefaultSetGGA", auto_dipole=True, pmg_kpts={"length_densities": [50, 50, 1]}` instead
+
+## [1.10.0]
+
+### Added
+
+- Added a `use_dipole_correction` argument to `quacc.recipes.vasp.fairchem.oc22_static_job` (default `True`). Set it to `False` for clean slabs, which OC22 ran without a dipole correction
+- Added an `additional_fields` argument to `quacc.recipes.vasp.core.freq_job`, matching the other VASP jobs
+- Added `PropertyFn.POTENTIAL_ENERGY` to `quacc.schemas.torchsim`. `PropertyFn.ENERGY` is kept as an alias
+- MD task documents now include the trajectory `loginterval` in `parameters_md`
+
+### Changed
+
+- BREAKING: `oc22_static_job` now takes `use_dipole_correction` as its second argument, so `copy_files` must be passed by keyword
+- BREAKING: `quacc.utils.dicts.recursive_dict_merge` now raises a `ValueError` if given fewer than two dictionaries, instead of returning `{}` for one dictionary or raising an `IndexError` for none
+- `quacc.recipes.vasp.core.double_relax_flow` now writes a WAVECAR in the first relaxation (`lwave=True`) so that it can be reused by the second relaxation, as documented. Pass `relax1_kwargs={"lwave": False}` to disable this
+- `merge_list_params`, which builds the ORCA and GULP inputs, now preserves the case of each entry. Duplicates and `#`-removals are still matched case-insensitively. As a result, the OMol25 ORCA input now uses fairchem's original keyword capitalization
+- `oc22_static_job` now initializes Co at 5 μB and keeps `LASPH = False`, matching the larger (82%) batch of the released OC22 trajectories. The docstring describes how to reproduce the later batch
+- Documented that the cached MLIP calculators from `quacc.recipes.mlip._base.pick_calculator` are shared by all jobs in the same Python process, so MLIP jobs must not run concurrently in multiple threads of one process
+- Simplified the Materials Project section of the database recipes documentation
+
+### Removed
+
+- BREAKING: Removed the unused `profile` argument from `run_and_summarize`, `run_and_summarize_opt`, and `prepare_calc` in `quacc.recipes.espresso._base`. It was silently ignored by the `Espresso` calculator and leaked into the task document's `parameters`
+
+### Fixed
+
+- `job_params={"all": ...}` now overrides a recipe's job-specific defaults, as documented. Previously, any job-specific default (e.g. the `kspacing` and `input_data` of the Espresso DOS and phonon flows, or `dispersion` in `mof_off_static_flow`) silently took priority over the `"all"` swaps. Nested dictionaries in `"all"` and job-specific parameters are now merged rather than replaced
+- Fixed the Q-Chem calculator replacing the user's `vdw_mode`, `cdft`, and `almo_coupling` with the `QChemDictSet` values whenever `qchem_dict_set_params` was used. For example, `vdw_mode="sequential"` was written as `atomic`, which applied custom van der Waals radii to the wrong atoms
+- Fixed ideal-gas thermochemistry ignoring the computed magnetic moment when auto-detecting the spin multiplicity, which affected the `freq_job` recipes with `thermo_method="ideal_gas"`
+- Fixed the MD `trajectory_log` times when `loginterval` is not 1. The times were previously too small by a factor of `loginterval`
+- Fixed frequency and thermochemistry task documents storing `dir_name: "."` instead of the job's results directory
+- Fixed the POTCAR setups parsing for preset YAMLs and `MPtoASEConverter`, which turned GW setups such as `W_sv_GW` into the plain `W` POTCAR. String setups (e.g. `setups: materialsproject`) and setups keyed by atom index in preset YAMLs no longer crash
+- Fixed the `Vasp` calculator lowercasing file paths and folder names, such as a custom `setups` YAML path or a `pp` folder like `potpaw_PBE.64`
+- Fixed ORCA blocks and GULP options containing file paths or quoted names being lowercased, e.g. `%moinp "/Data/Prev.gbw"`
+- Fixed the VASP Chargemol analysis storing the unserializable `ChargemolAnalysis` object in the task document instead of its summary dictionary
+- Fixed `mp_relax_set_job` using Monkhorst-Pack k-point grids for some structures. It is now Gamma-centered, like the Materials Project relaxations that MPtrj was drawn from
+- Fixed the `QMOFSet` initial magnetic moments to match the QMOF Database workflow: unlisted elements (e.g. H, C, N, O, Zn) now start at 0 μB instead of 0.5 μB, Cd, Hg, and Cn at 0 μB, and Ac at 7 μB
+- Fixed `quacc.recipes.orca.fairchem.omol_static_job` running open-shell singlets (`Vertical.Oss`) as restricted closed-shell calculations. They now use UKS with OMol25's spin-symmetry-breaking rotation
+- Fixed the FHI-aims recipes writing quacc's `kspacing` to `control.in` when `k_grid` or `k_grid_density` is also set. `kspacing` is not an FHI-aims keyword
+- Fixed the Espresso `static_job`, `relax_job`, and `ase_relax_job` modifying the module-level base settings, which could mix up the `calculation` of jobs running concurrently in threads
+- Fixed `make_adsorbate_structures` crashing on slabs built with ASE (which tag each layer) combined with untagged adsorbates
+- Fixed `make_adsorbate_structures` modifying the caller's `find_ads_sites_kwargs` and adsorbate, which made reusing the same kwargs for another slab raise a `ValueError`
+- Fixed `Summarize.neb` taking the transition state from the first returned iteration instead of the final one when `n_iter_return` is set
+- Fixed `Runner.run_neb` ignoring `run_kwargs`
+- Fixed `PropertyFn.ENERGY` in the TorchSim recipes, which raised a `KeyError` because its value (`"energy"`) was not in the property registry
+- Fixed the documented pressure units for `VibSummarize.vib_and_thermo` (bar, not atm)
+
+## [1.9.0]
+
+### Added
+
+- Added legacy Materials Project r2SCAN recipes (`mp_prerelax_job`, `mp_metagga_relax_job`, `mp_metagga_static_job`, and `mp_metagga_relax_flow`) to `quacc.recipes.vasp.mp_legacy`. They use the `MPScanRelaxSet`/`MPScanStaticSet` settings and PBE.54 pseudopotentials, which are compatible with the r2SCAN data currently in the Materials Project database
+- Added a `custodian_handlers` argument to the `Vasp` calculator to override the Custodian handlers for a single calculation
+- Added a calculator-agnostic equation of state workflow, `quacc.recipes.common.eos.eos_flow` and `eos_subflow`, which runs fixed-cell relaxations (and optionally static calculations) on isotropically strained structures and fits the energy–volume data with the Murnaghan, Birch, Birch–Murnaghan, and Vinet models. The strained structures come from the new `quacc.atoms.deformation.make_volume_strains_from_bulk` function
+
+### Changed
+
+- BREAKING: `quacc.recipes.vasp.mp24.mp_metagga_relax_flow` now runs a single r2SCAN relaxation (PBEsol pre-relax, r2SCAN relax, r2SCAN static) to match atomate2's `MP24DoubleRelaxStaticMaker`. The output keys are now `prerelax`, `relax`, and `static` (previously `prerelax`, `relax1`, `relax2`, and `static`)
+- The Materials Project r2SCAN recipes now add Custodian's `KspacingMetalHandler`, matching atomate2's MP workflows
+- The MP24 and MP-ALOE recipes no longer try to apply the `MaterialsProject2020Compatibility` corrections, which only apply to GGA/GGA+U calculations and previously only logged a warning for r2SCAN and PBEsol calculations
+- Expanded the documentation on the Materials Project recipes, including the pseudopotential and parameter differences between the legacy r2SCAN and MP24 workflows
+- `quacc.recipes.espresso.phonons.phonon_dos_flow` now applies the acoustic sum rule by default (`zasr = "crystal"` for q2r.x and `asr = "crystal"` for matdyn.x), so the acoustic frequencies at Γ vanish. The defaults can be overridden through `job_params`
+- `phonon_dos_flow` now only copies the files that each step reads (the `matdyn*` dynamical matrices to q2r.x and the `q2r.fc*` force constants to matdyn.x) instead of every file from the previous step
+
+### Fixed
+
+- Fixed `MPtoASEConverter` assigning `MAGMOM` values to the wrong atoms when atoms of the same element were not contiguous in the `Atoms` object. This affected all recipes built on `MPtoASEConverter`, including the Materials Project, MatPES, and MP-ALOE recipes
+- Fixed the k-paths in `quacc.recipes.espresso.bands.bands_pw_job` and `bands_flow`. The path was built for a standardized cell rather than the cell used by pw.x, which caused pw.x to fail when the atom count differed and silently computed bands along the wrong directions for cells not in a standard setting. The path is now built on the input `atoms`, which must be the structure used in the SCF calculation
+- Fixed the parsing of Quantum ESPRESSO `projwfc.x` DOS output in the `Espresso` calculator. The first energy point is no longer dropped, and collinear spin-polarized output is now parsed correctly: `dos` and `pdos` are summed over spin channels, and the individual channels are returned as `dos_up`, `dos_down`, `pdos_up`, and `pdos_down`
+
+## [1.8.2]
+
+### Added
+
+- Added support for KPOINTS_OPT/KSPACING_OPT jobs in VASP
+
+## [1.8.1]
+
+### Added
+
+- Added D4 parameters for HSE06 in VASP recipe
+- Added MAD (FHI-Aims) r2SCAN recipe
+
+## [1.8.0]
+
+### Changed
+
+- Recipes calling relax/static jobs now return a dict
+
+### Fixed
+
+- Overhauled and fixed type annotations
+
+## [1.7.0]
+
+### Fixed
+
+- Fixed support of dynamic workflows with jobflow
+
+## [1.6.1]
+
+### Fixed
+
+- Updated minimum version of fairchem in pyproject.toml
+
+## [1.6.0]
+
+### Added
+
+- Added `odac23_static_job` and `odac25_static_job`, which use the 1x1x1 and ceil(40/a) x ceil(40/b) x ceil(40/c) k-point grids of the respective datasets.
+- Added an `additional_fields` keyword argument to `mp_aloe_static_job`.
+- Added an `nprocs` keyword argument to `omol_static_job`, defaulting to the number of physical cores (previously hardcoded to 12 by fairchem).
+
+### Removed
+
+- Removed `odac_static_job` in favor of `odac23_static_job` and `odac25_static_job`.
+
+### Fixed
+
+- `oc20_static_job` now runs a static calculation (`NSW = 0`) instead of inheriting the 2000-step relaxation settings from fairchem.
+- `orcasimpleinput`/`orcablocks` in `omol_static_job` are now merged with the OMol defaults as swaps (like the core ORCA recipes) rather than replacing them.
+- Corrected the extra dependency listed for `omc_static_job` (`quacc[atomate2]`, not `quacc[fairchem]`).
+- `oc20_static_job` and `oc25_static_job` no longer inherit the hardware-specific `NCORE = 4` from fairchem.
+- `quacc.recipes.orca.fairchem` can now be imported without fairchem installed, so `omol_static_job` raises its intended missing-dependency error.
+- Fixed the OC20 and OC25 paper links in the MLIP recipe docs (the unversioned OC25 arXiv ID now resolves to a different paper, so it is pinned to v1).
+
+## [1.5.13]
+
+### Added
+
+- Added an OC22-compatible VASP static recipe.
+- Added an OC25-compatible VASP static recipe.
+
+## [1.5.12]
+
+### Changed
+
+- Does not use ISMEAR = -5 for static jobs by default, since this can negatively impact forces/stresses for metallic systems.
+
+
+## [1.5.11]
+
+### Added
+
+- Added AQCat25-compatible recipe
+
+### Fixed
+
+- Fixed K-point handling for oc20_static_job
+
+## [1.5.10]
+
+### Added
+
+- Added feature to stop an MD simulation before a certain length of time has been hit
+
+### Changed
+
+- Changed the `mp` extra dependency list name to `atomate2`
+
 ## [1.5.9]
 
 ### Changed

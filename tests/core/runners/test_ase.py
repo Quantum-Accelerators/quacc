@@ -20,9 +20,11 @@ from ase.build import bulk, molecule
 from ase.calculators.emt import EMT
 from ase.calculators.lj import LennardJones
 from ase.io import read, write
+from ase.md.verlet import VelocityVerlet
 from ase.mep.neb import NEBOptimizer
 from ase.optimize import BFGS, BFGSLineSearch
 from ase.optimize.sciopt import SciPyFminBFGS
+from ase.units import fs
 
 from quacc import JobFailure, change_settings, get_settings
 from quacc.runners._base import BaseRunner
@@ -350,6 +352,22 @@ def test_fn_hook(tmp_path, monkeypatch):
         raise err.value.parent_error
 
 
+def test_run_md_stop_condition(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    dyn = Runner(molecule("H2"), LennardJones()).run_md(
+        VelocityVerlet,
+        dynamics_kwargs={"timestep": fs},
+        steps=10,
+        stop_condition=lambda dyn: dyn.nsteps >= 3,
+    )
+
+    assert dyn.nsteps == 3
+    assert dyn.requested_steps == 10
+    assert dyn.completed_steps == 3
+    assert dyn.stop_reason == "walltime"
+    assert len(read(dyn.trajectory.filename, index=":")) == 4
+
+
 def test_copy_intermediate_files_copies_files_and_directories(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     runner = Runner(molecule("H2"), LennardJones())
@@ -392,6 +410,25 @@ def test_run_neb_copy_files(monkeypatch, tmp_path, copy_files):
         results_dir = _find_results_dir()
 
     assert (Path(results_dir) / "test_file.txt").exists()
+
+
+def test_run_neb_run_kwargs(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    images = read(test_files_path / "neb_path.xyz", index=":")
+    neb_kwargs = {"method": "aseneb", "precon": None}
+
+    # The run_kwargs must reach the optimizer's run() method
+    with pytest.raises(ValueError, match="unknown method"):
+        Runner(images, EMT()).run_neb(
+            optimizer=NEBOptimizer,
+            neb_kwargs=neb_kwargs,
+            run_kwargs={"method": "not-a-method"},
+        )
+
+    dyn = Runner(images, EMT()).run_neb(
+        optimizer=NEBOptimizer, neb_kwargs=neb_kwargs, run_kwargs={"method": "static"}
+    )
+    assert read(dyn.trajectory.filename, index=":")[-1].calc.results is not None
 
 
 def test_run_neb_relax_cell():
