@@ -349,9 +349,7 @@ def non_scf_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": "VASP Non-SCF"} | (additional_fields or {}),
-        copy_files=[
-            {"source": prev_dir, "filenames": ["CHGCAR*", "TAUCAR*"]}
-        ]
+        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "TAUCAR*"]}]
         if prev_dir
         else None,
     )
