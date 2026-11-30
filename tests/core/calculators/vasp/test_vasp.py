@@ -1219,6 +1219,26 @@ def test_kpar():
         assert calc.parameters["kpar"] == 1
 
 
+@pytest.mark.parametrize("mode", ["critical", "standard", "aggressive"])
+def test_kpar_explicit_kpts(mode):
+    # Line mode writes an explicit list of k-points, which must be counted
+    # rather than multiplied together
+    calc = Vasp(
+        bulk("Si"), pmg_kpts={"line_density": 20}, kpar=4, incar_copilot_mode=mode
+    )
+    assert len(calc.kpts) > 4
+    assert calc.parameters["kpar"] == 4
+
+    calc = Vasp(
+        bulk("Si"),
+        kpts=[[0.0, 0.0, 0.0], [0.5, 0.0, 0.0]],
+        reciprocal=True,
+        kpar=4,
+        incar_copilot_mode=mode,
+    )
+    assert calc.parameters["kpar"] == 1
+
+
 def test_isym_aggressive():
     with change_settings({"VASP_INCAR_COPILOT_MODE": "aggressive"}):
         atoms = bulk("Cu")

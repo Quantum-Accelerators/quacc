@@ -243,13 +243,7 @@ def get_param_swaps(
                 "LORBIT=11 is recommended for spin-polarized calculations.", lorbit=11
             )
 
-        # Number of k-points in the mesh, including the one VASP will generate
-        # from KSPACING
-        n_kpts: np.number | None
-        if kspacing := calc.parameters.get("kspacing"):
-            n_kpts = np.prod(kspacing_to_kpts(kspacing, input_atoms))
-        else:
-            n_kpts = np.prod(calc.kpts) if calc.kpts is not None else None
+        n_kpts = _get_n_kpts(calc, input_atoms)
 
         if calc.parameters.get("ismear", 1) == -5 and n_kpts is not None and n_kpts < 4:
             recommend("There are too few k-points for tetrahedron smearing.", ismear=0)
@@ -815,6 +809,58 @@ class MPtoASEConverter:
             }
 
         return full_input_params
+
+
+def _get_kpt_mesh(calc: Vasp_, input_atoms: Atoms) -> np.ndarray | None:
+    """
+    Get the subdivisions of a regular k-point mesh, including the one VASP will
+    generate from KSPACING.
+
+    Parameters
+    ----------
+    calc
+        The ASE Vasp calculator.
+    input_atoms
+        The input atoms.
+
+    Returns
+    -------
+    np.ndarray | None
+        The number of subdivisions along each reciprocal lattice vector, or None
+        if the k-points are not a regular mesh (e.g. an explicit list).
+    """
+    if kspacing := calc.parameters.get("kspacing"):
+        return np.asarray(kspacing_to_kpts(kspacing, input_atoms))
+    kpts = calc.kpts
+    if kpts is None or isinstance(kpts, dict) or np.ndim(kpts) != 1:
+        return None
+    return np.asarray(kpts)
+
+
+def _get_n_kpts(calc: Vasp_, input_atoms: Atoms) -> int | None:
+    """
+    Get the number of k-points.
+
+    Parameters
+    ----------
+    calc
+        The ASE Vasp calculator.
+    input_atoms
+        The input atoms.
+
+    Returns
+    -------
+    int | None
+        The number of k-points in a regular mesh (including the one VASP will
+        generate from KSPACING) or in an explicit list (e.g. line mode). None if
+        it cannot be determined.
+    """
+    if (mesh := _get_kpt_mesh(calc, input_atoms)) is not None:
+        return int(np.prod(mesh))
+    kpts = calc.kpts
+    if kpts is not None and not isinstance(kpts, dict) and np.ndim(kpts) == 2:
+        return len(kpts)
+    return None
 
 
 def _params_differ(a: object, b: object) -> bool:
