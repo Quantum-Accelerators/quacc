@@ -18327,6 +18327,7 @@
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
+<li>The VASP INCAR copilot no longer sets HSE06-D4 damping parameters for hybrid calculations with <code>IVDW = 13</code>. VASP passes the functional name to DFT-D4, which <a href="https://vasp.at/wiki/DFT-D4">selects the parameters itself</a></li>
 <li>The VASP INCAR copilot no longer resets <code>NCORE</code>/<code>NPAR</code> to 1 for hybrid functionals, <code>LRPA</code>, <code>LEPSILON</code>, or <code>IBRION = 5-8</code>, since the VASP Wiki does not list these as incompatible. A user-set <code>NCORE</code>/<code>NPAR</code> is now kept for these jobs, which also get the default <code>NCORE</code></li>
 <li>
 <p>The VASP INCAR copilot no longer switches <code>ISMEAR = -5</code> to <code>0</code> whenever <code>KSPACING &gt; 0.5</code>. That check was redundant with the "too few k-points for tetrahedron smearing" check, which counts the KSPACING mesh, and it replaced a user-set <code>ISMEAR = -5</code> even when the mesh was dense</p>
