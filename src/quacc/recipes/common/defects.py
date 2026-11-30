@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     "Missing pymatgen-analysis-defects. Please run pip install quacc[defects]",
 )
 @requires(has_shakenbreak, "Missing shakenbreak. Please run pip install quacc[defects]")
-def bulk_to_defects_subflow(
+def bulk_to_defects_subflow[Schema: RunSchema](
     atoms: Atoms,
     relax_job: Callable[..., Schema],
     static_job: Callable[..., Schema] | None = None,

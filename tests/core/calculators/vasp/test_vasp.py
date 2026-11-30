@@ -653,7 +653,7 @@ def test_no_encut3(caplog):
     assert "Pulay" not in caplog.text
 
 
-def test_autodipole():
+def test_autodipole(tmp_path):
     atoms = bulk("Cu")
     com = atoms.get_center_of_mass(scaled=True)
     calc = Vasp(atoms, auto_dipole=True)
@@ -664,6 +664,13 @@ def test_autodipole():
     calc = Vasp(atoms, auto_dipole=True, idipol=2)
     assert calc.parameters["ldipol"] is True
     assert calc.parameters["idipol"] == 2
+    assert np.array_equal(calc.parameters["dipol"], com)
+
+    preset = tmp_path / "AutoDipoleSet.yaml"
+    preset.write_text("inputs:\n  auto_dipole: true\n")
+    calc = Vasp(atoms, preset=preset)
+    assert calc.parameters["ldipol"] is True
+    assert calc.parameters["idipol"] == 3
     assert np.array_equal(calc.parameters["dipol"], com)
 
     calc = Vasp(

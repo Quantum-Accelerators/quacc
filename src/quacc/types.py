@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
     from pathlib import Path
-    from typing import Any, Generic, Literal, NotRequired, TypeVar
+    from typing import Any, Literal, NotRequired, TypeVar
 
     from ase.atoms import Atoms
     from ase.md.md import MolecularDynamics
@@ -573,7 +573,7 @@ if TYPE_CHECKING:
 
     EOSResultT = TypeVar("EOSResultT", bound=RunSchema)
 
-    class EOSSchema(TypedDict, Generic[EOSResultT]):
+    class EOSSchema[EOSResultT: RunSchema](TypedDict):
         """Equation of state fitting schema"""
 
         undeformed_result: RunSchema
