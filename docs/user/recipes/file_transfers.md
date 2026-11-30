@@ -54,6 +54,8 @@ static_job(
 )
 ```
 
+For VASP recipes, quacc automatically sets the initial magnetic moments of the returned `results1["atoms"]` to the prior run's converged per-atom magnetic moments. Passing this atoms object to the next recipe, as above, therefore uses those moments as the input magnetic moments for the next run.
+
 ### Continuing from a Prior VASP Job
 
 To continue a relaxation, read the last ionic step from the previous job's `OUTCAR.gz`. We read the `OUTCAR` instead of the `CONTCAR` so we can set the initial magnetic moments to the prior job's converged per-atom magnetic moments, which are not stored in `CONTCAR`. If VASP reported these moments, the example below carries them forward to the next job.
