@@ -1352,7 +1352,12 @@ def test_ismear_aggressive():
         assert calc.parameters["ismear"] == 0
         assert calc.todict()["reciprocal"] is True
 
+        # KSPACING = 1.0 still gives Cu a 4x4x4 mesh, so tetrahedron smearing
+        # is kept; only too few k-points triggers the switch
         calc = Vasp(atoms, kspacing=1.0, ismear=-5)
+        assert calc.parameters["ismear"] == -5
+
+        calc = Vasp(atoms, kspacing=5.0, ismear=-5)
         assert calc.parameters["ismear"] == 0
 
         calc = Vasp(atoms, nsw=0, kspacing=1.0, ismear=1, sigma=0.1)

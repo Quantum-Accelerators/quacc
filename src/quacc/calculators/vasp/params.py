@@ -252,12 +252,6 @@ def get_param_swaps(
             if (sigma := calc.parameters.get("sigma")) is None or sigma > 0.05:
                 recommend("SIGMA should be <=0.05 when ISMEAR=0.", sigma=0.05)
 
-        if (
-            calc.parameters.get("kspacing", 0.5) > 0.5
-            and calc.parameters.get("ismear", 1) == -5
-        ):
-            recommend("KSPACING is too large for tetrahedron smearing.", ismear=0)
-
         if calc.parameters.get("ismear", 1) == -5 and calc.parameters.get(
             "algo", "normal"
         ) in ("all", "conjugate", "damped"):
