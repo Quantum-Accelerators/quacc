@@ -54,6 +54,39 @@ static_job(
 )
 ```
 
+### Continuing from a Prior VASP Job
+
+To continue a relaxation, read the last ionic step from the previous job's `OUTCAR.gz`. We read the `OUTCAR` instead of the `CONTCAR` so we can set the initial magnetic moments to the prior job's converged per-atom magnetic moments, which are not stored in `CONTCAR`. If VASP reported these moments, the example below carries them forward to the next job.
+
+```python
+from pathlib import Path
+
+from ase.io import read
+from quacc.recipes.vasp.core import relax_job
+
+prev_dir = Path("/path/to/prior/job")
+atoms = read(prev_dir / "OUTCAR.gz")
+if "magmoms" in atoms.calc.results:
+    atoms.set_initial_magnetic_moments(atoms.get_magnetic_moments())
+
+relax_job(
+    atoms,
+    copy_files=[{"source": prev_dir, "filenames": ["WAVECAR*", "CHGCAR*", "TAUCAR*"]}],
+)
+```
+
+Restarting from `WAVECAR` is useful for reusing converged wavefunctions between runs. However, if the k-point grid or `ENCUT` changes, VASP recommends setting `ICHARG = 1` (`icharg=1` in the recipe) and restarting from `CHGCAR` and, for meta-GGA runs, `TAUCAR` instead. See VASP's [ICHARG documentation](https://vasp.at/wiki/ICHARG) for details.
+
+Some VASP recipes take `prev_dir` in place of `copy_files` and select the files they need. For example, [quacc.recipes.vasp.core.non_scf_job][] reads `vasprun.xml` from a prior self-consistent calculation and copies its `CHGCAR` and any available `TAUCAR`. Compressed files are supported. The static job writes the required charge density by default.
+
+```python
+from ase.build import bulk
+from quacc.recipes.vasp.core import non_scf_job, static_job
+
+scf = static_job(bulk("Cu"))
+non_scf_job(scf["atoms"], prev_dir=scf["dir_name"])
+```
+
 ## Non-Local File Transfers
 
 If using quacc across distributed computing environments, there may not be a guarantee that the file you wish to transfer is even on the same machine as your current job. In this scenario, the best approach is to create a dedicated file staging area on your machine of choice where you can store files you wish to transfer.
