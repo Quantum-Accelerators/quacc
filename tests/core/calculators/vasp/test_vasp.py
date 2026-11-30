@@ -2014,6 +2014,34 @@ def test_rosen_oct2026_setups():
 
 
 @pytest.mark.parametrize(
+    ("preset", "expected_count", "expected_setups"),
+    [
+        (
+            "setups_vasp_recommended_GW_oct2026",
+            73,
+            {"O": "_GW", "Cu": "_sv_GW", "Sb": "_d_GW"},
+        ),
+        (
+            "setups_vasp_recommended_GW_highacc_oct2026",
+            96,
+            {"O": "_h_GW", "Pr": "_h", "Lu": "", "Ra": "_sv"},
+        ),
+    ],
+)
+def test_vasp_recommended_gw_oct2026_setups(
+    preset: str, expected_count: int, expected_setups: dict[str, str]
+) -> None:
+    calc = Vasp(bulk("Cu"), preset=preset)
+
+    assert calc.parameters["pp"] == "pbe"
+    assert calc.parameters["pp_version"] == "64"
+    setups = calc.parameters["setups"]
+    assert len(setups) == expected_count
+    for element, suffix in expected_setups.items():
+        assert setups[element] == suffix
+
+
+@pytest.mark.parametrize(
     "preset", ["RosenSetGGAOct2026", "RosenSetMetaGGAOct2026", "RosenSetHybridOct2026"]
 )
 def test_rosen_oct2026_gamma_and_overrides(preset):
