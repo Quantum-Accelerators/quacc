@@ -1080,6 +1080,31 @@ def test_algo():
     calc = Vasp(atoms, xc="m06l")
     assert calc.parameters["algo"] == "all"
 
+    calc = Vasp(atoms, ldau_luj={"Cu": {"L": 2, "U": 5, "J": 0.0}})
+    assert calc.parameters["algo"] == "all"
+    assert calc.parameters["isearch"] == 1
+
+    calc = Vasp(atoms, ldau=True, ldauu=[5], ldaul=[2], ldauj=[0])
+    assert calc.parameters["algo"] == "all"
+    assert calc.parameters["isearch"] == 1
+
+    calc = Vasp(atoms, ldau_luj={"Cu": {"L": 2, "U": 5, "J": 0.0}}, algo="conjugate")
+    assert calc.parameters["algo"] == "conjugate"
+
+    calc = Vasp(atoms, ldau_luj={"Cu": {"L": 2, "U": 5, "J": 0.0}}, algo="fast")
+    assert calc.parameters["algo"] == "fast"
+
+
+def test_algo_dftu_warning(caplog):
+    atoms = bulk("Cu")
+    with caplog.at_level(WARNING):
+        Vasp(atoms, ldau_luj={"Cu": {"L": 2, "U": 5, "J": 0.0}}, algo="fast")
+    assert "ALGO was not changed from 'fast' to 'all'" in caplog.text
+    assert (
+        "Reason: ALGO=All is recommended for DFT+U and meta-GGA calculations."
+        in caplog.text
+    )
+
 
 @pytest.mark.parametrize("mode", ["critical", "standard", "aggressive"])
 @pytest.mark.parametrize("algo", ["all", "conjugate", "damped", "normal"])
@@ -1107,6 +1132,13 @@ def test_algo_aggressive():
 
         calc = Vasp(atoms, xc="m06l", algo="fast")
         assert calc.parameters["algo"] == "all"
+
+        calc = Vasp(atoms, xc="m06l", algo="conjugate")
+        assert calc.parameters["algo"] == "conjugate"
+
+        calc = Vasp(atoms, ldau_luj={"Cu": {"L": 2, "U": 5, "J": 0.0}}, algo="fast")
+        assert calc.parameters["algo"] == "all"
+        assert calc.parameters["isearch"] == 1
 
         for algo in ("all", "conjugate", "damped", "normal"):
             calc = Vasp(atoms, xc="hse06", algo=algo)
