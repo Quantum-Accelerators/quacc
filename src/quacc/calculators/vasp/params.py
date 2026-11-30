@@ -156,11 +156,13 @@ def get_param_swaps(
                 lasph=True,
             )
 
-        if calc.parameters.get("metagga", "") and (
-            calc.parameters.get("algo", "normal").lower() != "all"
-        ):
+        if (
+            calc.parameters.get("ldau", False)
+            or calc.parameters.get("ldau_luj", {})
+            or calc.parameters.get("metagga", "")
+        ) and calc.parameters.get("algo", "normal").lower() not in {"all", "conjugate"}:
             recommend(
-                "ALGO=All is recommended for meta-GGA calculations.",
+                "ALGO=All is recommended for DFT+U and meta-GGA calculations.",
                 algo="all",
                 isearch=1,
             )
