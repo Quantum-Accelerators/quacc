@@ -142,6 +142,17 @@ def relax_job(
     )
 
 
+@job
+def _relax_restart_files(
+    prev_dir: SourceDirectory, parameters: dict[str, Any]
+) -> CopyFiles:
+    """Select restart files from the first relaxation using its resolved inputs."""
+    filenames = ["CHGCAR*", "WAVECAR*"]
+    if parameters.get("metagga"):
+        filenames.append("TAUCAR*")
+    return [{"source": prev_dir, "filenames": filenames}]
+
+
 @flow
 def double_relax_flow(
     atoms: Atoms,
@@ -174,8 +185,8 @@ def double_relax_flow(
         Dictionary of custom kwargs for the first relaxation. By default, the
         first relaxation writes CHGCAR (`lcharg=True`) and WAVECAR
         (`lwave=True`) for the second relaxation. Set either flag to False
-        here to skip writing the corresponding file. TAUCAR is also copied
-        when available.
+        here to skip writing the corresponding file. If the first relaxation
+        sets `metagga`, its TAUCAR is also copied when available.
     relax2_kwargs
         Dictionary of custom kwargs for the second relaxation.
 
@@ -195,12 +206,7 @@ def double_relax_flow(
         summary1["atoms"],
         preset=preset,
         relax_cell=relax_cell,
-        copy_files=[
-            {
-                "source": summary1["dir_name"],
-                "filenames": ["CHGCAR*", "TAUCAR*", "WAVECAR*"],
-            }
-        ],
+        copy_files=_relax_restart_files(summary1["dir_name"], summary1["parameters"]),
         **relax2_kwargs,
     )
 
