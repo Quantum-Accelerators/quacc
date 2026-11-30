@@ -419,6 +419,19 @@ def get_param_swaps(
     else:
         new_parameters = (calc.parameters | user_calc_params) | critical_swap_changes
 
+    # ISEARCH only affects the direct optimizer (ALGO = All or its synonym
+    # Conjugate). Drop ISEARCH = 1 if ALGO ended up as anything else, e.g. if a
+    # user-set ALGO was kept or a critical swap changed ALGO. Setting it to None
+    # (rather than popping it) lets the report below log the removal.
+    if (
+        incar_copilot_mode.lower() not in {"off", "critical"}
+        and new_parameters.get("isearch") == 1
+        and (new_parameters.get("algo") or "normal").lower() not in {"all", "conjugate"}
+    ):
+        change_reasons["isearch"] = "ISEARCH only applies when ALGO=All."
+        new_parameters["isearch"] = None
+        recommended_params["isearch"] = None
+
     report.changes = [
         CopilotChange(
             k,
