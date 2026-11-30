@@ -174,8 +174,8 @@ def double_relax_flow(
         Dictionary of custom kwargs for the first relaxation. By default, the
         first relaxation writes CHGCAR (`lcharg=True`) and WAVECAR
         (`lwave=True`) for the second relaxation. Set either flag to False
-        here to skip writing the corresponding file. TAUCAR is also copied
-        when available.
+        here to skip writing the corresponding file. If the first relaxation
+        sets `metagga`, its TAUCAR is also copied when available.
     relax2_kwargs
         Dictionary of custom kwargs for the second relaxation.
 
@@ -190,17 +190,17 @@ def double_relax_flow(
     # Run first relaxation
     summary1 = relax_job(atoms, preset=preset, relax_cell=relax_cell, **relax1_kwargs)
 
+    # Select restart files from the first relaxation using its resolved inputs.
+    filenames: list[str | Path] = ["CHGCAR*", "WAVECAR*"]
+    if summary1["parameters"].get("metagga"):
+        filenames.append("TAUCAR*")
+
     # Run second relaxation
     summary2 = relax_job(
         summary1["atoms"],
         preset=preset,
         relax_cell=relax_cell,
-        copy_files=[
-            {
-                "source": summary1["dir_name"],
-                "filenames": ["CHGCAR*", "TAUCAR*", "WAVECAR*"],
-            }
-        ],
+        copy_files=[{"source": summary1["dir_name"], "filenames": filenames}],
         **relax2_kwargs,
     )
 
