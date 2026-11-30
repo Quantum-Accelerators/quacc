@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project generally adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- VASP looks up bare preset and setup names in `VASP_PRESET_DIR` first, with or without a `.yaml` or `.yml` suffix. Use `"./MySet.yaml"` or `Path("MySet.yaml")` to select a local file when the names match
+
 ## [1.11.0]
 
 ### Added
