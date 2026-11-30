@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project generally adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.0]
+
+### Added
+
+- The VASP INCAR copilot now recommends `LMAXTAU = 8` for meta-GGA calculations containing f-block elements (La–Lu, Ac–Lr), since the default of 6 is not safe for f-elements per the VASP wiki
+
 ## [1.11.0]
 
 ### Added

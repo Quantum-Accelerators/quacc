@@ -1053,6 +1053,39 @@ def test_algo():
     assert calc.parameters["algo"] == "all"
 
 
+def test_lmaxtau(caplog):
+    ce = bulk("Ce")
+    uo2 = bulk("UO2", "fluorite", a=5.47)
+
+    assert Vasp(bulk("Cu"), xc="r2scan").parameters.get("lmaxtau") is None
+    assert Vasp(ce, xc="pbe").parameters.get("lmaxtau") is None
+    assert Vasp(ce, xc="hse06").parameters.get("lmaxtau") is None
+
+    assert Vasp(ce, xc="r2scan").parameters["lmaxtau"] == 8
+    assert Vasp(uo2, xc="r2scan").parameters["lmaxtau"] == 8
+    assert Vasp(ce, metagga="scan").parameters["lmaxtau"] == 8
+    assert Vasp(ce, xc="r2scan", lmaxtau=10).parameters["lmaxtau"] == 10
+    assert (
+        Vasp(ce, preset="DefaultSetMetaGGA", pmg_kpts={"kppvol": 100}).parameters[
+            "lmaxtau"
+        ]
+        == 8
+    )
+
+    with caplog.at_level(INFO):
+        calc = Vasp(ce, xc="r2scan", lmaxtau=6)
+    assert calc.parameters["lmaxtau"] == 6
+    assert "LMAXTAU was not changed from 6 to 8" in caplog.text
+
+
+def test_lmaxtau_aggressive():
+    with change_settings({"VASP_INCAR_COPILOT_MODE": "aggressive"}):
+        ce = bulk("Ce")
+        assert Vasp(ce, xc="r2scan", lmaxtau=6).parameters["lmaxtau"] == 8
+        assert Vasp(ce, xc="r2scan", lmaxtau=10).parameters["lmaxtau"] == 10
+        assert Vasp(bulk("Cu"), xc="r2scan").parameters.get("lmaxtau") is None
+
+
 @pytest.mark.parametrize("mode", ["critical", "standard", "aggressive"])
 @pytest.mark.parametrize("algo", ["all", "conjugate", "damped", "normal"])
 def test_hybrid_supported_algos(algo, mode):
