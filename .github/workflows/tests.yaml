@@ -80,7 +80,7 @@ jobs:
   tests-engines:
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         wflow_engine: [dask, parsl, prefect, ray, redun, jobflow]
 
