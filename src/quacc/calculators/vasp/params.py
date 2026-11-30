@@ -194,6 +194,25 @@ def get_param_swaps(
         ):
             recommend("SIGMA should be <=0.05 when ISMEAR=0.", sigma=0.05)
 
+        # A Monkhorst-Pack mesh only differs from a Gamma-centered one when a
+        # subdivision is even. Meshes with fewer than 4 k-points are skipped
+        # because tetrahedron smearing is switched off for them below.
+        mesh = _get_kpt_mesh(calc, input_atoms)
+        if (
+            calc.parameters.get("ismear", 1) in (-4, -5, -14, -15)
+            and mesh is not None
+            and np.prod(mesh) >= 4
+            and np.any(mesh % 2 == 0)
+        ):
+            gamma_reason = (
+                "A Gamma-centered k-point mesh is recommended for tetrahedron smearing."
+            )
+            if not calc.parameters.get("kspacing"):
+                if not calc.parameters.get("gamma"):
+                    recommend(gamma_reason, gamma=True)
+            elif calc.parameters.get("kgamma", True) is False:
+                recommend(gamma_reason, kgamma=True)
+
         if calc.parameters.get("nsw", 0) > 0 and calc.parameters.get("laechg", False):
             recommend("LAECHG is not compatible with NSW>0.", laechg=False)
 

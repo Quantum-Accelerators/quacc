@@ -815,6 +815,53 @@ def test_kspacing_aggressive():
         assert calc.parameters["ismear"] == 0
 
 
+def test_tetrahedron_gamma_centered(caplog):
+    atoms = bulk("Si")
+
+    # Even Monkhorst-Pack meshes are switched to Gamma-centered
+    for ismear in (-4, -5, -14, -15):
+        calc = Vasp(atoms, ismear=ismear, kpts=(4, 4, 4))
+        assert calc.parameters["gamma"] is True
+
+    # Odd meshes are already Gamma-centered, and other smearing is left alone
+    calc = Vasp(atoms, ismear=-5, kpts=(5, 5, 5))
+    assert calc.parameters.get("gamma") is None
+
+    calc = Vasp(atoms, ismear=0, kpts=(4, 4, 4))
+    assert calc.parameters.get("gamma") is None
+
+    # Too few k-points for tetrahedron smearing
+    calc = Vasp(atoms, ismear=-5, kpts=(2, 1, 1))
+    assert calc.parameters["ismear"] == 0
+    assert calc.parameters.get("gamma") is None
+
+    # A user-set gamma=False is kept in standard mode, with a warning
+    with caplog.at_level(WARNING):
+        calc = Vasp(atoms, ismear=-5, kpts=(4, 4, 4), gamma=False)
+    assert calc.parameters["gamma"] is False
+    assert "GAMMA was not changed from False to True" in caplog.text
+    assert "Gamma-centered k-point mesh is recommended" in caplog.text
+
+    calc = Vasp(
+        atoms, ismear=-5, kpts=(4, 4, 4), gamma=False, incar_copilot_mode="aggressive"
+    )
+    assert calc.parameters["gamma"] is True
+
+    # KSPACING uses KGAMMA, which defaults to .TRUE. in VASP
+    calc = Vasp(atoms, ismear=-5, kspacing=0.4)
+    assert calc.parameters.get("kgamma") is None
+
+    calc = Vasp(
+        atoms, ismear=-5, kspacing=0.4, kgamma=False, incar_copilot_mode="aggressive"
+    )
+    assert calc.parameters["kgamma"] is True
+
+    calc = Vasp(
+        atoms, ismear=-5, kspacing=0.3, kgamma=False, incar_copilot_mode="aggressive"
+    )
+    assert calc.parameters["kgamma"] is False
+
+
 def test_kspacing_mesh_checks():
     # In a 20 Å cubic cell, KSPACING = 0.4 gives a 1x1x1 mesh even though it is
     # below 0.5, whereas KSPACING = 0.1 gives a 4x4x4 mesh
