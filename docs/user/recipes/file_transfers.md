@@ -54,6 +54,32 @@ static_job(
 )
 ```
 
+### Continuing from a Prior VASP Job
+
+To continue a relaxation, read the last ionic step from the previous job's `OUTCAR`. If VASP reported per-atom magnetic moments, use those converged values as the initial moments for the next job.
+
+```python
+from pathlib import Path
+
+from ase.io import read
+from monty.os.path import zpath
+from quacc.recipes.vasp.core import relax_job
+
+prior_dir = Path("/path/to/prior/job")
+atoms = read(zpath(prior_dir / "OUTCAR"), index=-1, format="vasp-out")
+if "magmoms" in atoms.calc.results:
+    atoms.set_initial_magnetic_moments(atoms.get_magnetic_moments())
+
+relax_job(
+    atoms,
+    copy_files=[
+        {"source": prior_dir, "filenames": ["WAVECAR*", "CHGCAR*", "TAUCAR*"]}
+    ],
+)
+```
+
+`zpath` also finds a compressed `OUTCAR`, such as `OUTCAR.gz`. The glob patterns copy whichever restart files are present and quacc decompresses them in the new job's working directory.
+
 ## Non-Local File Transfers
 
 If using quacc across distributed computing environments, there may not be a guarantee that the file you wish to transfer is even on the same machine as your current job. In this scenario, the best approach is to create a dedicated file staging area on your machine of choice where you can store files you wish to transfer.
