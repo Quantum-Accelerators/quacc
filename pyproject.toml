@@ -15,7 +15,6 @@ classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
@@ -25,10 +24,10 @@ classifiers = [
     "Operating System :: Unix",
     "Operating System :: MacOS",
 ]
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "ase>=3.30.0", # for Atoms object and calculators
-    "custodian>=2026.10.21", # for automated error corrections
+    "custodian>=2026.11.30", # for automated error corrections
     "emmet-core>=0.87.1", # for pre-made schemas
     "frozendict>=2.4.6", # for caching of dictionaries in @lru_cache
     "monty>=2024.5.15", # miscellaneous Python utilities
