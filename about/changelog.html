@@ -18303,6 +18303,7 @@
 <ul>
 <li>Renamed the <code>RosenSetGGAOct2026</code>, <code>RosenSetMetaGGAOct2026</code>, and <code>RosenSetHybridOct2026</code> VASP presets to <code>RosenSetGGANov2026</code>, <code>RosenSetMetaGGANov2026</code>, and <code>RosenSetHybridNov2026</code>. Update any references to the old names</li>
 <li>The <code>RosenSetGGANov2026</code>, <code>RosenSetMetaGGANov2026</code>, and <code>RosenSetHybridNov2026</code> VASP presets now use <code>KSPACING = 0.25</code> instead of <code>pmg_kpts={"kppvol": 100}</code> and no longer set <code>gamma=True</code>. The default mesh is still Gamma-centered because VASP's <code>KGAMMA</code> defaults to <code>.TRUE.</code>, but user-provided <code>kpts</code> or <code>pmg_kpts</code> are no longer forced to be Gamma-centered unless <code>gamma=True</code> is also passed</li>
+<li>The <code>RosenSetGGANov2026</code> VASP preset now uses <code>ALGO = Normal</code> instead of <code>ALGO = Fast</code>, following the VASP wiki's recommendation of blocked Davidson as the most robust default. <code>RosenSetGGANov2026</code>, <code>RosenSetMetaGGANov2026</code>, and <code>RosenSetHybridNov2026</code> now use <code>NELMIN = 4</code> instead of <code>NELMIN = 3</code>, as the VASP wiki recommends 4–8 for ionic relaxations</li>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
