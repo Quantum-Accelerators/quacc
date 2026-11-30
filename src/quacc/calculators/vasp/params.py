@@ -460,7 +460,7 @@ def get_param_swaps(
 
 def remove_unused_flags(user_calc_params: dict[str, Any]) -> dict[str, Any]:
     """
-    Removes unused flags in the INCAR, like EDIFFG if you are doing NSW = 0.
+    Removes unused flags in the INCAR, like POTIM if you are doing NSW = 0.
 
     Parameters
     ----------
@@ -475,7 +475,7 @@ def remove_unused_flags(user_calc_params: dict[str, Any]) -> dict[str, Any]:
     new_user_calc_params = user_calc_params.copy()
     if new_user_calc_params.get("nsw", 0) == 0:
         # Turn off opt flags if NSW = 0
-        opt_flags = ("ediffg", "ibrion", "potim", "iopt")
+        opt_flags = ("ibrion", "potim", "iopt")
         for opt_flag in opt_flags:
             new_user_calc_params.pop(opt_flag, None)
 

@@ -337,6 +337,19 @@ class Vasp(Vasp_):
         # Clean up the user calc parameters
         self.user_calc_params = sort_dict(self.user_calc_params)
 
+    def read_results(self) -> None:
+        """Read VASP results and warn if the final forces exceed the EDIFFG target."""
+        super().read_results()
+        ediffg = self.exp_params["ediffg"]
+        if ediffg is not None and ediffg < 0:
+            max_force = np.linalg.norm(self.results["forces"], axis=1).max()
+            if max_force > abs(ediffg):
+                LOGGER.warning(
+                    "Maximum force magnitude %g eV/Å exceeds |EDIFFG| = %g eV/Å.",
+                    max_force,
+                    abs(ediffg),
+                )
+
     def _run(
         self,
         command: str | None = None,

@@ -988,13 +988,39 @@ def test_unused_flags():
     atoms = bulk("Cu")
     calc = Vasp(atoms, preset="DefaultSetGGA", potim=1.5, nsw=0)
     assert calc.parameters["nsw"] == 0
-    assert calc.parameters.get("ediffg") is None
+    assert calc.parameters["ediffg"] == -0.02
     assert calc.parameters.get("isif") is None
     assert calc.parameters.get("potim") is None
 
     calc = Vasp(atoms, ldau=False, ldauprint=2)
     assert calc.parameters.get("ldauprint") is None
     assert calc.parameters.get("ldau") is None
+
+
+@pytest.mark.parametrize("nsw", [0, 5])
+@pytest.mark.parametrize(
+    ("ediffg", "expect_warning"),
+    [
+        (-4.5, True),
+        (-5.0, False),
+        (-6.0, False),
+        (None, False),
+        (0.0, False),
+        (1.0, False),
+    ],
+)
+def test_ediffg_force_warning(monkeypatch, caplog, nsw, ediffg, expect_warning):
+    def read_results(calc):
+        calc.results["forces"] = np.array([[1, 0, 0], [-3, 4, 0]])
+
+    monkeypatch.setattr(Vasp_, "read_results", read_results)
+    calc = Vasp(bulk("Cu") * (2, 1, 1), nsw=nsw, ediffg=ediffg)
+    with caplog.at_level(WARNING):
+        calc.read_results()
+
+    assert ("Maximum force magnitude" in caplog.text) == expect_warning
+    if expect_warning:
+        assert "5 eV/Å exceeds |EDIFFG| = 4.5 eV/Å" in caplog.text
 
 
 def test_lasph():
