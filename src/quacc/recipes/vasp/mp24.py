@@ -22,11 +22,7 @@ from monty.dev import requires
 
 from quacc import flow, job
 from quacc.calculators.vasp.params import MPtoASEConverter
-from quacc.recipes.vasp._base import (
-    get_mp_kspacing_handlers,
-    get_restart_files,
-    run_and_summarize,
-)
+from quacc.recipes.vasp._base import get_mp_kspacing_handlers, run_and_summarize
 from quacc.wflow_tools.customizers import customize_jobs
 
 has_atomate2 = bool(find_spec("atomate2"))
@@ -86,7 +82,11 @@ def mp_prerelax_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": "MP PBESol Pre-Relax"},
-        copy_files=get_restart_files(prev_dir) if prev_dir else None,
+        copy_files=[
+            {"source": prev_dir, "filenames": ["CHGCAR*", "TAUCAR*", "WAVECAR*"]}
+        ]
+        if prev_dir
+        else None,
     )
 
 
@@ -128,7 +128,11 @@ def mp_metagga_relax_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": "MP r2SCAN Relax"},
-        copy_files=get_restart_files(prev_dir) if prev_dir else None,
+        copy_files=[
+            {"source": prev_dir, "filenames": ["CHGCAR*", "TAUCAR*", "WAVECAR*"]}
+        ]
+        if prev_dir
+        else None,
     )
 
 
@@ -171,7 +175,11 @@ def mp_metagga_static_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": "MP r2SCAN Static"},
-        copy_files=get_restart_files(prev_dir) if prev_dir else None,
+        copy_files=[
+            {"source": prev_dir, "filenames": ["CHGCAR*", "TAUCAR*", "WAVECAR*"]}
+        ]
+        if prev_dir
+        else None,
     )
 
 

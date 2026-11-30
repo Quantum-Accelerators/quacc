@@ -19,17 +19,11 @@ if TYPE_CHECKING:
     from quacc.types import (
         CopyFiles,
         OptParams,
-        SourceDirectory,
         VaspASEOptSchema,
         VaspSchema,
         VibKwargs,
         VibThermoSchema,
     )
-
-
-def get_restart_files(prev_dir: SourceDirectory) -> CopyFiles:
-    """Select the VASP restart files to copy from a previous run."""
-    return [{"source": prev_dir, "filenames": ["CHGCAR*", "TAUCAR*", "WAVECAR*"]}]
 
 
 def get_mp_kspacing_handlers() -> list[str]:
