@@ -51,4 +51,4 @@ def test_generic_runner(tmp_path, monkeypatch):
 
     e = exc_info.value
     assert e.returncode == 1
-    assert "Command '['sh', '-c', 'exit 1']' returned non-zero exit status 1." in str(e)
+    assert e.cmd == ["sh", "-c", "exit 1"]
