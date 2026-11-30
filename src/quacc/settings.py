@@ -612,7 +612,7 @@ def change_settings(changes: dict[str, Any]) -> Generator[None]:
         _internally_set_settings(changes=original_values)
 
 
-def change_settings_wrap(
+def change_settings_wrap[**P, R](
     func: Callable[P, R], changes: dict[str, Any]
 ) -> Callable[P, R]:
     """

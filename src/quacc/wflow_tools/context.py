@@ -161,7 +161,7 @@ def tracked(node_type: NodeType) -> Callable[[Callable[P, R]], Callable[P, R]]:
     return decorator
 
 
-def _tracked_call(
+def _tracked_call[R](
     func: Callable[..., R],
     node_type: NodeType,
     args: tuple[Any, ...],
