@@ -119,6 +119,12 @@ def get_param_swaps(
         The updated user-provided calculator parameters.
     """
     report = CopilotReport()
+    if incar_copilot_mode.lower() not in {"off", "critical"} and user_calc_params.get(
+        "kspacing"
+    ):
+        # `remove_unused_flags` will drop these when KSPACING is set, so don't
+        # report them as recommended changes that were left unapplied.
+        user_calc_params = user_calc_params | {"gamma": None, "kpts": None}
     is_metal = check_is_metal(input_atoms)
     calc = Vasp_(**remove_unused_flags(user_calc_params))
     change_reasons: dict[str, str] = {}

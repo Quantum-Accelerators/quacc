@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project generally adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.0]
+
+### Changed
+
+- The `RosenSetGGAOct2026`, `RosenSetMetaGGAOct2026`, and `RosenSetHybridOct2026` VASP presets now use `KSPACING = 0.25` instead of `pmg_kpts={"kppvol": 100}`. User-provided `kpts` or `pmg_kpts` still replace the preset's k-points and remain Gamma-centered
+
+### Fixed
+
+- The VASP INCAR copilot no longer warns that `gamma` should be unset when `kspacing` is also set, since `gamma` is removed in that case anyway
+
 ## [1.11.0]
 
 ### Added

@@ -742,6 +742,16 @@ def test_kspacing():
     assert calc.parameters.get("kgamma") is None
 
 
+@pytest.mark.parametrize("mode", ["standard", "aggressive"])
+def test_kspacing_gamma_no_copilot_warning(caplog, mode):
+    with change_settings({"VASP_INCAR_COPILOT_MODE": mode}), caplog.at_level(INFO):
+        calc = Vasp(bulk("Cu"), kspacing=0.1, gamma=True)
+    assert calc.parameters.get("gamma") is None
+    assert calc.kpts is None
+    assert "GAMMA was" not in caplog.text
+    assert "KPTS was" not in caplog.text
+
+
 def test_kspacing_aggressive():
     with change_settings({"VASP_INCAR_COPILOT_MODE": "aggressive"}):
         atoms = bulk("Cu")
@@ -1974,7 +1984,8 @@ def test_rosen_oct2026_presets(preset, default):
     assert calc.parameters["ediff"] == 1e-6
     assert default_calc.parameters["ediff"] == 1e-5
     assert calc.parameters["encut"] == 650
-    assert calc.parameters["gamma"] is True
+    assert calc.parameters["kspacing"] == 0.25
+    assert calc.kpts is None
     assert calc.parameters["ivdw"] == 13
     assert calc.parameters["setups"]["Cu"] == "_pv"
     assert calc.parameters["setups"]["Yb"] == "_3"
@@ -1984,6 +1995,7 @@ def test_rosen_oct2026_presets(preset, default):
         "gamma",
         "ivdw",
         "kpts",
+        "kspacing",
         "setups",
         "vdw_a1",
         "vdw_a2",
@@ -2056,10 +2068,19 @@ def test_vasp_recommended_gw_oct2026_setups(
 @pytest.mark.parametrize(
     "preset", ["RosenSetGGAOct2026", "RosenSetMetaGGAOct2026", "RosenSetHybridOct2026"]
 )
-def test_rosen_oct2026_gamma_and_overrides(preset):
-    # bcc Fe exposes the centering difference hidden by the fcc Cu test.
+def test_rosen_oct2026_kpts_and_overrides(caplog, preset):
     atoms = bulk("Fe")
-    calc = Vasp(atoms, preset=preset)
+    with caplog.at_level(INFO):
+        calc = Vasp(atoms, preset=preset)
+    assert calc.parameters["kspacing"] == 0.25
+    assert calc.parameters.get("gamma") is None
+    assert calc.kpts is None
+    assert "GAMMA was" not in caplog.text
+
+    # User-provided k-points replace KSPACING and remain Gamma-centered.
+    # bcc Fe exposes the centering difference hidden by the fcc Cu test.
+    calc = Vasp(atoms, preset=preset, pmg_kpts={"kppvol": 100})
+    assert "kspacing" not in calc.parameters
     assert calc.parameters["gamma"] is True
     assert len(calc.kpts) == 3
     assert all(k > 0 for k in calc.kpts)
@@ -2067,7 +2088,11 @@ def test_rosen_oct2026_gamma_and_overrides(preset):
     calc = Vasp(atoms, preset=preset, ediff=1e-8, encut=800, kpts=[1, 1, 1])
     assert calc.parameters["ediff"] == 1e-8
     assert calc.parameters["encut"] == 800
+    assert "kspacing" not in calc.parameters
     assert calc.kpts == [1, 1, 1]
 
-    calc = Vasp(atoms, preset=preset, gamma=False)
+    calc = Vasp(atoms, preset=preset, kspacing=0.5)
+    assert calc.parameters["kspacing"] == 0.5
+
+    calc = Vasp(atoms, preset=preset, pmg_kpts={"kppvol": 100}, gamma=False)
     assert calc.parameters["gamma"] is False
