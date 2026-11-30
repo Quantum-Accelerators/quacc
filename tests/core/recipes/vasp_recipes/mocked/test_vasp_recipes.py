@@ -296,6 +296,7 @@ def test_non_scf_job1(patch_metallic_taskdoc):
     assert "nsites" in output
     assert "parameters" in output
     assert "results" in output
+    assert "ediffg" not in output["parameters"]
 
     assert output["parameters"]["lorbit"] == 11
     assert output["parameters"]["lwave"] is False
@@ -370,6 +371,7 @@ def test_non_scf_job5(patch_metallic_taskdoc):
 def test_non_scf_kpoints_opt(patch_metallic_taskdoc, kpts_mode):
     output = non_scf_opt_job(bulk("Al"), kpts_mode=kpts_mode, kpts=(3, 3, 3))
     params = output["parameters"]
+    assert "ediffg" not in params
     assert params["kpts"] == (3, 3, 3)
     assert params["lkpoints_opt"] is True
     assert params["icharg"] == 1

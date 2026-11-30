@@ -315,6 +315,7 @@ def non_scf_job(
 
     prior_nbands = vasprun.parameters["NBANDS"]
     calc_defaults: dict[str, Any] = {
+        "ediffg": None,
         "icharg": 11,
         "kspacing": None,
         "lcharg": False,
@@ -404,6 +405,7 @@ def non_scf_opt_job(
         Dictionary of results from [quacc.schemas.vasp.VaspSummarize.run][].
     """
     calc_defaults: dict[str, Any] = {
+        "ediffg": None,
         "icharg": 1,
         "lcharg": False,
         "lkpoints_opt": True,
