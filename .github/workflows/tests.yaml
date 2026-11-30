@@ -278,8 +278,8 @@ jobs:
       - name: Install conda packages
         run: conda install -c conda-forge dftbplus
 
-      - name: Install HDF5 build dependencies for h5py
-        run: sudo apt-get update && sudo apt-get install -y libhdf5-dev pkg-config
+      - name: Install build dependencies for h5py and tblite
+        run: sudo apt-get update && sudo apt-get install -y libhdf5-dev liblapack-dev pkg-config
 
       - name: Install pip packages
         run: |
