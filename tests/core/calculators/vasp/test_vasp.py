@@ -1132,6 +1132,23 @@ def test_unused_flags():
     assert calc.parameters.get("ldau") is None
 
 
+@pytest.mark.parametrize("ivdw", [None, 0])
+def test_unused_vdw_flags(ivdw):
+    vdw_params = {"vdw_s6": 1.0, "vdw_s8": 2.31, "vdw_a1": 0.383, "vdw_a2": 5.685}
+    calc = Vasp(bulk("Cu"), ivdw=ivdw, **vdw_params)
+    assert not calc.parameters.get("ivdw")
+    for key in vdw_params:
+        assert calc.parameters.get(key) is None
+
+
+def test_used_vdw_flags():
+    vdw_params = {"vdw_s6": 1.0, "vdw_s8": 2.31, "vdw_a1": 0.383, "vdw_a2": 5.685}
+    calc = Vasp(bulk("Cu"), ivdw=12, **vdw_params)
+    assert calc.parameters["ivdw"] == 12
+    for key, value in vdw_params.items():
+        assert calc.parameters[key] == value
+
+
 def test_lasph():
     atoms = bulk("Cu")
 
@@ -1514,8 +1531,9 @@ def test_dispersion(caplog):
     assert calc.parameters["vdw_a1"] == 0.51559235
     assert calc.parameters["vdw_a2"] == 5.77342911
 
-    calc = Vasp(atoms, metagga="r2scan", vdw_s6=2.0)
+    calc = Vasp(atoms, metagga="r2scan", ivdw=13, vdw_s6=2.0)
     assert calc.parameters["vdw_s6"] == 2.0
+    assert calc.parameters.get("vdw_s8") is None
 
     calc = Vasp(atoms, metagga="r2scan")
     assert calc.parameters.get("vdw_s6") is None

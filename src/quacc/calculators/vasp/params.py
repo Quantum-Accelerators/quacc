@@ -519,6 +519,12 @@ def remove_unused_flags(user_calc_params: dict[str, Any]) -> dict[str, Any]:
         for ldau_flag in ldau_flags:
             new_user_calc_params.pop(ldau_flag, None)
 
+    if not new_user_calc_params.get("ivdw"):
+        # Turn off the damping parameters if no IVDW correction is used
+        vdw_flags = ("vdw_s6", "vdw_s8", "vdw_a1", "vdw_a2")
+        for vdw_flag in vdw_flags:
+            new_user_calc_params.pop(vdw_flag, None)
+
     # Handle kspacing flags
     if new_user_calc_params.get("kspacing"):
         new_user_calc_params["gamma"] = None

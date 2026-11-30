@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
+- The VASP calculator now removes `VDW_S6`, `VDW_S8`, `VDW_A1`, and `VDW_A2` when `IVDW` is unset or 0, along with the other unused flags, since these damping parameters only apply to an `IVDW` dispersion correction
 - The VASP INCAR copilot now recommends a Gamma-centered k-point mesh (`gamma=True`, or `KGAMMA = .TRUE.` with `KSPACING`) for the tetrahedron methods (`ISMEAR = -4, -5, -14, -15`) when the mesh would otherwise be Monkhorst-Pack with an even subdivision, following the [VASP Wiki](https://vasp.at/wiki/ISMEAR)
 
 ### Changed
