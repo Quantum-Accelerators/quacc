@@ -2077,11 +2077,11 @@ def test_rosen_oct2026_kpts_and_overrides(caplog, preset):
     assert calc.kpts is None
     assert "GAMMA was" not in caplog.text
 
-    # User-provided k-points replace KSPACING and remain Gamma-centered.
-    # bcc Fe exposes the centering difference hidden by the fcc Cu test.
+    # User-provided k-points replace KSPACING. The preset no longer forces
+    # Gamma-centering, so bcc Fe gets pymatgen's default (Monkhorst-Pack) grid.
     calc = Vasp(atoms, preset=preset, pmg_kpts={"kppvol": 100})
     assert "kspacing" not in calc.parameters
-    assert calc.parameters["gamma"] is True
+    assert calc.parameters["gamma"] is False
     assert len(calc.kpts) == 3
     assert all(k > 0 for k in calc.kpts)
 
@@ -2094,5 +2094,5 @@ def test_rosen_oct2026_kpts_and_overrides(caplog, preset):
     calc = Vasp(atoms, preset=preset, kspacing=0.5)
     assert calc.parameters["kspacing"] == 0.5
 
-    calc = Vasp(atoms, preset=preset, pmg_kpts={"kppvol": 100}, gamma=False)
-    assert calc.parameters["gamma"] is False
+    calc = Vasp(atoms, preset=preset, pmg_kpts={"kppvol": 100}, gamma=True)
+    assert calc.parameters["gamma"] is True
