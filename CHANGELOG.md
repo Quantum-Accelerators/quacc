@@ -6,8 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [1.12.0]
 
+### Changed
+
+- Renamed the `RosenSetGGAOct2026`, `RosenSetMetaGGAOct2026`, and `RosenSetHybridOct2026` VASP presets to `RosenSetGGANov2026`, `RosenSetMetaGGANov2026`, and `RosenSetHybridNov2026`. Update any references to the old names
+- The `RosenSetGGANov2026`, `RosenSetMetaGGANov2026`, and `RosenSetHybridNov2026` VASP presets now use `KSPACING = 0.25` instead of `pmg_kpts={"kppvol": 100}` and no longer set `gamma=True`. The default mesh is still Gamma-centered because VASP's `KGAMMA` defaults to `.TRUE.`, but user-provided `kpts` or `pmg_kpts` are no longer forced to be Gamma-centered unless `gamma=True` is also passed
+
 ### Fixed
 
+- The VASP INCAR copilot no longer warns that `gamma` should be unset when `kspacing` is also set, since `gamma` is removed in that case anyway
 - The VASP INCAR copilot now applies its "too few k-points for tetrahedron smearing" (ISMEAR = -5 → 0) and "too few k-points to parallelize over k-points" (KPAR → 1) checks when `kspacing` is set. Both checks were previously skipped for `kspacing`, so a large cell whose KSPACING mesh is 1×1×1 could still be run with ISMEAR = -5 or KPAR > 1. The number of k-points is now computed from KSPACING the same way it is for choosing the gamma-only VASP executable
 
 ## [1.11.0]

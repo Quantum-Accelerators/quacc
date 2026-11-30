@@ -1,4 +1,4 @@
-# Last modified: 11-20-2026
+# Last modified: 11-30-2026
 # PBE-D4 with the October 2026 VASP-recommended potentials
 inputs:
   algo: fast
@@ -6,11 +6,11 @@ inputs:
   ediffg: -0.02
   efermi: midgap
   encut: 650
-  gamma: true
   gga_compat: false
   ibrion: 2
   ismear: 0
   ivdw: 13
+  kspacing: 0.25
   lasph: true
   lcharg: false
   lorbit: 11
@@ -19,8 +19,6 @@ inputs:
   nelm: 150
   nelmin: 3
   nsw: 0
-  pmg_kpts:
-    kppvol: 100
   prec: accurate
   sigma: 0.05
   xc: pbe
