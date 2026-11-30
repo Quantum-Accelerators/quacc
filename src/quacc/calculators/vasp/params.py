@@ -278,20 +278,25 @@ def get_param_swaps(
                 algo="normal",
             )
 
-        if (
-            calc.parameters.get("ncore", 1) > 1
-            or (calc.parameters.get("npar") and calc.parameters.get("npar", 1) > 1)
-        ) and (
+        ncore_incompatible = (
             calc.parameters.get("lhfcalc", False) is True
             or calc.parameters.get("lrpa", False) is True
             or calc.parameters.get("lepsilon", False) is True
             or calc.parameters.get("ibrion", 0) in [5, 6, 7, 8]
+        )
+        if ncore_incompatible and (
+            calc.parameters.get("ncore", 1) > 1
+            or (calc.parameters.get("npar") and calc.parameters.get("npar", 1) > 1)
         ):
             recommend(
                 "NCORE/NPAR is incompatible with this job type.", ncore=1, npar=None
             )
 
-        if not calc.parameters.get("npar") and not calc.parameters.get("ncore"):
+        if (
+            not ncore_incompatible
+            and not calc.parameters.get("npar")
+            and not calc.parameters.get("ncore")
+        ):
             ncores = psutil.cpu_count(logical=False) or 1
             for ncore in range(int(np.sqrt(ncores)), ncores):
                 if ncores % ncore == 0:

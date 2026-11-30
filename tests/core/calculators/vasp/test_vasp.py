@@ -600,7 +600,7 @@ def test_hybrid_preset():
     atoms = bulk("Cu")
 
     calc = Vasp(atoms, preset="DefaultSetHybrid", nsw=100)
-    calc.parameters.pop("ncore")
+    assert "ncore" not in calc.parameters
     assert calc.parameters == params
 
 
@@ -1252,6 +1252,23 @@ def test_ncore_aggressive():
 
         calc = Vasp(atoms, npar=4, lhfcalc=True)
         assert calc.parameters["ncore"] == 1
+        assert calc.parameters.get("npar") is None
+
+
+@pytest.mark.parametrize("mode", ["critical", "standard", "aggressive"])
+def test_default_ncore(monkeypatch, mode):
+    monkeypatch.setattr(
+        "quacc.calculators.vasp.params.psutil.cpu_count", lambda logical=False: 16
+    )
+    atoms = bulk("Si")
+
+    calc = Vasp(atoms, incar_copilot_mode=mode)
+    assert calc.parameters["ncore"] == 4
+
+    # The default NCORE must not contradict the NCORE-incompatibility rule
+    for kwargs in ({"xc": "hse06"}, {"lepsilon": True}, {"ibrion": 6, "nsw": 1}):
+        calc = Vasp(atoms, incar_copilot_mode=mode, **kwargs)
+        assert calc.parameters.get("ncore", 1) == 1
         assert calc.parameters.get("npar") is None
 
 
