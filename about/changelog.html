@@ -18309,6 +18309,7 @@
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
+<li>The VASP INCAR copilot now removes <code>ISEARCH = 1</code> in the standard and aggressive modes if the final <code>ALGO</code> is not <code>All</code> (or its synonym <code>Conjugate</code>), since <a href="https://vasp.at/wiki/ISEARCH">ISEARCH</a> only affects that algorithm. Previously, <code>ISEARCH = 1</code> could be written alongside a different <code>ALGO</code>, e.g. when the copilot recommended <code>ALGO = All</code> but a user-set <code>ALGO</code> was kept, or when a critical swap changed <code>ALGO = All</code> to <code>Normal</code> for <code>ISMEAR = -5</code></li>
 <li>The VASP INCAR copilot no longer warns that <code>gamma</code> should be unset when <code>kspacing</code> is also set, since <code>gamma</code> is removed in that case anyway</li>
 <li>The VASP INCAR copilot now applies its "too few k-points for tetrahedron smearing" (ISMEAR = -5 → 0) and "too few k-points to parallelize over k-points" (KPAR → 1) checks when <code>kspacing</code> is set. Both checks were previously skipped for <code>kspacing</code>, so a large cell whose KSPACING mesh is 1×1×1 could still be run with ISMEAR = -5 or KPAR &gt; 1. The number of k-points is now computed from KSPACING the same way it is for choosing the gamma-only VASP executable</li>
 </ul>
