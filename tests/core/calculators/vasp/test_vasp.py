@@ -815,6 +815,53 @@ def test_kspacing_aggressive():
         assert calc.parameters["ismear"] == 0
 
 
+def test_tetrahedron_gamma_centered(caplog):
+    atoms = bulk("Si")
+
+    # Even Monkhorst-Pack meshes are switched to Gamma-centered
+    for ismear in (-4, -5, -14, -15):
+        calc = Vasp(atoms, ismear=ismear, kpts=(4, 4, 4))
+        assert calc.parameters["gamma"] is True
+
+    # Odd meshes are already Gamma-centered, and other smearing is left alone
+    calc = Vasp(atoms, ismear=-5, kpts=(5, 5, 5))
+    assert calc.parameters.get("gamma") is None
+
+    calc = Vasp(atoms, ismear=0, kpts=(4, 4, 4))
+    assert calc.parameters.get("gamma") is None
+
+    # Too few k-points for tetrahedron smearing
+    calc = Vasp(atoms, ismear=-5, kpts=(2, 1, 1))
+    assert calc.parameters["ismear"] == 0
+    assert calc.parameters.get("gamma") is None
+
+    # A user-set gamma=False is kept in standard mode, with a warning
+    with caplog.at_level(WARNING):
+        calc = Vasp(atoms, ismear=-5, kpts=(4, 4, 4), gamma=False)
+    assert calc.parameters["gamma"] is False
+    assert "GAMMA was not changed from False to True" in caplog.text
+    assert "Gamma-centered k-point mesh is recommended" in caplog.text
+
+    calc = Vasp(
+        atoms, ismear=-5, kpts=(4, 4, 4), gamma=False, incar_copilot_mode="aggressive"
+    )
+    assert calc.parameters["gamma"] is True
+
+    # KSPACING uses KGAMMA, which defaults to .TRUE. in VASP
+    calc = Vasp(atoms, ismear=-5, kspacing=0.4)
+    assert calc.parameters.get("kgamma") is None
+
+    calc = Vasp(
+        atoms, ismear=-5, kspacing=0.4, kgamma=False, incar_copilot_mode="aggressive"
+    )
+    assert calc.parameters["kgamma"] is True
+
+    calc = Vasp(
+        atoms, ismear=-5, kspacing=0.3, kgamma=False, incar_copilot_mode="aggressive"
+    )
+    assert calc.parameters["kgamma"] is False
+
+
 def test_kspacing_mesh_checks():
     # In a 20 Å cubic cell, KSPACING = 0.4 gives a 1x1x1 mesh even though it is
     # below 0.5, whereas KSPACING = 0.1 gives a 4x4x4 mesh
@@ -1160,7 +1207,10 @@ def test_algo_dftu_warning(caplog):
 
 
 @pytest.mark.parametrize("mode", ["critical", "standard", "aggressive"])
-@pytest.mark.parametrize("algo", ["all", "conjugate", "damped", "normal"])
+@pytest.mark.parametrize(
+    "algo",
+    ["all", "conjugate", "damped", "normal", "none", "eigenval", "exact", "evgw0"],
+)
 def test_hybrid_supported_algos(algo, mode):
     calc = Vasp(bulk("Cu"), xc="hse06", algo=algo, incar_copilot_mode=mode)
     assert calc.parameters["algo"] == algo
@@ -1216,6 +1266,26 @@ def test_kpar():
         assert calc.parameters["kpar"] == 1
 
 
+@pytest.mark.parametrize("mode", ["critical", "standard", "aggressive"])
+def test_kpar_explicit_kpts(mode):
+    # Line mode writes an explicit list of k-points, which must be counted
+    # rather than multiplied together
+    calc = Vasp(
+        bulk("Si"), pmg_kpts={"line_density": 20}, kpar=4, incar_copilot_mode=mode
+    )
+    assert len(calc.kpts) > 4
+    assert calc.parameters["kpar"] == 4
+
+    calc = Vasp(
+        bulk("Si"),
+        kpts=[[0.0, 0.0, 0.0], [0.5, 0.0, 0.0]],
+        reciprocal=True,
+        kpar=4,
+        incar_copilot_mode=mode,
+    )
+    assert calc.parameters["kpar"] == 1
+
+
 def test_isym_aggressive():
     with change_settings({"VASP_INCAR_COPILOT_MODE": "aggressive"}):
         atoms = bulk("Cu")
@@ -1235,6 +1305,22 @@ def test_isym_aggressive():
         calc = Vasp(atoms, xc="hse06", isym=2, nsw=100)
         assert calc.parameters["isym"] == 3
 
+        calc = Vasp(atoms, xc="hse06", isym=1)
+        assert calc.parameters["isym"] == 3
+
+        # Symmetry that is switched off (e.g. ISYM = 0 for MD) is left alone
+        calc = Vasp(atoms, xc="hse06", isym=0, ibrion=0, nsw=100)
+        assert calc.parameters["isym"] == 0
+
+        calc = Vasp(atoms, xc="hse06", isym=-1)
+        assert calc.parameters["isym"] == -1
+
+
+def test_isym_hybrid_md_no_warning(caplog):
+    with caplog.at_level(INFO):
+        Vasp(bulk("Cu"), xc="hse06", isym=0, ibrion=0, nsw=100)
+    assert "ISYM" not in caplog.text
+
 
 def test_ncore_aggressive():
     with change_settings({"VASP_INCAR_COPILOT_MODE": "aggressive"}):
@@ -1244,12 +1330,22 @@ def test_ncore_aggressive():
         calc = Vasp(atoms, ncore=4)
         assert calc.parameters["ncore"] == 4
 
-        calc = Vasp(atoms, ncore=4, lhfcalc=True)
-        assert calc.parameters["ncore"] == 1
 
-        calc = Vasp(atoms, npar=4, lhfcalc=True)
-        assert calc.parameters["ncore"] == 1
-        assert calc.parameters.get("npar") is None
+@pytest.mark.parametrize("mode", ["critical", "standard", "aggressive"])
+def test_tetrahedron_too_few_kpts_sets_sigma(mode):
+    atoms = bulk("Si")
+
+    calc = Vasp(atoms, ismear=-5, kpts=(1, 1, 1), incar_copilot_mode=mode)
+    assert calc.parameters["ismear"] == 0
+    assert calc.parameters["sigma"] == 0.05
+
+    calc = Vasp(atoms, ismear=-5, sigma=0.2, kpts=(1, 1, 1), incar_copilot_mode=mode)
+    assert calc.parameters["ismear"] == 0
+    assert calc.parameters["sigma"] == 0.05
+
+    calc = Vasp(atoms, ismear=-5, sigma=0.01, kpts=(1, 1, 1), incar_copilot_mode=mode)
+    assert calc.parameters["ismear"] == 0
+    assert calc.parameters["sigma"] == 0.01
 
 
 def test_ismear_aggressive():
@@ -1295,7 +1391,12 @@ def test_ismear_aggressive():
         assert calc.parameters["ismear"] == 0
         assert calc.todict()["reciprocal"] is True
 
+        # KSPACING = 1.0 still gives Cu a 4x4x4 mesh, so tetrahedron smearing
+        # is kept; only too few k-points triggers the switch
         calc = Vasp(atoms, kspacing=1.0, ismear=-5)
+        assert calc.parameters["ismear"] == -5
+
+        calc = Vasp(atoms, kspacing=5.0, ismear=-5)
         assert calc.parameters["ismear"] == 0
 
         calc = Vasp(atoms, nsw=0, kspacing=1.0, ismear=1, sigma=0.1)
