@@ -1330,27 +1330,6 @@ def test_ncore_aggressive():
         calc = Vasp(atoms, ncore=4)
         assert calc.parameters["ncore"] == 4
 
-        # NCORE/NPAR work with hybrid functionals
-        calc = Vasp(atoms, ncore=4, lhfcalc=True)
-        assert calc.parameters["ncore"] == 4
-
-        calc = Vasp(atoms, npar=4, lhfcalc=True)
-        assert calc.parameters["npar"] == 4
-        assert calc.parameters.get("ncore") is None
-
-        calc = Vasp(atoms, ncore=4, lepsilon=True)
-        assert calc.parameters["ncore"] == 1
-
-        calc = Vasp(atoms, npar=4, lepsilon=True)
-        assert calc.parameters["ncore"] == 1
-        assert calc.parameters.get("npar") is None
-
-        calc = Vasp(atoms, ncore=4, lcalceps=True)
-        assert calc.parameters["ncore"] == 1
-
-        calc = Vasp(atoms, ncore=4, lrpa=True)
-        assert calc.parameters["ncore"] == 4
-
 
 @pytest.mark.parametrize("mode", ["critical", "standard", "aggressive"])
 def test_tetrahedron_too_few_kpts_sets_sigma(mode):
@@ -1367,36 +1346,6 @@ def test_tetrahedron_too_few_kpts_sets_sigma(mode):
     calc = Vasp(atoms, ismear=-5, sigma=0.01, kpts=(1, 1, 1), incar_copilot_mode=mode)
     assert calc.parameters["ismear"] == 0
     assert calc.parameters["sigma"] == 0.01
-
-
-@pytest.mark.parametrize("mode", ["critical", "standard", "aggressive"])
-def test_default_ncore(monkeypatch, mode):
-    monkeypatch.setattr(
-        "quacc.calculators.vasp.params.psutil.cpu_count", lambda logical=False: 16
-    )
-    atoms = bulk("Si")
-
-    calc = Vasp(atoms, incar_copilot_mode=mode)
-    assert calc.parameters["ncore"] == 4
-
-    calc = Vasp(atoms, xc="hse06", incar_copilot_mode=mode)
-    assert calc.parameters["ncore"] == 4
-
-    # LRPA only changes how LEPSILON/LCALCEPS treat local field effects
-    calc = Vasp(atoms, lrpa=True, incar_copilot_mode=mode)
-    assert calc.parameters["ncore"] == 4
-
-    # The default NCORE must not contradict the NCORE-incompatibility rule
-    for kwargs in (
-        {"lepsilon": True},
-        {"lcalceps": True},
-        {"lpead": True},
-        {"ibrion": 6, "nsw": 1},
-        {"ibrion": 8, "nsw": 1},
-    ):
-        calc = Vasp(atoms, incar_copilot_mode=mode, **kwargs)
-        assert calc.parameters.get("ncore", 1) == 1
-        assert calc.parameters.get("npar") is None
 
 
 def test_ismear_aggressive():

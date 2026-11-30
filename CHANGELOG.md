@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
+- The VASP INCAR copilot no longer resets `NCORE`/`NPAR` to 1 for hybrid functionals, `LRPA`, `LEPSILON`, or `IBRION = 5-8`, since the VASP Wiki does not list these as incompatible. A user-set `NCORE`/`NPAR` is now kept for these jobs, which also get the default `NCORE`
 - The VASP INCAR copilot no longer switches `ISMEAR = -5` to `0` whenever `KSPACING > 0.5`. That check was redundant with the "too few k-points for tetrahedron smearing" check, which counts the KSPACING mesh, and it replaced a user-set `ISMEAR = -5` even when the mesh was dense
 
 - The VASP INCAR copilot now recommends `ALGO = All` (with `ISEARCH = 1`) for DFT+U calculations, in addition to meta-GGA calculations, following the [VASP Wiki recommendation](https://vasp.at/wiki/ALGO). `ALGO = Conjugate`, which is equivalent to `ALGO = All`, is now also accepted and no longer replaced
@@ -23,9 +24,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Fixed
 
 - The VASP INCAR copilot only replaces `ALGO = Fast` and `VeryFast` with `Normal` for hybrid calculations. Previously, any `ALGO` other than `All`, `Conjugate`, `Damped`, or `Normal` was replaced as a critical swap, so post-processing and many-body runs with `LHFCALC = .TRUE.` (e.g. `ALGO = None`, `Eigenval`, `Exact`, or the GW algorithms) became full hybrid SCF runs
-- The VASP INCAR copilot no longer resets `NCORE`/`NPAR` to 1 for hybrid calculations, which support them, so hybrids now also get the default `NCORE`
-- The VASP INCAR copilot's `NCORE`/`NPAR` reset now checks `LEPSILON`, `LCALCEPS`, `LPEAD`, and `IBRION = 5-8`, which do not support `NCORE` > 1. It previously checked `LRPA`, which only affects `LEPSILON` and `LCALCEPS` calculations, instead of `LCALCEPS` and `LPEAD`
-- The VASP INCAR copilot no longer sets a default `NCORE` > 1 for job types where its own rule resets `NCORE`/`NPAR` to 1
 - When the VASP INCAR copilot switches `ISMEAR = -5` to `0` because there are too few k-points, it now also caps `SIGMA` at 0.05. Previously, an unset `SIGMA` fell back to VASP's default of 0.2 eV
 - The VASP INCAR copilot now counts the k-points in an explicit k-point list (e.g. line mode) correctly. Previously, it multiplied the k-point coordinates together, which typically gave 0 and reset any user-set `KPAR` to 1 for band structure calculations
 - The VASP INCAR copilot no longer replaces `ISYM = 0` or `-1` with `ISYM = 3` for hybrid calculations, which re-enabled symmetry for hybrid MD (e.g. `quacc.recipes.vasp.md.md_job`, which sets `ISYM = 0`). Only `ISYM = 1` or `2` is replaced
