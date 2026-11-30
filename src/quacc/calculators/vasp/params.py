@@ -267,9 +267,11 @@ def get_param_swaps(
                 "The selected ALGO is incompatible with ISMEAR=-5.", algo="normal"
             )
 
+        # Only the self-consistency algorithms built on RMM-DIIS are unsupported.
+        # Other ALGOs (e.g. None, Eigenval, Exact, or GW/RPA) are valid with
+        # LHFCALC = .TRUE. and must not be turned into a full hybrid SCF.
         if calc.parameters.get("lhfcalc", False) and (
-            calc.parameters.get("algo", "normal").lower()
-            not in {"all", "conjugate", "damped", "normal"}
+            calc.parameters.get("algo", "normal").lower() in {"fast", "veryfast"}
         ):
             recommend(
                 "The selected ALGO is not supported for hybrid calculations.",

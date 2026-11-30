@@ -1160,7 +1160,10 @@ def test_algo_dftu_warning(caplog):
 
 
 @pytest.mark.parametrize("mode", ["critical", "standard", "aggressive"])
-@pytest.mark.parametrize("algo", ["all", "conjugate", "damped", "normal"])
+@pytest.mark.parametrize(
+    "algo",
+    ["all", "conjugate", "damped", "normal", "none", "eigenval", "exact", "evgw0"],
+)
 def test_hybrid_supported_algos(algo, mode):
     calc = Vasp(bulk("Cu"), xc="hse06", algo=algo, incar_copilot_mode=mode)
     assert calc.parameters["algo"] == algo
