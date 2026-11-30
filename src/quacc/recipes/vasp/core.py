@@ -142,17 +142,6 @@ def relax_job(
     )
 
 
-@job
-def _relax_restart_files(
-    prev_dir: SourceDirectory, parameters: dict[str, Any]
-) -> CopyFiles:
-    """Select restart files from the first relaxation using its resolved inputs."""
-    filenames: list[str | Path] = ["CHGCAR*", "WAVECAR*"]
-    if parameters.get("metagga"):
-        filenames.append("TAUCAR*")
-    return [{"source": prev_dir, "filenames": filenames}]
-
-
 @flow
 def double_relax_flow(
     atoms: Atoms,
@@ -201,12 +190,17 @@ def double_relax_flow(
     # Run first relaxation
     summary1 = relax_job(atoms, preset=preset, relax_cell=relax_cell, **relax1_kwargs)
 
+    # Select restart files from the first relaxation using its resolved inputs.
+    filenames: list[str | Path] = ["CHGCAR*", "WAVECAR*"]
+    if summary1["parameters"].get("metagga"):
+        filenames.append("TAUCAR*")
+
     # Run second relaxation
     summary2 = relax_job(
         summary1["atoms"],
         preset=preset,
         relax_cell=relax_cell,
-        copy_files=_relax_restart_files(summary1["dir_name"], summary1["parameters"]),
+        copy_files=[{"source": summary1["dir_name"], "filenames": filenames}],
         **relax2_kwargs,
     )
 
