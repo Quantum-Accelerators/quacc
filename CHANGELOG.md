@@ -6,8 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [1.12.0]
 
+### Added
+
+- The VASP INCAR copilot now recommends a Gamma-centered k-point mesh (`gamma=True`, or `KGAMMA = .TRUE.` with `KSPACING`) for the tetrahedron methods (`ISMEAR = -4, -5, -14, -15`) when the mesh would otherwise be Monkhorst-Pack with an even subdivision, following the [VASP Wiki](https://vasp.at/wiki/ISMEAR)
+
 ### Changed
 
+- The VASP INCAR copilot no longer sets HSE06-D4 damping parameters for hybrid calculations with `IVDW = 13`. VASP passes the functional name to DFT-D4, which [selects the parameters itself](https://vasp.at/wiki/DFT-D4)
+- The VASP INCAR copilot no longer resets `NCORE`/`NPAR` to 1 for hybrid functionals, `LRPA`, `LEPSILON`, or `IBRION = 5-8`, since the VASP Wiki does not list these as incompatible. A user-set `NCORE`/`NPAR` is now kept for these jobs, which also get the default `NCORE`
+- The VASP INCAR copilot no longer switches `ISMEAR = -5` to `0` whenever `KSPACING > 0.5`. That check was redundant with the "too few k-points for tetrahedron smearing" check, which counts the KSPACING mesh, and it replaced a user-set `ISMEAR = -5` even when the mesh was dense
+
+- The VASP INCAR copilot now recommends `ALGO = All` (with `ISEARCH = 1`) for DFT+U calculations, in addition to meta-GGA calculations, following the [VASP Wiki recommendation](https://vasp.at/wiki/ALGO). `ALGO = Conjugate`, which is equivalent to `ALGO = All`, is now also accepted and no longer replaced
 - `quacc.recipes.vasp.md.md_job` now sets `ALGO = Fast` by default, regardless of the preset. Previously, the ALGO value came from the preset (e.g. `All` for `DefaultSetMetaGGA`). The default `DefaultSetGGA` preset already used `ALGO = Fast`, so its behavior is unchanged. Pass `algo=...` to override
 - Renamed the `RosenSetGGAOct2026`, `RosenSetMetaGGAOct2026`, and `RosenSetHybridOct2026` VASP presets to `RosenSetGGANov2026`, `RosenSetMetaGGANov2026`, and `RosenSetHybridNov2026`. Update any references to the old names
 - The `RosenSetGGANov2026`, `RosenSetMetaGGANov2026`, and `RosenSetHybridNov2026` VASP presets now use `KSPACING = 0.25` instead of `pmg_kpts={"kppvol": 100}` and no longer set `gamma=True`. The default mesh is still Gamma-centered because VASP's `KGAMMA` defaults to `.TRUE.`, but user-provided `kpts` or `pmg_kpts` are no longer forced to be Gamma-centered unless `gamma=True` is also passed
@@ -15,6 +24,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- The VASP INCAR copilot only replaces `ALGO = Fast` and `VeryFast` with `Normal` for hybrid calculations. Previously, any `ALGO` other than `All`, `Conjugate`, `Damped`, or `Normal` was replaced as a critical swap, so post-processing and many-body runs with `LHFCALC = .TRUE.` (e.g. `ALGO = None`, `Eigenval`, `Exact`, or the GW algorithms) became full hybrid SCF runs
+- When the VASP INCAR copilot switches `ISMEAR = -5` to `0` because there are too few k-points, it now also caps `SIGMA` at 0.05. Previously, an unset `SIGMA` fell back to VASP's default of 0.2 eV
+- The VASP INCAR copilot now counts the k-points in an explicit k-point list (e.g. line mode) correctly. Previously, it multiplied the k-point coordinates together, which typically gave 0 and reset any user-set `KPAR` to 1 for band structure calculations
+- The VASP INCAR copilot no longer replaces `ISYM = 0` or `-1` with `ISYM = 3` for hybrid calculations, which re-enabled symmetry for hybrid MD (e.g. `quacc.recipes.vasp.md.md_job`, which sets `ISYM = 0`). Only `ISYM = 1` or `2` is replaced
+- The VASP INCAR copilot now removes `ISEARCH = 1` in the standard and aggressive modes if the final `ALGO` is not `All` (or its synonym `Conjugate`), since [ISEARCH](https://vasp.at/wiki/ISEARCH) only affects that algorithm. Previously, `ISEARCH = 1` could be written alongside a different `ALGO`, e.g. when the copilot recommended `ALGO = All` but a user-set `ALGO` was kept, or when a critical swap changed `ALGO = All` to `Normal` for `ISMEAR = -5`
 - The VASP INCAR copilot no longer warns that `gamma` should be unset when `kspacing` is also set, since `gamma` is removed in that case anyway
 - The VASP INCAR copilot now applies its "too few k-points for tetrahedron smearing" (ISMEAR = -5 → 0) and "too few k-points to parallelize over k-points" (KPAR → 1) checks when `kspacing` is set. Both checks were previously skipped for `kspacing`, so a large cell whose KSPACING mesh is 1×1×1 could still be run with ISMEAR = -5 or KPAR > 1. The number of k-points is now computed from KSPACING the same way it is for choosing the gamma-only VASP executable
 

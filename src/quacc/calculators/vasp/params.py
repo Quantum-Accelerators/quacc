@@ -156,11 +156,13 @@ def get_param_swaps(
                 lasph=True,
             )
 
-        if calc.parameters.get("metagga", "") and (
-            calc.parameters.get("algo", "normal").lower() != "all"
-        ):
+        if (
+            calc.parameters.get("ldau", False)
+            or calc.parameters.get("ldau_luj", {})
+            or calc.parameters.get("metagga", "")
+        ) and calc.parameters.get("algo", "normal").lower() not in {"all", "conjugate"}:
             recommend(
-                "ALGO=All is recommended for meta-GGA calculations.",
+                "ALGO=All is recommended for DFT+U and meta-GGA calculations.",
                 algo="all",
                 isearch=1,
             )
@@ -192,6 +194,25 @@ def get_param_swaps(
         ):
             recommend("SIGMA should be <=0.05 when ISMEAR=0.", sigma=0.05)
 
+        # A Monkhorst-Pack mesh only differs from a Gamma-centered one when a
+        # subdivision is even. Meshes with fewer than 4 k-points are skipped
+        # because tetrahedron smearing is switched off for them below.
+        mesh = _get_kpt_mesh(calc, input_atoms)
+        if (
+            calc.parameters.get("ismear", 1) in (-4, -5, -14, -15)
+            and mesh is not None
+            and np.prod(mesh) >= 4
+            and np.any(mesh % 2 == 0)
+        ):
+            gamma_reason = (
+                "A Gamma-centered k-point mesh is recommended for tetrahedron smearing."
+            )
+            if not calc.parameters.get("kspacing"):
+                if not calc.parameters.get("gamma"):
+                    recommend(gamma_reason, gamma=True)
+            elif calc.parameters.get("kgamma", True) is False:
+                recommend(gamma_reason, kgamma=True)
+
         if calc.parameters.get("nsw", 0) > 0 and calc.parameters.get("laechg", False):
             recommend("LAECHG is not compatible with NSW>0.", laechg=False)
 
@@ -206,10 +227,11 @@ def get_param_swaps(
                 lreal=False,
             )
 
-        if (
-            calc.parameters.get("lhfcalc", False) is True
-            and calc.parameters.get("isym", 3) < 3
-        ):
+        # ISYM = 0 (e.g. for MD) and ISYM = -1 turn symmetry off and are left
+        # as-is. Only the charge-density symmetrization methods are replaced.
+        if calc.parameters.get("lhfcalc", False) is True and calc.parameters.get(
+            "isym", 3
+        ) in (1, 2):
             recommend("ISYM=3 is recommended for hybrid calculations.", isym=3)
 
         if calc.parameters.get("lsorbit", False):
@@ -241,22 +263,14 @@ def get_param_swaps(
                 "LORBIT=11 is recommended for spin-polarized calculations.", lorbit=11
             )
 
-        # Number of k-points in the mesh, including the one VASP will generate
-        # from KSPACING
-        n_kpts: np.number | None
-        if kspacing := calc.parameters.get("kspacing"):
-            n_kpts = np.prod(kspacing_to_kpts(kspacing, input_atoms))
-        else:
-            n_kpts = np.prod(calc.kpts) if calc.kpts is not None else None
+        n_kpts = _get_n_kpts(calc, input_atoms)
 
         if calc.parameters.get("ismear", 1) == -5 and n_kpts is not None and n_kpts < 4:
             recommend("There are too few k-points for tetrahedron smearing.", ismear=0)
-
-        if (
-            calc.parameters.get("kspacing", 0.5) > 0.5
-            and calc.parameters.get("ismear", 1) == -5
-        ):
-            recommend("KSPACING is too large for tetrahedron smearing.", ismear=0)
+            # The general SIGMA rule has already run, so apply it here too.
+            # Otherwise, an unset SIGMA falls back to VASP's default of 0.2 eV.
+            if (sigma := calc.parameters.get("sigma")) is None or sigma > 0.05:
+                recommend("SIGMA should be <=0.05 when ISMEAR=0.", sigma=0.05)
 
         if calc.parameters.get("ismear", 1) == -5 and calc.parameters.get(
             "algo", "normal"
@@ -265,26 +279,15 @@ def get_param_swaps(
                 "The selected ALGO is incompatible with ISMEAR=-5.", algo="normal"
             )
 
+        # Only the self-consistency algorithms built on RMM-DIIS are unsupported.
+        # Other ALGOs (e.g. None, Eigenval, Exact, or GW/RPA) are valid with
+        # LHFCALC = .TRUE. and must not be turned into a full hybrid SCF.
         if calc.parameters.get("lhfcalc", False) and (
-            calc.parameters.get("algo", "normal").lower()
-            not in {"all", "conjugate", "damped", "normal"}
+            calc.parameters.get("algo", "normal").lower() in {"fast", "veryfast"}
         ):
             recommend(
                 "The selected ALGO is not supported for hybrid calculations.",
                 algo="normal",
-            )
-
-        if (
-            calc.parameters.get("ncore", 1) > 1
-            or (calc.parameters.get("npar") and calc.parameters.get("npar", 1) > 1)
-        ) and (
-            calc.parameters.get("lhfcalc", False) is True
-            or calc.parameters.get("lrpa", False) is True
-            or calc.parameters.get("lepsilon", False) is True
-            or calc.parameters.get("ibrion", 0) in [5, 6, 7, 8]
-        ):
-            recommend(
-                "NCORE/NPAR is incompatible with this job type.", ncore=1, npar=None
             )
 
         if not calc.parameters.get("npar") and not calc.parameters.get("ncore"):
@@ -378,23 +381,6 @@ def get_param_swaps(
                 vdw_a2=5.685,
             )
 
-        if (
-            calc.parameters.get("lhfcalc", False)
-            and calc.parameters.get("hfscreen", 0) == 0.2
-            and calc.parameters.get("ivdw", 0) == 13
-            and all(
-                calc.parameters.get(key) is None
-                for key in ("vdw_s6", "vdw_s8", "vdw_a1", "vdw_a2")
-            )
-        ):
-            recommend(
-                "These are the recommended HSE06-D4 damping parameters.",
-                vdw_s6=1.0,
-                vdw_s8=1.19528249,
-                vdw_a1=0.38663183,
-                vdw_a2=5.19133469,
-            )
-
         if input_atoms.get_chemical_formula() == "O2" and all(
             input_atoms.get_initial_magnetic_moments() == 0
         ):
@@ -418,6 +404,19 @@ def get_param_swaps(
         new_parameters = calc.parameters
     else:
         new_parameters = (calc.parameters | user_calc_params) | critical_swap_changes
+
+    # ISEARCH only affects the direct optimizer (ALGO = All or its synonym
+    # Conjugate). Drop ISEARCH = 1 if ALGO ended up as anything else, e.g. if a
+    # user-set ALGO was kept or a critical swap changed ALGO. Setting it to None
+    # (rather than popping it) lets the report below log the removal.
+    if (
+        incar_copilot_mode.lower() not in {"off", "critical"}
+        and new_parameters.get("isearch") == 1
+        and (new_parameters.get("algo") or "normal").lower() not in {"all", "conjugate"}
+    ):
+        change_reasons["isearch"] = "ISEARCH only applies when ALGO=All."
+        new_parameters["isearch"] = None
+        recommended_params["isearch"] = None
 
     report.changes = [
         CopilotChange(
@@ -789,6 +788,58 @@ class MPtoASEConverter:
             }
 
         return full_input_params
+
+
+def _get_kpt_mesh(calc: Vasp_, input_atoms: Atoms) -> np.ndarray | None:
+    """
+    Get the subdivisions of a regular k-point mesh, including the one VASP will
+    generate from KSPACING.
+
+    Parameters
+    ----------
+    calc
+        The ASE Vasp calculator.
+    input_atoms
+        The input atoms.
+
+    Returns
+    -------
+    np.ndarray | None
+        The number of subdivisions along each reciprocal lattice vector, or None
+        if the k-points are not a regular mesh (e.g. an explicit list).
+    """
+    if kspacing := calc.parameters.get("kspacing"):
+        return np.asarray(kspacing_to_kpts(kspacing, input_atoms))
+    kpts = calc.kpts
+    if kpts is None or isinstance(kpts, dict) or np.ndim(kpts) != 1:
+        return None
+    return np.asarray(kpts)
+
+
+def _get_n_kpts(calc: Vasp_, input_atoms: Atoms) -> int | None:
+    """
+    Get the number of k-points.
+
+    Parameters
+    ----------
+    calc
+        The ASE Vasp calculator.
+    input_atoms
+        The input atoms.
+
+    Returns
+    -------
+    int | None
+        The number of k-points in a regular mesh (including the one VASP will
+        generate from KSPACING) or in an explicit list (e.g. line mode). None if
+        it cannot be determined.
+    """
+    if (mesh := _get_kpt_mesh(calc, input_atoms)) is not None:
+        return int(np.prod(mesh))
+    kpts = calc.kpts
+    if kpts is not None and not isinstance(kpts, dict) and np.ndim(kpts) == 2:
+        return len(kpts)
+    return None
 
 
 def _params_differ(a: object, b: object) -> bool:
