@@ -126,6 +126,7 @@ def test_static_job(patch_metallic_taskdoc):
     output = static_job(atoms)
     assert output["structure_metadata"]["nsites"] == len(atoms)
     assert "isym" not in output["parameters"]
+    assert "symprec" not in output["parameters"]
     assert output["parameters"]["nsw"] == 0
     assert output["parameters"]["lwave"] is True
     assert output["parameters"]["encut"] == 520
@@ -140,6 +141,8 @@ def test_static_job(patch_metallic_taskdoc):
 
     output = static_job(atoms, preset="QMOFSet", ismear=0, sigma=0.01, nedos=None)
     assert output["parameters"]["encut"] == 520
+    assert output["parameters"]["isym"] == 0
+    assert output["parameters"]["symprec"] == 1e-8
     assert output["parameters"]["ismear"] == 0
     assert output["parameters"]["sigma"] == 0.01
     assert output["parameters"]["pp_version"] == "54"
@@ -158,15 +161,17 @@ def test_relax_job(patch_metallic_taskdoc):
 
     output = relax_job(atoms, relax_cell=True)
     assert output["structure_metadata"]["nsites"] == len(atoms)
-    assert output["parameters"]["isym"] == 0
+    assert "isym" not in output["parameters"]
+    assert "symprec" not in output["parameters"]
     assert output["parameters"]["nsw"] > 0
     assert output["parameters"]["isif"] == 3
     assert output["parameters"]["lwave"] is False
     assert output["parameters"]["encut"] == 520
 
-    output = relax_job(atoms, nelmin=6, relax_cell=True)
+    output = relax_job(atoms, nelmin=6, isym=2, symprec=1e-5, relax_cell=True)
     assert output["structure_metadata"]["nsites"] == len(atoms)
-    assert output["parameters"]["isym"] == 0
+    assert output["parameters"]["isym"] == 2
+    assert output["parameters"]["symprec"] == 1e-5
     assert output["parameters"]["nsw"] > 0
     assert output["parameters"]["isif"] == 3
     assert output["parameters"]["lwave"] is False
@@ -175,7 +180,7 @@ def test_relax_job(patch_metallic_taskdoc):
 
     output = relax_job(atoms)
     assert output["structure_metadata"]["nsites"] == len(atoms)
-    assert output["parameters"]["isym"] == 0
+    assert "isym" not in output["parameters"]
     assert output["parameters"]["nsw"] > 0
     assert output["parameters"]["lwave"] is False
     assert output["parameters"]["encut"] == 520
@@ -187,13 +192,13 @@ def test_doublerelax_flow(patch_metallic_taskdoc):
 
     output = double_relax_flow(atoms)
     assert output["relax1"]["structure_metadata"]["nsites"] == len(atoms)
-    assert output["relax1"]["parameters"]["isym"] == 0
+    assert "isym" not in output["relax1"]["parameters"]
     assert output["relax1"]["parameters"]["nsw"] > 0
     assert output["relax1"]["parameters"]["isif"] == 3
     assert output["relax1"]["parameters"]["lwave"] is True
     assert output["relax1"]["parameters"]["encut"] == 520
     assert output["relax2"]["structure_metadata"]["nsites"] == len(atoms)
-    assert output["relax2"]["parameters"]["isym"] == 0
+    assert "isym" not in output["relax2"]["parameters"]
     assert output["relax2"]["parameters"]["nsw"] > 0
     assert output["relax2"]["parameters"]["isif"] == 3
     assert output["relax2"]["parameters"]["lwave"] is False
@@ -201,13 +206,13 @@ def test_doublerelax_flow(patch_metallic_taskdoc):
 
     output = double_relax_flow(atoms, relax2_kwargs={"nelmin": 6})
     assert output["relax1"]["structure_metadata"]["nsites"] == len(atoms)
-    assert output["relax1"]["parameters"]["isym"] == 0
+    assert "isym" not in output["relax1"]["parameters"]
     assert output["relax1"]["parameters"]["nsw"] > 0
     assert output["relax1"]["parameters"]["isif"] == 3
     assert output["relax1"]["parameters"]["lwave"] is True
     assert output["relax1"]["parameters"]["encut"] == 520
     assert output["relax2"]["structure_metadata"]["nsites"] == len(atoms)
-    assert output["relax2"]["parameters"]["isym"] == 0
+    assert "isym" not in output["relax2"]["parameters"]
     assert output["relax2"]["parameters"]["nsw"] > 0
     assert output["relax2"]["parameters"]["isif"] == 3
     assert output["relax2"]["parameters"]["lwave"] is False
@@ -216,13 +221,13 @@ def test_doublerelax_flow(patch_metallic_taskdoc):
 
     output = double_relax_flow(atoms, relax_cell=False)
     assert output["relax1"]["structure_metadata"]["nsites"] == len(atoms)
-    assert output["relax1"]["parameters"]["isym"] == 0
+    assert "isym" not in output["relax1"]["parameters"]
     assert output["relax1"]["parameters"]["nsw"] > 0
     assert output["relax1"]["parameters"]["lwave"] is True
     assert output["relax1"]["parameters"]["isif"] == 2
     assert output["relax1"]["parameters"]["encut"] == 520
     assert output["relax2"]["structure_metadata"]["nsites"] == len(atoms)
-    assert output["relax2"]["parameters"]["isym"] == 0
+    assert "isym" not in output["relax2"]["parameters"]
     assert output["relax2"]["parameters"]["nsw"] > 0
     assert output["relax2"]["parameters"]["lwave"] is False
     assert output["relax2"]["parameters"]["encut"] == 520
@@ -423,6 +428,8 @@ def test_slab_static_job(patch_metallic_taskdoc):
 
     output = slab_static_job(atoms)
     assert output["structure_metadata"]["nsites"] == len(atoms)
+    assert "isym" not in output["parameters"]
+    assert "symprec" not in output["parameters"]
     assert output["parameters"]["idipol"] == 3
     assert output["parameters"]["nsw"] == 0
     assert output["parameters"]["lvhar"] is True
@@ -451,15 +458,17 @@ def test_slab_relax_job(patch_metallic_taskdoc):
     assert output["structure_metadata"]["nsites"] == len(atoms)
     assert output["parameters"]["isif"] == 2
     assert output["parameters"]["nsw"] > 0
-    assert output["parameters"]["isym"] == 0
+    assert "isym" not in output["parameters"]
+    assert "symprec" not in output["parameters"]
     assert output["parameters"]["lwave"] is False
     assert output["parameters"]["encut"] == 520
 
-    output = slab_relax_job(atoms, nelmin=6)
+    output = slab_relax_job(atoms, nelmin=6, isym=2, symprec=1e-5)
     assert output["structure_metadata"]["nsites"] == len(atoms)
     assert output["parameters"]["isif"] == 2
     assert output["parameters"]["nsw"] > 0
-    assert output["parameters"]["isym"] == 0
+    assert output["parameters"]["isym"] == 2
+    assert output["parameters"]["symprec"] == 1e-5
     assert output["parameters"]["lwave"] is False
     assert output["parameters"]["encut"] == 520
     assert output["parameters"]["nelmin"] == 6
