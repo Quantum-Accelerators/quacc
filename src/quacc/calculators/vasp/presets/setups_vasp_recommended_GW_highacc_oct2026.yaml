@@ -1,6 +1,6 @@
 # VASP-recommended reference potentials (PBE, potpaw.64), valid since October 2026
 # Source: https://vasp.at/wiki/Recommended_pseudopotentials#Reference_calculation;_extremely_high_accuracy
-# Last modified: 11-29-2026
+# Last modified: 12-03-2026
 inputs:
   pp: pbe
   pp_version: "64"
@@ -22,6 +22,7 @@ inputs:
     Ca: Ca_sv_GW
     Cd: Cd_sv_GW
     Ce: Ce_GW
+    Cf: Cf
     Cl: Cl_GW
     Cm: Cm
     Co: Co_sv_GW
