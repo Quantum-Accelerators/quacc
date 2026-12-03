@@ -2220,8 +2220,8 @@ def test_rosen_oct2026_setups():
         ),
         (
             "setups_vasp_recommended_GW_highacc_oct2026",
-            96,
-            {"O": "_h_GW", "Pr": "_h", "Lu": "", "Ra": "_sv"},
+            97,
+            {"O": "_h_GW", "Pr": "_h", "Lu": "", "Ra": "_sv", "Cf": ""},
         ),
     ],
 )
