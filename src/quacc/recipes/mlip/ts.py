@@ -479,7 +479,7 @@ def _get_fairchem_hessian_calculator(**calc_kwargs: Any) -> FAIRChemCalculator:
     FAIRChemCalculator
         A calculator that predicts the Hessian for `task_name`.
     """
-    from dataclasses import replace
+    from dataclasses import fields, replace
 
     from fairchem.core import FAIRChemCalculator
     from fairchem.core.units.mlip_unit.api.inference import guess_inference_settings
@@ -490,8 +490,11 @@ def _get_fairchem_hessian_calculator(**calc_kwargs: Any) -> FAIRChemCalculator:
     changes: dict[str, Any] = {
         "predict_untrained_hessian": {calc_kwargs["task_name"]},
         "hessian_vmap": False,
+        "tf32": False,
         "compile": False,
     }
+    if "nitro" in {field.name for field in fields(settings)}:  # fairchem>=2.26
+        changes["nitro"] = False
     return FAIRChemCalculator.from_model_checkpoint(
         **calc_kwargs | {"inference_settings": replace(settings, **changes)}
     )

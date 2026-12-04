@@ -166,12 +166,14 @@ def test_hessian_function_shape():
 def test_fairchem_hessian_function():
     from fairchem.core.units.mlip_unit.api.inference import guess_inference_settings
 
-    changed = {"predict_untrained_hessian", "hessian_vmap", "compile"}
+    changed = {"predict_untrained_hessian", "hessian_vmap", "tf32", "compile", "nitro"}
 
     def check_settings(settings, preset, task_name):
         assert settings.predict_untrained_hessian == {task_name}
         assert settings.hessian_vmap is False
+        assert settings.tf32 is False
         assert settings.compile is False
+        assert getattr(settings, "nitro", False) is False
         kept = {k: v for k, v in asdict(settings).items() if k not in changed}
         assert kept == {k: v for k, v in asdict(preset).items() if k not in changed}
         assert preset.predict_untrained_hessian == set()
