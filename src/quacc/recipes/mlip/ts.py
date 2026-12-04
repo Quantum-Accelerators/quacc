@@ -355,22 +355,26 @@ def quasi_irc_job(
     mode = _get_transition_mode(vibrations)
     scale = perturb_magnitude if direction == "forward" else -perturb_magnitude
 
-    relax_summary = strip_decorator(relax_job)(
-        perturb(atoms, mode, scale), library, **(relax_job_kwargs or {}), **calc_kwargs
+    relax_flags = recursive_dict_merge(
+        {
+            "additional_fields": {
+                "name": f"{library} Quasi-IRC",
+                "perturbation": {
+                    "direction": direction,
+                    "perturb_magnitude": perturb_magnitude,
+                    "mode": mode,
+                },
+            }
+        },
+        relax_job_kwargs,
+        {"additional_fields": additional_fields or {}},
     )
 
     return cast(
         "MLIPQuasiIRCSchema",
-        relax_summary
-        | {
-            "name": f"{library} Quasi-IRC",
-            "perturbation": {
-                "direction": direction,
-                "perturb_magnitude": perturb_magnitude,
-                "mode": mode,
-            },
-        }
-        | (additional_fields or {}),
+        strip_decorator(relax_job)(
+            perturb(atoms, mode, scale), library, **relax_flags, **calc_kwargs
+        ),
     )
 
 

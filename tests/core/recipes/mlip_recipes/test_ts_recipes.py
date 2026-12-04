@@ -337,7 +337,10 @@ def test_quasi_irc_job(tmp_path, monkeypatch, matcalc_ts):
         "matcalc",
         direction="reverse",
         perturb_magnitude=0.5,
-        relax_job_kwargs={"opt_params": {"fmax": 0.005}},
+        relax_job_kwargs={
+            "opt_params": {"fmax": 0.005},
+            "additional_fields": {"note": "relax"},
+        },
         additional_fields={"tag": "test"},
         name=MATCALC_NAME,
     )
@@ -349,6 +352,7 @@ def test_quasi_irc_job(tmp_path, monkeypatch, matcalc_ts):
     assert reverse["perturbation"]["perturb_magnitude"] == 0.5
     assert reverse["parameters_opt"]["fmax"] == 0.005
     assert reverse["tag"] == "test"
+    assert reverse["note"] == "relax"
 
     # The mode is normalized with its largest component, the z of an H atom, positive
     mode = forward["perturbation"]["mode"]
