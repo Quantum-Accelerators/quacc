@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import chdir
 from importlib.util import find_spec
+from logging import getLogger
 from typing import TYPE_CHECKING, cast, override
 
 from ase.atoms import Atoms
@@ -28,6 +29,8 @@ if TYPE_CHECKING:
     from pyGSM.growing_string_methods import DE_GSM
 
     from quacc.types import GsmParams, GsmSchema
+
+LOGGER = getLogger(__name__)
 
 _ALLOWED_GSM_VALUES = {
     "optimizer_method": ("eigenvector_follow", "lbfgs"),
@@ -127,7 +130,11 @@ def gsm_job(
         develops an intermediate more than 100 kcal/mol deep). If the
         `CHECK_CONVERGENCE` setting is True (the default), a `RuntimeError` is
         raised unless `converged` is True and `end_early` is False; set it to False
-        to get unconverged strings. See the type-hint for the data structure.
+        to get unconverged strings. `ts_search_active` is False, and a warning is
+        logged, if pyGSM turned off the transition-state search because the
+        energy profile has no barrier or if the highest interior node is not above
+        both endpoints. In that case, `atoms` is not a transition-state guess. See
+        the type-hint for the data structure.
 
     Examples
     --------
@@ -223,16 +230,28 @@ def gsm_job(
         )
         raise RuntimeError(msg)
 
-    trajectory = []
+    trajectory, energies = [], []
     for geometry in gsm.geometries:
         frame = _attach_calculator(template, geometry, calc)
+        energies.append(frame.get_potential_energy())
         frame.calc = SinglePointCalculator(
-            frame, energy=frame.get_potential_energy(), forces=frame.get_forces()
+            frame, energy=energies[-1], forces=frame.get_forces()
         )
         trajectory.append(frame)
 
+    ts_index = gsm.TSnode
+    ts_search_active = bool(gsm.climber) and energies[ts_index] > max(
+        energies[0], energies[-1]
+    )
+    if not ts_search_active:
+        LOGGER.warning(
+            "pyGSM found no barrier between the reactant and product, so the "
+            "highest-energy node is not a transition-state guess. Refer to "
+            f"{runner.job_results_dir}"
+        )
+
     base_task_doc = Summarize(directory=runner.job_results_dir).run(
-        trajectory[gsm.TSnode], reactant_atoms
+        trajectory[ts_index], reactant_atoms
     )
     gsm_fields = {
         # The frames carry SinglePointCalculators, so record the MLIP's parameters
@@ -240,6 +259,7 @@ def gsm_job(
         "parameters_gsm": gsm_flags,
         "converged": converged,
         "end_early": end_early,
+        "ts_search_active": ts_search_active,
         "trajectory": trajectory,
         "trajectory_results": [frame.calc.results for frame in trajectory],
     }

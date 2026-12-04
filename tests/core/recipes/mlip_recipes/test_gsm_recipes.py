@@ -6,6 +6,7 @@ pytest.importorskip("pyGSM")
 pytest.importorskip("matcalc")
 pytest.importorskip("matgl")
 
+from logging import WARNING
 from pathlib import Path
 
 import numpy as np
@@ -81,6 +82,7 @@ def test_gsm_job(tmp_path, monkeypatch, reactant, product, evaluated_infos):
     assert output["parameters_gsm"]["optimizer_method"] == "eigenvector_follow"
     assert output["converged"] is True
     assert output["end_early"] is False
+    assert output["ts_search_active"] is True
     assert output["input_atoms"]["atoms"] == reactant
 
     # The endpoints are fixed and every node has its own results
@@ -162,6 +164,21 @@ def test_gsm_job_not_converged(tmp_path, monkeypatch, reactant, product):
             **CALC_KWARGS,
         )
     assert not any(tmp_path.iterdir())
+
+
+def test_gsm_job_no_barrier(tmp_path, monkeypatch, caplog, reactant):
+    monkeypatch.chdir(tmp_path)
+
+    # Stretching the C=O bond only raises the energy, so there is no barrier
+    stretched = reactant.copy()
+    stretched.positions[1, 2] += 0.3
+    with change_settings({"CHECK_CONVERGENCE": False}), caplog.at_level(WARNING):
+        output = gsm_job(
+            reactant, stretched, "matcalc", gsm_params={"num_nodes": 5}, **CALC_KWARGS
+        )
+
+    assert output["ts_search_active"] is False
+    assert "no barrier" in caplog.text
 
 
 # pyGSM catches errors raised while optimizing the grown string, but not before

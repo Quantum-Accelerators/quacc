@@ -768,6 +768,7 @@ if TYPE_CHECKING:
         parameters_gsm: GsmParams
         converged: bool
         end_early: bool
+        ts_search_active: bool
         trajectory: list[Atoms]
         trajectory_results: list[Results]
 
