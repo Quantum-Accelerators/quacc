@@ -282,7 +282,15 @@ def test_ts_job_custom_hessian(tmp_path, monkeypatch, hessian_calc):
 
     monkeypatch.setattr(ts, "_get_hessian_function", counting_get_hessian_function)
 
-    output = ts_job(make_nh3(), "matcalc", use_custom_hessian=True, name=hessian_calc)
+    # A tight fmax keeps the translation and rotation eigenvalues of the
+    # Hessian, which scale with the residual forces, well above -1e-2 eV/Å^2
+    output = ts_job(
+        make_nh3(),
+        "matcalc",
+        use_custom_hessian=True,
+        opt_params={"fmax": 1e-3},
+        name=hessian_calc,
+    )
     n_steps = len(output["trajectory"]) - 1
     assert output["converged"]
     assert n_steps <= 5
