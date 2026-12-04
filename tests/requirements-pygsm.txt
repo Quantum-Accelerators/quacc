@@ -1,0 +1,9 @@
+# pyGSM is not on PyPI, and its package metadata requires xtb (which does not
+# build), so CI installs it from GitHub with --no-deps (see tests.yaml) and its
+# runtime dependencies from this file.
+networkx==3.7
+six==1.17.0
+# pyGSM calls ndarray.tostring(), which was removed in NumPy 2.3
+numpy<2.3
+# pyGSM imports pkg_resources, which was removed in setuptools 82
+setuptools<82
