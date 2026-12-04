@@ -746,3 +746,45 @@ if TYPE_CHECKING:
 
     class QchemQuasiIRCSchema(OptSchema):
         initial_irc: OptSchema
+
+    # ----------- Recipe (Popcornn) type hints -----------
+
+    class PopcornnKwargs(TypedDict, total=False):
+        """
+        Type hint for `popcornn_kwargs` in [quacc.recipes.popcornn.core.popcornn_job][].
+        """
+
+        path_params: dict[str, Any]
+        unwrap_positions: bool
+        track_loss: bool
+        track_ts: bool
+        num_record_points: int
+        device: str | None
+        dtype: Literal["float32", "float64"]
+        seed: int | None
+        log_path: str | None
+        log_file: str | Path | None
+        quiet: bool
+
+    class PopcornnStage(TypedDict, total=False):
+        """
+        Type hint for each entry of `stages` in [quacc.recipes.popcornn.core.popcornn_job][].
+        """
+
+        potential_params: dict[str, Any]
+        integrator_params: dict[str, Any]
+        optimizer_params: dict[str, Any]
+        num_optimizer_iterations: int
+        track_ts: bool
+        ts_search_rtol: float
+        ts_search_atol: float
+
+    class PopcornnSchema(RunSchema):
+        """Schema for [quacc.recipes.popcornn.core.popcornn_job][]"""
+
+        parameters_popcornn: PopcornnKwargs
+        stages: list[PopcornnStage]
+        converged: list[bool]
+        initial_images: list[Atoms]
+        trajectory: list[Atoms]
+        trajectory_results: list[Results]
