@@ -72,11 +72,11 @@ pip install quacc[mlip]
 The growing string method recipe, [quacc.recipes.mlip.gsm.gsm_job][], additionally requires [pyGSM](https://github.com/ZimmermanGroup/pyGSM). pyGSM is not on PyPI (the `pygsm` package on PyPI is unrelated), and its package metadata requires `xtb`, which quacc does not use and which often fails to build. Install pyGSM from GitHub without its dependencies, and then install the ones it imports:
 
 ```bash
-pip install --no-deps "pyGSM @ git+https://github.com/ZimmermanGroup/pyGSM.git@1b4d5a5557a61adc6a3df7405d6b7255b1fa4865"
-pip install networkx six "numpy<2.3" "setuptools<82"
+pip install --no-deps "pyGSM @ git+https://github.com/SynLab-OCSA/pyGSM.git@1b5a9b452ef6699bd09645d69253b9fc3039e186"
+pip install networkx six
 ```
 
-This version of pyGSM uses NumPy and setuptools APIs that were removed in NumPy 2.3 (`ndarray.tostring`) and setuptools 82 (`pkg_resources`), hence the upper bounds.
+pyGSM's `master` branch does not yet run with NumPy 2.3 or later, so until [pyGSM#72](https://github.com/ZimmermanGroup/pyGSM/pull/72), which adds NumPy 2 support, is merged, the recipe needs the commit from that pull request shown above.
 
 ## ONETEP
 
