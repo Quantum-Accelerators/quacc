@@ -412,7 +412,7 @@ jobs:
       - name: Install pip packages
         run: |
           pip install uv
-          uv pip install --system -r tests/requirements.txt -r tests/requirements-fairchem.txt -r tests/requirements-ray.txt "quacc[dev] @ ."
+          uv pip install --system -r tests/requirements.txt -r tests/requirements-fairchem.txt -r tests/requirements-ray.txt -r tests/requirements-popcornn.txt "quacc[dev] @ ."
 
       - name: Set coverage core
         run: |
@@ -430,7 +430,7 @@ jobs:
           fi
 
       - name: Run tests with pytest
-        run: pytest -k 'mlip or fairchem' --durations=10 --cov=quacc --cov-report=xml
+        run: pytest -k 'mlip or fairchem or popcornn' --durations=10 --cov=quacc --cov-report=xml
 
       - name: Upload code coverage report to Artifact
         uses: actions/upload-artifact@v7
