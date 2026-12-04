@@ -74,6 +74,8 @@ class Runner(BaseRunner[AtomsT]):
             The Atoms object to run calculations on. A list[Atoms] is used for NEB.
         calculator
             The instantiated ASE calculator object to attach to the Atoms object.
+            For NEB, [quacc.runners.ase.Runner.run_neb][] gives each image its own
+            copy unless the images are allowed to share it.
         copy_files
             Files to copy (and decompress) from source to the runtime directory.
 
@@ -85,7 +87,7 @@ class Runner(BaseRunner[AtomsT]):
             self.atoms = [image.copy() for image in atoms]
             self.copy_files = copy_files
             for image in self.atoms:
-                image.calc = deepcopy(calculator)
+                image.calc = calculator
         else:
             self.atoms = atoms.copy()
             self.atoms.calc = calculator
@@ -447,7 +449,11 @@ class Runner(BaseRunner[AtomsT]):
             Dictionary of kwargs for the optimizer. Takes all valid kwargs for ASE
             Optimizer classes.
         neb_kwargs
-            Dictionary of kwargs for the NEB class.
+            Dictionary of kwargs for the NEB class. By default, each image gets
+            its own copy of the calculator and its own `image_<N>` directory. With
+            `allow_shared_calculator=True`, every image uses the calculator itself
+            (e.g. so that a machine-learned potential is only loaded once), and it
+            runs in the parent directory.
         run_kwargs
             Dictionary of kwargs for the `run()` method of the optimizer.
 
@@ -494,10 +500,15 @@ class Runner(BaseRunner[AtomsT]):
         neb = NEB(images, **neb_kwargs)
 
         # Perform staging operations
-        for i, image in enumerate(images):
-            image_tmpdir = neb_tmpdir / f"image_{i}"
-            image_tmpdir.mkdir()
-            image.calc.directory = image_tmpdir
+        if neb.allow_shared_calculator:
+            # Every image uses the one calculator, which runs in the parent directory
+            images[0].calc.directory = neb_tmpdir
+        else:
+            for i, image in enumerate(images):
+                image_tmpdir = neb_tmpdir / f"image_{i}"
+                image_tmpdir.mkdir()
+                image.calc = deepcopy(image.calc)
+                image.calc.directory = image_tmpdir
 
         # Define the Trajectory object
         traj_file = neb_tmpdir / traj_filename
