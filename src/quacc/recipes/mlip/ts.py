@@ -455,7 +455,9 @@ def _get_hessian_function(
                 "`use_custom_hessian=True` requires."
             )
             raise ValueError(msg) from err
-        return np.reshape(hessian, (3 * len(atoms), 3 * len(atoms)))
+        hessian = np.asarray(hessian, dtype=np.float64)
+        hessian = hessian.reshape(3 * len(atoms), 3 * len(atoms))
+        return 0.5 * (hessian + hessian.T)
 
     return hessian_function
 

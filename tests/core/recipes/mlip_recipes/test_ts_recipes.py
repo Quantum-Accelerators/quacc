@@ -57,15 +57,24 @@ def get_height(atoms: Atoms) -> float:
     return atoms.positions[0, 2] - atoms.positions[1:, 2].mean()
 
 
+def make_fake_hessian(n_atoms: int) -> np.ndarray:
+    """A float32 (3N, 3N) matrix that is not symmetric."""
+    return np.triu(np.arange(9 * n_atoms**2).reshape(3 * n_atoms, -1)).astype(
+        np.float32
+    )
+
+
 class FakeHessianCalculator(Calculator):
-    """Calculator whose Hessian is the identity, in ASE's (N, 3, N, 3) shape."""
+    """Calculator that returns `make_fake_hessian` in ASE's (N, 3, N, 3) shape."""
 
     implemented_properties = ["hessian"]  # noqa: RUF012
 
     def calculate(self, atoms=None, properties=None, system_changes=all_changes):
         super().calculate(atoms, properties, system_changes)
         n_atoms = len(self.atoms)
-        self.results["hessian"] = np.eye(3 * n_atoms).reshape(n_atoms, 3, n_atoms, 3)
+        self.results["hessian"] = make_fake_hessian(n_atoms).reshape(
+            n_atoms, 3, n_atoms, 3
+        )
 
 
 class FakeFAIRChemCalculator:
@@ -156,8 +165,9 @@ def test_hessian_function_without_hessian():
 def test_hessian_function_shape():
     atoms = make_nh3()
     hessian = _get_hessian_function("matcalc", FakeHessianCalculator())(atoms)
-    assert hessian.shape == (12, 12)
-    assert hessian == pytest.approx(np.eye(12))
+    fake_hessian = make_fake_hessian(4).astype(np.float64)
+    assert hessian.dtype == np.float64
+    assert hessian == pytest.approx(0.5 * (fake_hessian + fake_hessian.T))
     assert atoms.calc is None
 
 
@@ -178,7 +188,8 @@ def test_fairchem_hessian_function():
         assert kept == {k: v for k, v in asdict(preset).items() if k not in changed}
         assert preset.predict_untrained_hessian == set()
 
-    expected_hessian = np.eye(12)
+    expected_hessian = make_fake_hessian(4).astype(np.float64)
+    expected_hessian = 0.5 * (expected_hessian + expected_hessian.T)
     with patch(
         "fairchem.core.FAIRChemCalculator.from_model_checkpoint",
         side_effect=lambda **_: FakeHessianCalculator(),
