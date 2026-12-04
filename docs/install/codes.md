@@ -69,6 +69,12 @@ To use these potentials, you will need to install the corresponding packages:
 pip install quacc[mlip]
 ```
 
+The transition-state and IRC jobs in [quacc.recipes.mlip.ts][] (`ts_job` and `irc_job`) also need [Sella](https://github.com/zadorlab/sella):
+
+```bash
+pip install quacc[mlip,sella]
+```
+
 ## ONETEP
 
 If you plan on using ONETEP with quacc, you will need to obtain and install ONETEP. This can be done as described in the [How to Get Onetep](https://onetep.org/code/) section of the software documentation.
