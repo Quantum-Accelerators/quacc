@@ -141,36 +141,43 @@ def popcornn_job(
         if run_flags.get(key) is not None:
             run_flags[key] = str(Path(runner.tmpdir, run_flags[key]))
 
-    # A previous job in this process may have changed the global default dtype
-    # (e.g. to float64), which breaks Popcornn's tensors of the other dtype
-    previous_dtype = torch.get_default_dtype()
-    torch.set_default_dtype(getattr(torch, dtype))
-    try:
-        # Popcornn unwraps periodic positions in place, so give it copies
-        mep = Popcornn([image.copy() for image in initial_images], **run_flags)
-        converged = mep.optimize_path(*stages)
-        ts_atoms = mep.get_ts()
+    # Popcornn's seed reseeds torch's global RNGs (the CPU's and every CUDA
+    # device's), so restore the caller's RNG state afterwards. Naming the CUDA
+    # devices avoids fork_rng's warning on hosts with several GPUs.
+    with torch.random.fork_rng(
+        devices=range(torch.cuda.device_count()), device_type="cuda"
+    ):
+        # A previous job in this process may have changed the global default dtype
+        # (e.g. to float64), which breaks Popcornn's tensors of the other dtype
+        previous_dtype = torch.get_default_dtype()
+        torch.set_default_dtype(getattr(torch, dtype))
+        try:
+            # Popcornn unwraps periodic positions in place, so give it copies
+            mep = Popcornn([image.copy() for image in initial_images], **run_flags)
+            converged = mep.optimize_path(*stages)
+            ts_atoms = mep.get_ts()
 
-        # get_discrete_path() returns positions only, so evaluate the last stage's
-        # potential at the same points along the path, at most max_batch points per
-        # call like the stage's integrator
-        times = torch.linspace(
-            mep.path.t_init.item(),
-            mep.path.t_final.item(),
-            mep.num_record_points,
-            device=mep.device,
-            dtype=mep.dtype,
-        )
-        max_batch = (stages[-1].get("integrator_params") or {}).get("max_batch")
-        trajectory = []
-        for batch in times.split(max_batch or len(times)):
-            trajectory += output_to_atoms(
-                mep.path(batch, return_energies=True, return_forces=True), mep.images
+            # get_discrete_path() returns positions only, so evaluate the last
+            # stage's potential at the same points along the path, at most
+            # max_batch points per call like the stage's integrator
+            times = torch.linspace(
+                mep.path.t_init.item(),
+                mep.path.t_final.item(),
+                mep.num_record_points,
+                device=mep.device,
+                dtype=mep.dtype,
             )
-    except Exception as exception:
-        terminate(runner.tmpdir, exception)
-    finally:
-        torch.set_default_dtype(previous_dtype)
+            max_batch = (stages[-1].get("integrator_params") or {}).get("max_batch")
+            trajectory = []
+            for batch in times.split(max_batch or len(times)):
+                trajectory += output_to_atoms(
+                    mep.path(batch, return_energies=True, return_forces=True),
+                    mep.images,
+                )
+        except Exception as exception:
+            terminate(runner.tmpdir, exception)
+        finally:
+            torch.set_default_dtype(previous_dtype)
     runner.cleanup()
 
     # Popcornn writes its own charge and spin (0 if unset) into every structure and

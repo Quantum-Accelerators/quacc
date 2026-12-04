@@ -228,15 +228,32 @@ def test_popcornn_job_charge_spin(tmp_path, monkeypatch, images, stages):
     assert all(frame.info["spin"] == 1 for frame in output["trajectory"])
 
 
+def test_popcornn_job_rng_state(tmp_path, monkeypatch, images, stages):
+    monkeypatch.chdir(tmp_path)
+
+    # Popcornn reseeds torch's RNG with its seed, which must not leak to the caller
+    torch.manual_seed(1234)
+    rng_state = torch.random.get_rng_state()
+    popcornn_job(
+        images,
+        stages,
+        popcornn_kwargs={"num_record_points": 3, "device": "cpu", "quiet": True},
+    )
+    assert torch.equal(torch.random.get_rng_state(), rng_state)
+
+
 def test_popcornn_job_failure(tmp_path, monkeypatch, images, stages, default_float64):
     monkeypatch.chdir(tmp_path)
 
+    torch.manual_seed(1234)
+    rng_state = torch.random.get_rng_state()
     stages[-1]["potential_params"] = {"name": "not_a_potential"}
     with pytest.raises(JobFailure, match="Calculation failed") as exc_info:
         popcornn_job(images, stages, popcornn_kwargs={"device": "cpu", "quiet": True})
     assert isinstance(exc_info.value.parent_error, ValueError)
     assert Path(exc_info.value.directory).name.startswith("failed-")
     assert torch.get_default_dtype() == torch.float64
+    assert torch.equal(torch.random.get_rng_state(), rng_state)
 
 
 def test_popcornn_job_errors(images, stages):
