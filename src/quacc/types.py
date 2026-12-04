@@ -759,10 +759,10 @@ if TYPE_CHECKING:
         track_loss: bool
         track_ts: bool
         num_record_points: int
-        device: str | None
+        device: str | None  # e.g. "cpu" or "cuda:1"; None uses CUDA if available
         dtype: Literal["float32", "float64"]
         seed: int | None
-        log_path: str | None
+        log_path: str | Path | None
         log_file: str | Path | None
         quiet: bool
 
