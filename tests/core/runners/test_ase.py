@@ -458,7 +458,7 @@ def test_run_neb_shared_calculator(monkeypatch, tmp_path):
 
     # With a shared calculator, every image uses it, in the NEB run directory
     assert all(image.calc is calc for image in shared_dyn.neb.images)
-    assert Path(calc.directory).name == f"tmp-{shared_dir.name}"
+    assert Path(calc.directory).resolve() == shared_dir.resolve()
     assert not list(shared_dir.glob("image_*"))
 
     # Both runs follow the same band
