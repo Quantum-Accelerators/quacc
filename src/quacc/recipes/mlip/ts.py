@@ -17,7 +17,9 @@ Transition-state recipes for universal machine-learned interatomic potentials.
       (`hessian_vmap=False`), which uses less memory than vectorizing over all
       rows, in full FP32 (`tf32=False`), and without `torch.compile`, which
       fails when the model is differentiated twice, or UMA Nitro, which does
-      not predict Hessians. The other settings of the `inference_settings`
+      not predict Hessians. It also uses fairchem's general execution backend,
+      because the `umas_fast_gpu` backend that fairchem selects for UMA-S on a
+      GPU returns a wrong Hessian. The other settings of the `inference_settings`
       preset are kept. This calculator always runs locally, even with
       `FAIRCHEM_RAY_SERVE_BATCHING`, so `**calc_kwargs` must be valid for
       `FAIRChemCalculator.from_model_checkpoint()`.
@@ -508,8 +510,16 @@ def _get_fairchem_hessian_calculator(**calc_kwargs: Any) -> FAIRChemCalculator:
         "tf32": False,
         "compile": False,
     }
-    if "nitro" in {field.name for field in fields(settings)}:  # fairchem>=2.26
+    field_names = {field.name for field in fields(settings)}
+    if "nitro" in field_names:  # fairchem>=2.26
         changes["nitro"] = False
+    if "execution_mode" in field_names:
+        # On a GPU, fairchem picks the `umas_fast_gpu` backend for UMA-S by
+        # default, whose Hessian is wrong (NH3 with uma-s-1p1 and fairchem
+        # 2.26 on an A100: errors of 70 eV/Å^2 and five negative eigenvalues
+        # at the transition state), while the general backend matches a
+        # finite-difference Hessian.
+        changes["execution_mode"] = "general"
     return FAIRChemCalculator.from_model_checkpoint(
         **calc_kwargs | {"inference_settings": replace(settings, **changes)}
     )
