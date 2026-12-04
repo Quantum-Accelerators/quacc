@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
     from ase.atoms import Atoms
 
-    from quacc.types import NebSchema, OptParams
+    from quacc.types import NebSchema
 
 
 @job
@@ -31,7 +31,7 @@ def neb_job(
     relax_job_kwargs: dict[str, Any] | None = None,
     interpolate_kwargs: dict[str, Any] | None = None,
     neb_kwargs: dict[str, Any] | None = None,
-    opt_params: OptParams | None = None,
+    opt_params: dict[str, Any] | None = None,
     additional_fields: dict[str, Any] | None = None,
     **calc_kwargs: Any,
 ) -> NebSchema:
@@ -86,9 +86,10 @@ def neb_job(
         Keyword arguments for the `ase.mep.NEB` class. Defaults to
         `{"climb": True, "method": "improvedtangent", "allow_shared_calculator": True}`.
     opt_params
-        Dictionary of custom kwargs for the NEB optimization. Defaults to
-        `{"fmax": 0.05, "max_steps": 1000}`. For a list of available keys,
-        refer to [quacc.runners.ase.Runner.run_neb][].
+        Keyword arguments for [quacc.runners.ase.Runner.run_neb][]: `fmax`,
+        `max_steps`, `optimizer`, `optimizer_kwargs`, and `run_kwargs`.
+        Defaults to `{"fmax": 0.05, "max_steps": 1000}`. Pass the NEB settings
+        as `neb_kwargs` instead.
     additional_fields
         Additional fields to add to the NEB results dictionary.
     **calc_kwargs
@@ -108,7 +109,8 @@ def neb_job(
     Raises
     ------
     ValueError
-        If `n_images` leaves no image between the endpoints.
+        If `n_images` leaves no image between the endpoints, or if
+        `opt_params` contains `neb_kwargs`.
 
     Examples
     --------
@@ -126,6 +128,9 @@ def neb_job(
     """
     if n_images < 3:
         msg = f"n_images must be at least 3 to have an image between the endpoints, not {n_images}."
+        raise ValueError(msg)
+    if opt_params and "neb_kwargs" in opt_params:
+        msg = "Pass the NEB settings as neb_kwargs, not in opt_params."
         raise ValueError(msg)
 
     neb_defaults = {
