@@ -53,7 +53,8 @@ def gsm_job(
     Find a reaction path and transition state with the double-ended growing string
     method (DE-GSM), as implemented in [pyGSM](https://github.com/ZimmermanGroup/pyGSM).
 
-    The endpoints are held fixed, so relax them first (e.g. with
+    Only molecules (no periodic boundary conditions) are supported. The endpoints
+    are held fixed, so relax them first (e.g. with
     [quacc.recipes.mlip.core.relax_job][]). The reactant's `info` (without quacc's
     `_id` and `_old_ids`) is copied unchanged to every structure that the
     calculator evaluates and to the returned Atoms objects, so charge- and
@@ -185,6 +186,12 @@ def gsm_job(
     if reactant_atoms.get_chemical_symbols() != product_atoms.get_chemical_symbols():
         msg = "The reactant and product must have the same atoms in the same order."
         raise ValueError(msg)
+    if reactant_atoms.pbc.any() or product_atoms.pbc.any():
+        msg = (
+            "gsm_job only supports molecules: pyGSM's internal coordinates do not "
+            "account for periodic boundary conditions."
+        )
+        raise ValueError(msg)
 
     # Every structure the calculator sees is a copy of this template, which keeps
     # the reactant's info (e.g. charge and spin) but not its quacc IDs
@@ -197,7 +204,6 @@ def gsm_job(
         numbers=reactant_atoms.numbers,
         positions=reactant_atoms.positions,
         cell=reactant_atoms.cell,
-        pbc=reactant_atoms.pbc,
         info=info,
     )
     calc = pick_calculator(library, **calc_kwargs)
@@ -281,8 +287,7 @@ def _attach_calculator(
     Parameters
     ----------
     template
-        Atoms object whose atoms, `info`, cell, and periodic boundary conditions
-        are copied.
+        Atoms object whose atoms, cell, and `info` are copied.
     geometry
         pyGSM geometry, i.e. a list of `[symbol, x, y, z]` entries in Angstrom.
     calculator
@@ -393,11 +398,11 @@ def _run_de_gsm(
         pyGSM's ASE level of theory, evaluated on copies of the template.
 
         pyGSM's `ASELoT` rebuilds a bare Atoms object from the symbols and
-        positions, so the reactant's `info` (e.g. charge and spin), cell, and
-        periodic boundary conditions never reach the calculator, and it attaches
-        the calculator with the deprecated `Atoms.set_calculator`. Energies and
-        forces are always computed together, and calculator errors are recorded
-        because pyGSM swallows errors raised while optimizing the string.
+        positions, so the reactant's `info` (e.g. charge and spin) never reaches
+        the calculator, and it attaches the calculator with the deprecated
+        `Atoms.set_calculator`. Energies and forces are always computed together,
+        and calculator errors are recorded because pyGSM swallows errors raised
+        while optimizing the string.
         """
 
         @override

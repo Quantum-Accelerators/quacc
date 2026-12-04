@@ -252,3 +252,10 @@ def test_gsm_job_bad_params(reactant, product, gsm_params, match):
 def test_gsm_job_mismatched_atoms(reactant):
     with pytest.raises(ValueError, match="same atoms in the same order"):
         gsm_job(reactant, reactant[[1, 0, 2, 3]], "matcalc", **CALC_KWARGS)
+
+
+def test_gsm_job_periodic(reactant, product):
+    reactant.cell = [10.0, 10.0, 10.0]
+    reactant.pbc = True
+    with pytest.raises(ValueError, match="only supports molecules"):
+        gsm_job(reactant, product, "matcalc", **CALC_KWARGS)
