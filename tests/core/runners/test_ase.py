@@ -431,6 +431,41 @@ def test_run_neb_run_kwargs(monkeypatch, tmp_path):
     assert read(dyn.trajectory.filename, index=":")[-1].calc.results is not None
 
 
+def test_run_neb_shared_calculator(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    images = read(test_files_path / "neb_path.xyz", index=":")
+    neb_kwargs = {"method": "aseneb", "precon": None}
+    calc = EMT()
+
+    with change_settings({"RESULTS_DIR": tmp_path / "copied"}):
+        dyn = Runner(images, calc).run_neb(
+            optimizer=NEBOptimizer, max_steps=5, neb_kwargs=neb_kwargs
+        )
+        copied_dir = Path(_find_results_dir())
+
+    # By default, each image gets its own copy of the calculator and directory
+    assert all(image.calc is not calc for image in dyn.neb.images)
+    assert len({id(image.calc) for image in dyn.neb.images}) == len(images)
+    assert (copied_dir / f"image_{len(images) - 1}").is_dir()
+
+    with change_settings({"RESULTS_DIR": tmp_path / "shared"}):
+        shared_dyn = Runner(images, calc).run_neb(
+            optimizer=NEBOptimizer,
+            max_steps=5,
+            neb_kwargs=neb_kwargs | {"allow_shared_calculator": True},
+        )
+        shared_dir = Path(_find_results_dir())
+
+    # With a shared calculator, every image uses it, in the NEB run directory
+    assert all(image.calc is calc for image in shared_dyn.neb.images)
+    assert Path(calc.directory).name == f"tmp-{shared_dir.name}"
+    assert not list(shared_dir.glob("image_*"))
+
+    # Both runs follow the same band
+    for image, shared_image in zip(dyn.neb.images, shared_dyn.neb.images, strict=True):
+        assert shared_image.positions == pytest.approx(image.positions)
+
+
 def test_run_neb_relax_cell():
     images = read(test_files_path / "neb_path.xyz", index=":")
 
