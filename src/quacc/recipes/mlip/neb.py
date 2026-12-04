@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ase.mep import NEB
+from ase.optimize import FIRE
 
 from quacc import job, strip_decorator
 from quacc.recipes.mlip._base import pick_calculator
@@ -99,8 +100,10 @@ def neb_job(
     opt_params
         Keyword arguments for [quacc.runners.ase.Runner.run_neb][]: `fmax`,
         `max_steps`, `optimizer`, `optimizer_kwargs`, and `run_kwargs`.
-        Defaults to `{"fmax": 0.05, "max_steps": 1000}`. Pass the NEB settings
-        as `neb_kwargs` instead.
+        Defaults to `{"fmax": 0.05, "max_steps": 1000, "optimizer": FIRE}`.
+        FIRE checks the force on every moving image, including the climbing
+        image; ASE's `NEBOptimizer` leaves the climbing image out of its
+        convergence check. Pass the NEB settings as `neb_kwargs` instead.
     additional_fields
         Additional fields to add to the NEB results dictionary.
     **calc_kwargs
@@ -149,7 +152,7 @@ def neb_job(
         "method": "improvedtangent",
         "allow_shared_calculator": True,
     }
-    opt_defaults = {"fmax": 0.05, "max_steps": 1000}
+    opt_defaults = {"fmax": 0.05, "max_steps": 1000, "optimizer": FIRE}
     neb_flags = recursive_dict_merge(neb_defaults, neb_kwargs)
     opt_flags = recursive_dict_merge(opt_defaults, opt_params)
 

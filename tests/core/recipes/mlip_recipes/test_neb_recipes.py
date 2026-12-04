@@ -9,6 +9,7 @@ from importlib.util import find_spec
 import numpy as np
 from ase.build import add_adsorbate, fcc100
 from ase.constraints import FixAtoms
+from ase.optimize import FIRE
 
 from quacc.recipes.mlip._base import pick_calculator
 from quacc.recipes.mlip.neb import neb_job
@@ -147,6 +148,7 @@ def test_neb_job_defaults(tmp_path, monkeypatch, adatom_hop, library):
         },
         "fmax": 0.05,
         "max_steps": 1000,
+        "optimizer": FIRE,
     }
     assert len(output["initial_images"]) == 10
     assert len(output["neb_results"]["trajectory"]) == 10
