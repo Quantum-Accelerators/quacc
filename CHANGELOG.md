@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project generally adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.0]
+
+### Added
+
+- Added `quacc.recipes.mlip.neb.neb_job`, a climbing-image nudged elastic band (NEB) recipe for the `fairchem`, `matcalc`, and `rootstock` MLIPs. It relaxes the reactant and product with `quacc.recipes.mlip.core.relax_job`, interpolates the band between them (`"linear"` or `"idpp"`), and returns a `NebSchema` whose `neb_results["ts_atoms"]` is the highest-energy image of the final band
+- `quacc.runners.ase.Runner.run_neb` now lets all images share the calculator when `neb_kwargs={"allow_shared_calculator": True}`, so a machine-learned potential is only loaded once. Previously, each image always got its own deep copy of the calculator. Without that flag, the behavior is unchanged
+
 ## [1.12.0]
 
 ### Added
