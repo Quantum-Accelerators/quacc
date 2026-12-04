@@ -472,7 +472,11 @@ def test_quasi_irc_job_custom_hessian(tmp_path, monkeypatch, matcalc_ts, hessian
 @needs_uma
 def test_ts_job_uma(uma_ts):
     assert uma_ts["converged"]
-    assert len(uma_ts["trajectory"]) <= 6
+    # With the exact Hessian this takes 3 steps on a CPU. On a GPU, UMA's
+    # default inference settings leave about 1e-3 eV/Å of noise in the forces,
+    # the size of fmax here, so it takes a few more. A wrong Hessian makes
+    # Sella wander for hundreds of steps.
+    assert len(uma_ts["trajectory"]) <= 20
     assert get_height(uma_ts["atoms"]) == pytest.approx(0, abs=1e-2)
 
     calc = pick_calculator("fairchem", **UMA_KWARGS)
