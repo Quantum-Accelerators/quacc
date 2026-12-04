@@ -10,20 +10,24 @@ Transition-state recipes for universal machine-learned interatomic potentials.
       `**calc_kwargs`, with Hessian prediction enabled for its `task_name`. Once
       enabled, the Hessian is computed with every energy and force evaluation,
       so the calculator that drives the optimizer keeps it off, and the second
-      one is only used when a Hessian is needed. It is loaded at the first
-      Hessian evaluation. It computes the Hessian one row at a time
+      one is only used when a Hessian is needed. The second model takes extra
+      (GPU) memory. It is loaded at the first Hessian evaluation and, like the
+      calculators of [quacc.recipes.mlip._base.pick_calculator][], cached and
+      shared within a process. It computes the Hessian one row at a time
       (`hessian_vmap=False`), which uses less memory than vectorizing over all
-      rows, and it does not use `torch.compile`, which fails when the model
-      is differentiated twice. All other inference settings are kept. This
-      calculator always runs locally, even with `FAIRCHEM_RAY_SERVE_BATCHING`,
-      so `**calc_kwargs` must be valid for
+      rows, in full FP32 (`tf32=False`), and without `torch.compile`, which
+      fails when the model is differentiated twice, or UMA Nitro, which does
+      not predict Hessians. The other settings of the `inference_settings`
+      preset are kept. This calculator always runs locally, even with
+      `FAIRCHEM_RAY_SERVE_BATCHING`, so `**calc_kwargs` must be valid for
       `FAIRChemCalculator.from_model_checkpoint()`.
-    - `matcalc` and `rootstock`: the calculator itself must provide the
-      `"hessian"` property, or a `ValueError` is raised. For instance, a MatGL
-      `PESCalculator` whose potential has `calc_hessian=True` can be passed to
-      `matcalc` as `name`, since `matcalc.load_fp()` returns a calculator
-      unchanged. Such a calculator computes the Hessian with every force
-      evaluation.
+    - `matcalc`: the calculator itself must provide the `"hessian"` property,
+      or a `ValueError` is raised. For instance, a MatGL `PESCalculator` whose
+      potential has `calc_hessian=True` can be passed as `name`, since
+      `matcalc.load_fp()` returns a calculator unchanged. Such a calculator
+      computes the Hessian with every force evaluation.
+    - `rootstock`: the calculator does not provide a Hessian, so
+      `use_custom_hessian=True` raises a `ValueError`.
 """
 
 from __future__ import annotations
@@ -172,6 +176,13 @@ def irc_job(
     `converged` field of the output still reports whether the final structure
     is a minimum within the force tolerance.
 
+    Sella chooses the sign of the reaction mode, and thus which way is
+    "forward", from the first component of the mode that is not exactly zero.
+    On a symmetric transition state, that component can be zero by symmetry,
+    so round-off decides the sign, e.g. through non-deterministic GPU
+    kernels, and separate forward and reverse jobs can step the same way.
+    Check that the forward and reverse endpoints differ.
+
     Parameters
     ----------
     atoms
@@ -185,13 +196,13 @@ def irc_job(
         Direction of the IRC, "forward" or "reverse".
     use_custom_hessian
         Whether to give Sella the analytical Hessian of the MLIP. The IRC
-        uses the Hessian once, at the transition state, to choose the
-        reaction mode. With the analytical Hessian, the mode comes from an
-        exact eigendecomposition. Otherwise, Sella finds it iteratively, and
-        on GPUs with non-deterministic kernels its sign can differ between
-        two separate jobs, so separate forward and reverse jobs can step the
-        same way. See [quacc.recipes.mlip.ts][] for which calculators provide
-        a Hessian.
+        computes the Hessian once, at the transition state, to choose the
+        reaction mode and to start the quasi-Newton Hessian that it updates
+        along the path. With the analytical Hessian, the mode comes from a
+        deterministic eigendecomposition rather than an iterative eigensolver,
+        but its sign can still be fragile on a symmetric transition state (see
+        above). See [quacc.recipes.mlip.ts][] for which calculators provide a
+        Hessian.
     opt_params
         Dictionary of custom kwargs for the optimization process. For a list
         of available keys, refer to [quacc.runners.ase.Runner.run_opt][]. The
@@ -299,7 +310,9 @@ def quasi_irc_job(
     direction
         Direction to displace the structure, "forward" or "reverse".
     perturb_magnitude
-        Length of the displacement in Å.
+        Length in Å of the total Cartesian displacement of all atoms. Since
+        the mode is normalized, this does not depend on the masses, unlike a
+        multiple of a mode from `ase.vibrations.VibrationsData.get_modes()`.
     use_custom_hessian
         Whether to get the transition mode from the analytical Hessian of the
         MLIP. Otherwise, the Hessian is computed by finite differences of the
