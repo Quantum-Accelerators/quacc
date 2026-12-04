@@ -44,6 +44,15 @@ def popcornn_job(
     fails if the last stage finds none (e.g. if it runs with `track_ts` turned off).
     Refer to [arXiv:2611.22272](https://arxiv.org/abs/2611.22272) for details.
 
+    !!! Warning
+
+        While it runs, the job sets torch's default dtype to Popcornn's `dtype`, and
+        it restores the default dtype and torch's random number generator states
+        afterwards. Both are shared by the whole process, so do not run other torch
+        code in other threads of the same process at the same time. The dtype is set
+        to work around padaquad (Popcornn's integrator) creating tensors in the
+        default dtype, which fails when an earlier job left the default at float64.
+
     Parameters
     ----------
     images
@@ -61,8 +70,11 @@ def popcornn_job(
         to remove a pre-existing key entirely. The default `path_params` is
         `{"name": "mlp"}`. A relative `log_file` or `log_path` is written to the
         job's run directory and moved to the results directory with the job's other
-        files. The torch default dtype is set to `dtype` (`"float32"` by default)
-        while the job runs and restored afterwards. For a list of available keys,
+        files, while an absolute one is written where it points. If
+        `CREATE_UNIQUE_DIR` is False, jobs share one results directory, where a
+        `log_file` replaces an earlier one of the same name and a `log_path` folder
+        is moved inside an earlier one of the same name (which fails the job the
+        next time), so give each job its own names. For a list of available keys,
         refer to the Popcornn documentation or the `PopcornnKwargs` type-hint.
     additional_fields
         Additional fields to add to the results dictionary.
@@ -147,8 +159,12 @@ def popcornn_job(
     with torch.random.fork_rng(
         devices=range(torch.cuda.device_count()), device_type="cuda"
     ):
-        # A previous job in this process may have changed the global default dtype
-        # (e.g. to float64), which breaks Popcornn's tensors of the other dtype
+        # Workaround: padaquad 2.1.0 draws Popcornn's random initial mesh with
+        # torch.rand in the default dtype (padaquad/quadrature/base.py:3933). With
+        # a float64 default, left e.g. by MACE's calculator in an earlier job, the
+        # mesh of a float32 run becomes float64, and torch.lerp then rejects the
+        # float32 node fractions (padaquad/quadrature/base.py:695). The default
+        # dtype is process-wide, so this is not thread-safe.
         previous_dtype = torch.get_default_dtype()
         torch.set_default_dtype(getattr(torch, dtype))
         try:
