@@ -742,6 +742,35 @@ if TYPE_CHECKING:
         neb_results: NebResultSchema
         ts_results: OptSchema
 
+    # ----------- Recipe (MLIP) type hints -----------
+
+    class GsmParams(TypedDict, total=False):
+        """
+        Type hint for `gsm_params` in [quacc.recipes.mlip.gsm.gsm_job][].
+        """
+
+        num_nodes: int
+        optimizer_method: Literal["eigenvector_follow", "lbfgs"]
+        coordinate_type: Literal["TRIC", "DLC", "HDLC"]
+        line_search: Literal["NoLineSearch", "backtrack"]
+        only_climb: bool
+        step_size_cap: float
+        add_node_tol: float
+        conv_tol: float
+        conv_Ediff: float
+        conv_gmax: float
+        max_gsm_iterations: int
+        max_opt_steps: int
+
+    class GsmSchema(RunSchema):
+        """Schema for [quacc.recipes.mlip.gsm.gsm_job][]"""
+
+        parameters_gsm: GsmParams
+        converged: bool
+        end_early: bool
+        trajectory: list[Atoms]
+        trajectory_results: list[Results]
+
     # ----------- Recipe (Q-Chem) type hints -----------
 
     class QchemQuasiIRCSchema(OptSchema):
