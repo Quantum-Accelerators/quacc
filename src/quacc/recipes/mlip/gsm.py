@@ -11,7 +11,7 @@ from ase.calculators.singlepoint import SinglePointCalculator
 from ase.units import Bohr, Hartree
 from monty.dev import requires
 
-from quacc import job
+from quacc import get_settings, job
 from quacc.recipes.mlip._base import pick_calculator
 from quacc.runners._base import BaseRunner
 from quacc.runners.prep import terminate
@@ -120,12 +120,14 @@ def gsm_job(
         Dictionary of results. The `atoms` and `results` keys hold the
         transition-state guess (the highest-energy interior node) and its energy
         and forces, and `trajectory` and `trajectory_results` hold the final string
-        from reactant to product. pyGSM's `converged` and `end_early` flags are
-        stored as-is: the string converged to a transition state only if
-        `converged` is True and `end_early` is False, since pyGSM sets `end_early`
-        when it stops early (e.g. on finding an intermediate). The job does not
-        raise if the string did not converge. See the type-hint for the data
-        structure.
+        from reactant to product. `converged` and `end_early` are pyGSM's flags.
+        pyGSM catches any error raised while optimizing the string and sets
+        `end_early`. Errors from the calculator are re-raised, so `end_early`
+        mostly indicates an error inside pyGSM (it is also set if the string
+        develops an intermediate more than 100 kcal/mol deep). If the
+        `CHECK_CONVERGENCE` setting is True (the default), a `RuntimeError` is
+        raised unless `converged` is True and `end_early` is False; set it to False
+        to get unconverged strings. See the type-hint for the data structure.
 
     Examples
     --------
@@ -211,6 +213,16 @@ def gsm_job(
         terminate(runner.tmpdir, exception)
     runner.cleanup()
 
+    # isConverged is only set once pyGSM starts optimizing the grown string
+    converged = bool(getattr(gsm, "isConverged", False))
+    end_early = bool(gsm.end_early)
+    if get_settings().CHECK_CONVERGENCE and (not converged or end_early):
+        msg = (
+            f"GSM did not converge (converged={converged}, end_early={end_early}). "
+            f"Refer to {runner.job_results_dir}"
+        )
+        raise RuntimeError(msg)
+
     trajectory = []
     for geometry in gsm.geometries:
         frame = _attach_calculator(template, geometry, calc)
@@ -226,9 +238,8 @@ def gsm_job(
         # The frames carry SinglePointCalculators, so record the MLIP's parameters
         "parameters": calc.parameters,
         "parameters_gsm": gsm_flags,
-        # isConverged is only set once pyGSM starts optimizing the grown string
-        "converged": bool(getattr(gsm, "isConverged", False)),
-        "end_early": bool(gsm.end_early),
+        "converged": converged,
+        "end_early": end_early,
         "trajectory": trajectory,
         "trajectory_results": [frame.calc.results for frame in trajectory],
     }
@@ -334,6 +345,14 @@ def _run_de_gsm(
     -------
     DE_GSM
         The pyGSM string after `go_gsm()` has returned.
+
+    Raises
+    ------
+    RuntimeError
+        If the string could not be grown within `max_gsm_iterations` cycles.
+    Exception
+        The first error raised by the calculator, including errors that pyGSM
+        caught while optimizing the string.
     """
     from pyGSM.coordinate_systems import (
         DelocalizedInternalCoordinates,
@@ -347,6 +366,8 @@ def _run_de_gsm(
     from pyGSM.potential_energy_surfaces import PES
     from pyGSM.utilities.elements import ElementData
 
+    calculator_errors: list[Exception] = []
+
     class _TemplateASELoT(ASELoT):
         """
         pyGSM's ASE level of theory, evaluated on copies of the template.
@@ -355,7 +376,8 @@ def _run_de_gsm(
         positions, so the reactant's `info` (e.g. charge and spin), cell, and
         periodic boundary conditions never reach the calculator, and it attaches
         the calculator with the deprecated `Atoms.set_calculator`. Energies and
-        forces are always computed together.
+        forces are always computed together, and calculator errors are recorded
+        because pyGSM swallows errors raised while optimizing the string.
         """
 
         @override
@@ -367,12 +389,16 @@ def _run_de_gsm(
             runtype: str = "gradient",
         ) -> None:
             atoms = _attach_calculator(template, geom, self.ase_calculator)
+            try:
+                forces = atoms.get_forces()
+                energy = atoms.get_potential_energy()
+            except Exception as exception:
+                calculator_errors.append(exception)
+                raise
             self._Gradients[(mult, ad_idx)] = self.Gradient(
-                -atoms.get_forces() * Bohr / Hartree, "Hartree/Bohr"
+                -forces * Bohr / Hartree, "Hartree/Bohr"
             )
-            self._Energies[(mult, ad_idx)] = self.Energy(
-                atoms.get_potential_energy() / Hartree, "Hartree"
-            )
+            self._Energies[(mult, ad_idx)] = self.Energy(energy / Hartree, "Hartree")
             self.write_E_to_file()
             self.hasRanForCurrentCoords = True
 
@@ -454,5 +480,20 @@ def _run_de_gsm(
         mp_cores=1,
         interp_method="DLC",
     )
-    gsm.go_gsm(max_gsm_iterations, max_opt_steps, rtype=1 if only_climb else 2)
+    try:
+        gsm.go_gsm(max_gsm_iterations, max_opt_steps, rtype=1 if only_climb else 2)
+    except Exception as exception:
+        # When growth runs out of cycles, pyGSM returns a partial string and then
+        # fails on it with an opaque AssertionError
+        if isinstance(exception, AssertionError) and any(
+            node is None for node in gsm.nodes
+        ):
+            msg = (
+                "pyGSM could not grow the string within "
+                f"max_gsm_iterations={max_gsm_iterations} cycles."
+            )
+            raise RuntimeError(msg) from exception
+        raise
+    if calculator_errors:
+        raise calculator_errors[0]
     return gsm

@@ -12,7 +12,7 @@ import numpy as np
 from ase.atoms import Atoms
 from pyGSM.growing_string_methods import DE_GSM
 
-from quacc import JobFailure
+from quacc import JobFailure, change_settings
 from quacc.recipes.mlip._base import pick_calculator
 from quacc.recipes.mlip.gsm import gsm_job
 
@@ -119,18 +119,19 @@ def test_gsm_job_lbfgs_info(tmp_path, monkeypatch, reactant, product, evaluated_
     monkeypatch.chdir(tmp_path)
 
     reactant.info = {"charge": 1, "spin": 2, "_id": "abc", "_old_ids": ["xyz"]}
-    output = gsm_job(
-        reactant,
-        product,
-        "matcalc",
-        gsm_params={
-            "num_nodes": 5,
-            "optimizer_method": "lbfgs",
-            "only_climb": True,
-            "max_gsm_iterations": 5,
-        },
-        **CALC_KWARGS,
-    )
+    with change_settings({"CHECK_CONVERGENCE": False}):
+        output = gsm_job(
+            reactant,
+            product,
+            "matcalc",
+            gsm_params={
+                "num_nodes": 5,
+                "optimizer_method": "lbfgs",
+                "only_climb": True,
+                "max_gsm_iterations": 5,
+            },
+            **CALC_KWARGS,
+        )
 
     assert output["parameters_gsm"]["optimizer_method"] == "lbfgs"
     assert output["parameters_gsm"]["only_climb"] is True
@@ -149,20 +150,71 @@ def test_gsm_job_lbfgs_info(tmp_path, monkeypatch, reactant, product, evaluated_
     assert not any(tmp_path.iterdir())
 
 
-def test_gsm_job_failure(tmp_path, monkeypatch, reactant, product):
+def test_gsm_job_not_converged(tmp_path, monkeypatch, reactant, product):
     monkeypatch.chdir(tmp_path)
 
-    def raise_error(*args, **kwargs):
-        raise RuntimeError("GSM failed")
+    with pytest.raises(RuntimeError, match="GSM did not converge"):
+        gsm_job(
+            reactant,
+            product,
+            "matcalc",
+            gsm_params={"num_nodes": 5, "max_gsm_iterations": 1},
+            **CALC_KWARGS,
+        )
+    assert not any(tmp_path.iterdir())
 
-    monkeypatch.setattr(DE_GSM, "go_gsm", raise_error)
+
+# pyGSM catches errors raised while optimizing the grown string, but not before
+@pytest.mark.parametrize("failing_stage", ["go_gsm", "optimize_string"])
+def test_gsm_job_calculator_error(
+    tmp_path, monkeypatch, reactant, product, failing_stage
+):
+    monkeypatch.chdir(tmp_path)
+
+    # Make the calculator fail once, after the given DE_GSM method has been called
+    started, failures = [], []
+    method = getattr(DE_GSM, failing_stage)
+
+    def flagged_method(self, *args, **kwargs):
+        started.append(True)
+        return method(self, *args, **kwargs)
+
+    calc = pick_calculator("matcalc", **CALC_KWARGS)
+    calculate = calc.calculate
+
+    def failing_calculate(atoms=None, *args, **kwargs):
+        if started and not failures:
+            failures.append(True)
+            raise RuntimeError("model failed")
+        return calculate(atoms, *args, **kwargs)
+
+    monkeypatch.setattr(DE_GSM, failing_stage, flagged_method)
+    monkeypatch.setattr(calc, "calculate", failing_calculate)
 
     with pytest.raises(JobFailure, match="Calculation failed") as err:
         gsm_job(reactant, product, "matcalc", **CALC_KWARGS)
+    assert failures
     assert isinstance(err.value.parent_error, RuntimeError)
+    assert str(err.value.parent_error) == "model failed"
     assert Path(err.value.directory).is_dir()
     assert Path.cwd() == tmp_path.resolve()
     assert not any(tmp_path.iterdir())
+
+
+def test_gsm_job_growth_failure(tmp_path, monkeypatch, reactant, product):
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(JobFailure, match="Calculation failed") as err:
+        gsm_job(
+            reactant,
+            product,
+            "matcalc",
+            gsm_params={"num_nodes": 7, "max_gsm_iterations": 0},
+            **CALC_KWARGS,
+        )
+    assert isinstance(err.value.parent_error, RuntimeError)
+    assert "could not grow the string" in str(err.value.parent_error)
+    assert isinstance(err.value.parent_error.__cause__, AssertionError)
 
 
 @pytest.mark.parametrize(
