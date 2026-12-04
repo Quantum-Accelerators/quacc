@@ -29,6 +29,7 @@ Transition-state recipes for universal machine-learned interatomic potentials.
 from __future__ import annotations
 
 from importlib.util import find_spec
+from logging import getLogger
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
@@ -45,6 +46,8 @@ from quacc.schemas.ase import Summarize
 from quacc.utils.dicts import recursive_dict_merge
 
 has_sella = bool(find_spec("sella"))
+
+LOGGER = getLogger(__name__)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -268,8 +271,11 @@ def quasi_irc_job(
 
     The transition mode is the normal mode with the lowest curvature, i.e.
     the imaginary mode of a transition state. Atoms with a `FixAtoms` or
-    `FixCartesian` constraint (in any direction) are left out of it. This is
-    a cheaper fallback for when the IRC fails or stalls.
+    `FixCartesian` constraint (in any direction) are left out of it.
+    Translations and rotations are not projected out, so a warning is logged
+    if the curvature along the mode is above -1e-2 eV/Å^2, which suggests that
+    `atoms` is not a transition state. This is a cheaper fallback for when
+    the IRC fails or stalls.
 
     The mode is normalized to unit length in Cartesian coordinates and its
     sign is chosen so that its largest component is positive. "forward"
@@ -386,6 +392,20 @@ def _get_transition_mode(vibrations: VibrationsData) -> NDArray:
     """
     mode = vibrations.get_modes(all_atoms=True)[0]
     mode /= np.linalg.norm(mode)
+
+    # Translations and rotations are not projected out. Their eigenvalues are
+    # near zero but scale with the residual forces (up to ~1e-2 eV/Å^2 at a
+    # transition state converged to 0.01 eV/Å), so a mode that is not more
+    # negative than that may be one of them.
+    displacement = mode[vibrations.get_indices()].ravel()
+    curvature = displacement @ vibrations.get_hessian_2d() @ displacement
+    if curvature > -1e-2:
+        LOGGER.warning(
+            f"The lowest mode has a curvature of {curvature:.3g} eV/Å^2, which "
+            "is above -1e-2 eV/Å^2, so the structure may not be a transition "
+            "state and the mode may be a translation or rotation."
+        )
+
     return mode if mode.flat[np.abs(mode).argmax()] > 0 else -mode
 
 

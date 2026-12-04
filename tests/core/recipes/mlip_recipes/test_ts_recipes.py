@@ -112,20 +112,32 @@ def uma_ts():
     )
 
 
-def test_get_transition_mode():
+def test_get_transition_mode(caplog):
     atoms = Atoms("H3", positions=[[0, 0, 0], [1, 0, 0], [0, 1, 0]])
     direction = np.zeros(9)
     direction[[1, 4]] = [0.6, -0.8]
 
     hessian = np.eye(9) - 2 * np.outer(direction, direction)
 
-    mode = _get_transition_mode(VibrationsData.from_2d(atoms, hessian))
-    assert mode.shape == (3, 3)
-    assert mode.flatten() == pytest.approx(-direction)
+    with caplog.at_level("WARNING"):
+        mode = _get_transition_mode(VibrationsData.from_2d(atoms, hessian))
+        assert mode.shape == (3, 3)
+        assert mode.flatten() == pytest.approx(-direction)
 
-    mode = _get_transition_mode(VibrationsData.from_2d(atoms, hessian[:6, :6], [0, 1]))
-    assert mode.shape == (3, 3)
+        mode = _get_transition_mode(
+            VibrationsData.from_2d(atoms, hessian[:6, :6], [0, 1])
+        )
+        assert mode.shape == (3, 3)
+        assert mode.flatten() == pytest.approx(-direction)
+    assert "may not be a transition state" not in caplog.text
+
+    # A curvature that is not clearly negative gives a warning
+    hessian = np.eye(9) - 1.005 * np.outer(direction, direction)
+    with caplog.at_level("WARNING"):
+        mode = _get_transition_mode(VibrationsData.from_2d(atoms, hessian))
     assert mode.flatten() == pytest.approx(-direction)
+    assert "curvature of -0.005 eV/Å^2" in caplog.text
+    assert "may not be a transition state" in caplog.text
 
 
 def test_hessian_function_without_hessian():
