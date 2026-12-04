@@ -153,6 +153,35 @@ def test_popcornn_job_logs(tmp_path, monkeypatch, images, stages):
     assert output["parameters_popcornn"]["log_path"] == "metrics"
 
 
+def test_popcornn_job_max_batch(tmp_path, monkeypatch, images, stages):
+    monkeypatch.chdir(tmp_path)
+
+    from popcornn.potentials.repel import RepelPotential
+
+    batch_sizes = []
+    forward = RepelPotential.forward
+
+    def recording_forward(self, positions):
+        batch_sizes.append(positions.shape[0])
+        return forward(self, positions)
+
+    monkeypatch.setattr(RepelPotential, "forward", recording_forward)
+    for stage in stages:
+        stage["integrator_params"]["max_batch"] = 20
+
+    # The final path has more points than max_batch, so it is evaluated in batches
+    output = popcornn_job(
+        images,
+        stages,
+        popcornn_kwargs={"num_record_points": 51, "device": "cpu", "quiet": True},
+    )
+    assert len(output["trajectory"]) == 51
+    assert max(batch_sizes) <= 20
+    np.testing.assert_allclose(
+        output["trajectory"][-1].positions, images[1].positions, atol=1e-5
+    )
+
+
 def test_popcornn_job_intermediate_image(tmp_path, monkeypatch, images, stages):
     monkeypatch.chdir(tmp_path)
 

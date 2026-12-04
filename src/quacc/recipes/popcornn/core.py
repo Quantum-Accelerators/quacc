@@ -151,7 +151,8 @@ def popcornn_job(
         ts_atoms = mep.get_ts()
 
         # get_discrete_path() returns positions only, so evaluate the last stage's
-        # potential at the same points along the path
+        # potential at the same points along the path, at most max_batch points per
+        # call like the stage's integrator
         times = torch.linspace(
             mep.path.t_init.item(),
             mep.path.t_final.item(),
@@ -159,9 +160,12 @@ def popcornn_job(
             device=mep.device,
             dtype=mep.dtype,
         )
-        trajectory = output_to_atoms(
-            mep.path(times, return_energies=True, return_forces=True), mep.images
-        )
+        max_batch = (stages[-1].get("integrator_params") or {}).get("max_batch")
+        trajectory = []
+        for batch in times.split(max_batch or len(times)):
+            trajectory += output_to_atoms(
+                mep.path(batch, return_energies=True, return_forces=True), mep.images
+            )
     except Exception as exception:
         terminate(runner.tmpdir, exception)
     finally:
