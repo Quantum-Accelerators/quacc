@@ -230,12 +230,7 @@ def irc_job(
 
     # `diag_every_n` is a Sella-only kwarg; IRC passes unknown kwargs to its
     # PES, which rejects it.
-    optimizer_defaults: dict[str, Any] = {
-        "dx": 0.1,
-        "eta": 1e-4,
-        "gamma": 0.4,
-        "keep_going": True,
-    }
+    optimizer_defaults: dict[str, Any] = {"keep_going": True}
     if use_custom_hessian:
         optimizer_defaults["hessian_function"] = _get_hessian_function(
             library, calc, **calc_kwargs
