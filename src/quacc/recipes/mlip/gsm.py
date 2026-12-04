@@ -51,11 +51,12 @@ def gsm_job(
     method (DE-GSM), as implemented in [pyGSM](https://github.com/ZimmermanGroup/pyGSM).
 
     The endpoints are held fixed, so relax them first (e.g. with
-    [quacc.recipes.mlip.core.relax_job][]). The total charge and spin multiplicity
-    are read from `reactant_atoms.info["charge"]` and `reactant_atoms.info["spin"]`
-    (defaulting to 0 and 1). Every structure passed to the calculator carries the
-    reactant's `info` (with these values filled in), cell, and periodic boundary
-    conditions, so charge- and spin-aware models see them.
+    [quacc.recipes.mlip.core.relax_job][]). The reactant's `info` (without quacc's
+    `_id` and `_old_ids`) is copied unchanged to every structure that the
+    calculator evaluates and to the returned Atoms objects, so charge- and
+    spin-aware models see `info["charge"]` and `info["spin"]` if they are set.
+    pyGSM itself reads the total charge and spin multiplicity from the same keys,
+    defaulting to 0 and 1.
 
     !!! Warning "pyGSM changes the working directory"
 
@@ -176,17 +177,19 @@ def gsm_job(
         msg = "The reactant and product must have the same atoms in the same order."
         raise ValueError(msg)
 
-    # Every structure the calculator sees is a copy of this template
+    # Every structure the calculator sees is a copy of this template, which keeps
+    # the reactant's info (e.g. charge and spin) but not its quacc IDs
+    info = {
+        key: value
+        for key, value in reactant_atoms.info.items()
+        if key not in ("_id", "_old_ids")
+    }
     template = Atoms(
         numbers=reactant_atoms.numbers,
         positions=reactant_atoms.positions,
         cell=reactant_atoms.cell,
         pbc=reactant_atoms.pbc,
-        info=reactant_atoms.info
-        | {
-            "charge": int(reactant_atoms.info.get("charge", 0)),
-            "spin": int(reactant_atoms.info.get("spin", 1)),
-        },
+        info=info,
     )
     calc = pick_calculator(library, **calc_kwargs)
 
@@ -197,7 +200,12 @@ def gsm_job(
     try:
         with chdir(runner.tmpdir):
             gsm = _run_de_gsm(
-                template, product_atoms.get_positions(), calc, **gsm_flags
+                template,
+                product_atoms.get_positions(),
+                calc,
+                charge=int(info.get("charge", 0)),
+                multiplicity=int(info.get("spin", 1)),
+                **gsm_flags,
             )
     except Exception as exception:
         terminate(runner.tmpdir, exception)
@@ -265,6 +273,8 @@ def _run_de_gsm(
     product_positions: NDArray,
     calculator: BaseCalculator,
     *,
+    charge: int,
+    multiplicity: int,
     num_nodes: int,
     optimizer_method: Literal["eigenvector_follow", "lbfgs"],
     coordinate_type: Literal["TRIC", "DLC", "HDLC"],
@@ -286,11 +296,15 @@ def _run_de_gsm(
     Parameters
     ----------
     template
-        Reactant Atoms object, with `info["charge"]` and `info["spin"]` set.
+        Reactant Atoms object.
     product_positions
         Product positions, in the same atom order as the template.
     calculator
         Calculator to evaluate the nodes with.
+    charge
+        Total charge, for pyGSM's bookkeeping.
+    multiplicity
+        Spin multiplicity, for pyGSM's bookkeeping.
     num_nodes
         Number of nodes in the string.
     optimizer_method
@@ -362,13 +376,12 @@ def _run_de_gsm(
             self.write_E_to_file()
             self.hasRanForCurrentCoords = True
 
-    multiplicity = template.info["spin"]
     geom = [[atom.symbol, *atom.position] for atom in template]
     lot = _TemplateASELoT.from_options(
         # pyGSM annotates this as Calculator, but any BaseCalculator works
         cast("Calculator", calculator),
         geom=geom,
-        charge=template.info["charge"],
+        charge=charge,
         states=[(multiplicity, 0)],
         gradient_states=[(multiplicity, 0)],
     )

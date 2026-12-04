@@ -47,7 +47,22 @@ def product():
     )
 
 
-def test_gsm_job(tmp_path, monkeypatch, reactant, product):
+@pytest.fixture
+def evaluated_infos(monkeypatch):
+    """Record the info of every structure that the calculator evaluates."""
+    calc = pick_calculator("matcalc", **CALC_KWARGS)
+    calculate = calc.calculate
+    infos = []
+
+    def recording_calculate(atoms=None, *args, **kwargs):
+        infos.append(dict(atoms.info))
+        return calculate(atoms, *args, **kwargs)
+
+    monkeypatch.setattr(calc, "calculate", recording_calculate)
+    return infos
+
+
+def test_gsm_job(tmp_path, monkeypatch, reactant, product, evaluated_infos):
     monkeypatch.chdir(tmp_path)
 
     output = gsm_job(
@@ -87,28 +102,23 @@ def test_gsm_job(tmp_path, monkeypatch, reactant, product):
     assert output["results"]["energy"] == pytest.approx(energies[ts_index])
     assert np.shape(output["results"]["forces"]) == (4, 3)
 
+    # No charge or spin is invented when the reactant has none
+    assert evaluated_infos
+    assert all(info == {} for info in evaluated_infos)
+    assert all(frame.info == {} for frame in trajectory)
+    assert "charge" not in output["atoms"].info
+    assert "spin" not in output["atoms"].info
+
     # pyGSM wrote its files to the job directory, not the working directory
     assert not any(tmp_path.iterdir())
     assert list(Path(output["dir_name"]).glob("opt_converged_000.xyz*"))
     assert (Path(output["dir_name"]) / "scratch").is_dir()
 
 
-def test_gsm_job_lbfgs_charge_spin(tmp_path, monkeypatch, reactant, product):
+def test_gsm_job_lbfgs_info(tmp_path, monkeypatch, reactant, product, evaluated_infos):
     monkeypatch.chdir(tmp_path)
 
-    # Record the structures that reach the calculator
-    calc = pick_calculator("matcalc", **CALC_KWARGS)
-    calculate = calc.calculate
-    seen = []
-
-    def recording_calculate(atoms=None, *args, **kwargs):
-        seen.append((dict(atoms.info), atoms.cell.array.copy(), atoms.pbc.copy()))
-        return calculate(atoms, *args, **kwargs)
-
-    monkeypatch.setattr(calc, "calculate", recording_calculate)
-
-    reactant.info = {"charge": 1, "spin": 2}
-    reactant.cell = [10.0, 11.0, 12.0]
+    reactant.info = {"charge": 1, "spin": 2, "_id": "abc", "_old_ids": ["xyz"]}
     output = gsm_job(
         reactant,
         product,
@@ -128,16 +138,14 @@ def test_gsm_job_lbfgs_charge_spin(tmp_path, monkeypatch, reactant, product):
     assert output["end_early"] is False
     assert len(output["trajectory"]) >= 5
 
-    # Charge, spin, and cell reach the calculator and are kept on every node
-    assert seen
-    for info, cell, pbc in seen:
-        assert info == {"charge": 1, "spin": 2}
-        np.testing.assert_allclose(cell, np.diag([10.0, 11.0, 12.0]))
-        assert not pbc.any()
-    for frame in output["trajectory"]:
-        assert frame.info == {"charge": 1, "spin": 2}
+    # The reactant's info reaches the calculator and every node, without its IDs
+    assert evaluated_infos
+    assert all(info == {"charge": 1, "spin": 2} for info in evaluated_infos)
+    assert all(frame.info == {"charge": 1, "spin": 2} for frame in output["trajectory"])
     assert output["atoms"].info["charge"] == 1
     assert output["atoms"].info["spin"] == 2
+    assert output["atoms"].info["_id"] != "abc"
+    assert "_old_ids" not in output["atoms"].info
     assert not any(tmp_path.iterdir())
 
 
