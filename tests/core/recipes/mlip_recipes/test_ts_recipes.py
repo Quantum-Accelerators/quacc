@@ -1,0 +1,444 @@
+from __future__ import annotations
+
+from dataclasses import replace
+from importlib.util import find_spec
+from unittest.mock import patch
+
+import numpy as np
+import pytest
+from ase import Atoms
+from ase.calculators.calculator import Calculator, all_changes
+from ase.calculators.emt import EMT
+from ase.constraints import FixAtoms
+from ase.optimize import FIRE
+from ase.vibrations.data import VibrationsData
+
+from quacc import JobFailure
+from quacc.recipes.mlip import ts
+from quacc.recipes.mlip._base import pick_calculator
+from quacc.recipes.mlip.ts import (
+    _get_hessian_function,
+    _get_transition_mode,
+    irc_job,
+    quasi_irc_job,
+    ts_job,
+)
+
+has_sella = bool(find_spec("sella"))
+has_matcalc = bool(find_spec("matcalc") and find_spec("matgl"))
+has_fairchem = bool(find_spec("fairchem"))
+has_hf_token = False
+if has_fairchem:
+    from huggingface_hub.utils._auth import get_token
+
+    has_hf_token = bool(get_token())
+
+needs_sella = pytest.mark.skipif(not has_sella, reason="Sella is not installed")
+needs_matcalc = pytest.mark.skipif(not has_matcalc, reason="matcalc is not installed")
+needs_uma = pytest.mark.skipif(
+    not has_hf_token, reason="fairchem and a Hugging Face token are required"
+)
+
+MATCALC_NAME = "TensorNet-PES-MatPES-PBE-2025.2"
+UMA_KWARGS = {"name_or_path": "uma-s-1p1", "task_name": "omol"}
+
+
+def make_nh3(height: float = 0.05) -> Atoms:
+    """NH3 with its N atom `height` Å above the plane of the H atoms."""
+    angles = np.radians([0, 120, 240])
+    positions = [[0, 0, height]] + [[np.cos(a), np.sin(a), 0] for a in angles]
+    atoms = Atoms("NH3", positions=positions)
+    atoms.info = {"charge": 0, "spin": 1}
+    return atoms
+
+
+def get_height(atoms: Atoms) -> float:
+    """Height of the N atom above the plane of the H atoms in NH3."""
+    return atoms.positions[0, 2] - atoms.positions[1:, 2].mean()
+
+
+class FakeHessianCalculator(Calculator):
+    """Calculator whose Hessian is the identity, in ASE's (N, 3, N, 3) shape."""
+
+    implemented_properties = ["hessian"]  # noqa: RUF012
+
+    def calculate(self, atoms=None, properties=None, system_changes=all_changes):
+        super().calculate(atoms, properties, system_changes)
+        n_atoms = len(self.atoms)
+        self.results["hessian"] = np.eye(3 * n_atoms).reshape(n_atoms, 3, n_atoms, 3)
+
+
+class FakeFAIRChemCalculator:
+    """Stand-in for the FAIRChem calculator that `pick_calculator` returns."""
+
+    def __init__(self, task_name: str) -> None:
+        self.task_name = task_name
+
+
+@pytest.fixture(scope="module")
+def hessian_calc():
+    """TensorNet calculator that also returns its analytical Hessian."""
+    if not has_matcalc:
+        pytest.skip("matcalc is not installed")
+    import matgl
+    from matgl.ext.ase import PESCalculator
+
+    potential = matgl.load_model(MATCALC_NAME)
+    potential.calc_hessian = True
+    return PESCalculator(potential, stress_unit="eV/A3")
+
+
+@pytest.fixture(scope="module")
+def matcalc_ts(hessian_calc):
+    """TensorNet transition state of the NH3 inversion."""
+    if not has_sella:
+        pytest.skip("Sella is not installed")
+    return ts_job(make_nh3(), "matcalc", use_custom_hessian=True, name=hessian_calc)
+
+
+@pytest.fixture(scope="module")
+def uma_ts():
+    """UMA transition state of the NH3 inversion."""
+    if not (has_sella and has_hf_token):
+        pytest.skip("Sella, fairchem, and a Hugging Face token are required")
+    # A tight fmax keeps the translation and rotation eigenvalues of the
+    # Hessian, which scale with the residual forces, well above -1e-2 eV/Å^2
+    return ts_job(
+        make_nh3(),
+        "fairchem",
+        use_custom_hessian=True,
+        opt_params={"fmax": 1e-3},
+        **UMA_KWARGS,
+    )
+
+
+def test_get_transition_mode():
+    atoms = Atoms("H3", positions=[[0, 0, 0], [1, 0, 0], [0, 1, 0]])
+    direction = np.zeros(9)
+    direction[[1, 4]] = [0.6, -0.8]
+
+    hessian = np.eye(9) - 2 * np.outer(direction, direction)
+
+    mode = _get_transition_mode(VibrationsData.from_2d(atoms, hessian))
+    assert mode.shape == (3, 3)
+    assert mode.flatten() == pytest.approx(-direction)
+
+    mode = _get_transition_mode(VibrationsData.from_2d(atoms, hessian[:6, :6], [0, 1]))
+    assert mode.shape == (3, 3)
+    assert mode.flatten() == pytest.approx(-direction)
+
+
+def test_hessian_function_without_hessian():
+    with pytest.raises(ValueError, match="cannot compute a Hessian"):
+        _get_hessian_function("matcalc", EMT())(make_nh3())
+
+
+def test_hessian_function_shape():
+    atoms = make_nh3()
+    hessian = _get_hessian_function("matcalc", FakeHessianCalculator())(atoms)
+    assert hessian.shape == (12, 12)
+    assert hessian == pytest.approx(np.eye(12))
+    assert atoms.calc is None
+
+
+@pytest.mark.skipif(not has_fairchem, reason="fairchem is not installed")
+def test_fairchem_hessian_function():
+    from fairchem.core.units.mlip_unit.api.inference import (
+        InferenceSettings,
+        guess_inference_settings,
+    )
+
+    with patch(
+        "fairchem.core.FAIRChemCalculator.from_model_checkpoint",
+        side_effect=lambda **_: FakeHessianCalculator(),
+    ) as mock_load:
+        hessian_function = _get_hessian_function(
+            "fairchem", FakeFAIRChemCalculator("omol"), **UMA_KWARGS, device="cpu"
+        )
+        mock_load.assert_not_called()
+        assert hessian_function(make_nh3()) == pytest.approx(np.eye(12))
+        hessian_function(make_nh3(0.1))
+    mock_load.assert_called_once()
+
+    # The Hessian calculator keeps the other settings of the preset
+    preset = guess_inference_settings("default")
+    kwargs = mock_load.call_args.kwargs
+    assert kwargs.pop("inference_settings") == replace(
+        preset, predict_untrained_hessian={"omol"}, hessian_vmap=False, compile=False
+    )
+    assert kwargs == UMA_KWARGS | {"device": "cpu"}
+    assert preset.predict_untrained_hessian == set()
+    assert preset.compile
+
+    # The task comes from the calculator and the user's settings are not modified
+    settings = InferenceSettings(base_precision_dtype="float64", merge_mole=True)
+    with patch(
+        "fairchem.core.FAIRChemCalculator.from_model_checkpoint",
+        side_effect=lambda **_: FakeHessianCalculator(),
+    ) as mock_load:
+        _get_hessian_function(
+            "fairchem",
+            FakeFAIRChemCalculator("omat"),
+            name_or_path="uma-s-1p1",
+            inference_settings=settings,
+        )(make_nh3())
+    assert mock_load.call_args.kwargs == {
+        "name_or_path": "uma-s-1p1",
+        "task_name": "omat",
+        "inference_settings": replace(
+            settings, predict_untrained_hessian={"omat"}, hessian_vmap=False
+        ),
+    }
+    assert settings.predict_untrained_hessian == set()
+
+
+@needs_sella
+def test_ts_job_bad_optimizer():
+    with pytest.raises(ValueError, match="Only Sella should be used"):
+        ts_job(make_nh3(), "matcalc", opt_params={"optimizer": FIRE}, name=EMT())
+
+
+@needs_sella
+def test_irc_job_bad_inputs():
+    with pytest.raises(ValueError, match="Only Sella's IRC should be used"):
+        irc_job(make_nh3(), "matcalc", opt_params={"optimizer": FIRE}, name=EMT())
+    with pytest.raises(ValueError, match='direction must be "forward" or "reverse"'):
+        irc_job(make_nh3(), "matcalc", direction="sideways", name=EMT())
+
+
+def test_quasi_irc_job_bad_direction():
+    with pytest.raises(ValueError, match='direction must be "forward" or "reverse"'):
+        quasi_irc_job(make_nh3(), "matcalc", direction="sideways", name=EMT())
+
+
+@needs_sella
+@needs_matcalc
+def test_ts_job(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    output = ts_job(make_nh3(), "matcalc", name=MATCALC_NAME)
+    assert output["name"] == "matcalc TS"
+    assert output["converged"]
+    assert output["parameters_opt"]["optimizer"] == "Sella"
+    assert output["parameters_opt"]["fmax"] == 0.01
+    assert output["results"]["energy"] == pytest.approx(-19.1348, abs=1e-3)
+    assert get_height(output["atoms"]) == pytest.approx(0, abs=1e-2)
+
+
+@needs_sella
+@needs_matcalc
+def test_ts_job_custom_hessian(tmp_path, monkeypatch, hessian_calc):
+    monkeypatch.chdir(tmp_path)
+
+    n_hessians = 0
+    get_hessian_function = ts._get_hessian_function
+
+    def counting_get_hessian_function(*args, **kwargs):
+        hessian_function = get_hessian_function(*args, **kwargs)
+
+        def counting_hessian_function(atoms):
+            nonlocal n_hessians
+            n_hessians += 1
+            return hessian_function(atoms)
+
+        return counting_hessian_function
+
+    monkeypatch.setattr(ts, "_get_hessian_function", counting_get_hessian_function)
+
+    output = ts_job(make_nh3(), "matcalc", use_custom_hessian=True, name=hessian_calc)
+    n_steps = len(output["trajectory"]) - 1
+    assert output["converged"]
+    assert n_steps <= 5
+    assert n_hessians == n_steps  # one at the start and one per step but the first
+    assert output["results"]["energy"] == pytest.approx(-19.1348, abs=1e-3)
+
+    hessian = get_hessian_function("matcalc", hessian_calc)(output["atoms"])
+    assert np.sum(np.linalg.eigvalsh(hessian) < -1e-2) == 1
+
+
+@needs_sella
+@needs_matcalc
+def test_ts_job_custom_hessian_unavailable(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(JobFailure) as err:
+        ts_job(make_nh3(), "matcalc", use_custom_hessian=True, name=MATCALC_NAME)
+    with pytest.raises(ValueError, match="matcalc calculator cannot compute a Hessian"):
+        raise err.value.parent_error
+
+
+@needs_sella
+@needs_matcalc
+def test_irc_job(tmp_path, monkeypatch, matcalc_ts, hessian_calc):
+    monkeypatch.chdir(tmp_path)
+
+    ts_atoms = matcalc_ts["atoms"]
+    ts_energy = matcalc_ts["results"]["energy"]
+    outputs = {
+        direction: irc_job(
+            ts_atoms,
+            "matcalc",
+            direction=direction,
+            use_custom_hessian=True,
+            name=hessian_calc,
+        )
+        for direction in ("forward", "reverse")
+    }
+
+    # The two directions reach the two mirror-image minima
+    forward, reverse = outputs["forward"], outputs["reverse"]
+    assert forward["name"] == "matcalc IRC: forward"
+    assert reverse["name"] == "matcalc IRC: reverse"
+    assert forward["parameters_opt"]["optimizer"] == "IRC"
+    for output in outputs.values():
+        assert output["converged"]
+        assert output["results"]["energy"] == pytest.approx(
+            ts_energy - 0.0606, abs=2e-3
+        )
+        assert abs(get_height(output["atoms"])) == pytest.approx(0.3305, abs=1e-2)
+    assert get_height(forward["atoms"]) == pytest.approx(
+        -get_height(reverse["atoms"]), abs=1e-4
+    )
+
+
+@needs_sella
+@needs_matcalc
+def test_irc_job_default(tmp_path, monkeypatch, matcalc_ts):
+    monkeypatch.chdir(tmp_path)
+
+    output = irc_job(
+        matcalc_ts["atoms"], "matcalc", opt_params={"max_steps": 500}, name=MATCALC_NAME
+    )
+    assert output["converged"]
+    assert output["parameters_opt"]["max_steps"] == 500
+    assert abs(get_height(output["atoms"])) == pytest.approx(0.3305, abs=1e-2)
+
+
+@needs_matcalc
+def test_quasi_irc_job(tmp_path, monkeypatch, matcalc_ts):
+    monkeypatch.chdir(tmp_path)
+
+    ts_atoms = matcalc_ts["atoms"]
+    forward = quasi_irc_job(ts_atoms, "matcalc", name=MATCALC_NAME)
+    reverse = quasi_irc_job(
+        ts_atoms,
+        "matcalc",
+        direction="reverse",
+        perturb_magnitude=0.5,
+        relax_job_kwargs={"opt_params": {"fmax": 0.005}},
+        additional_fields={"tag": "test"},
+        name=MATCALC_NAME,
+    )
+
+    assert forward["name"] == "matcalc Quasi-IRC"
+    assert forward["perturbation"]["direction"] == "forward"
+    assert forward["perturbation"]["perturb_magnitude"] == 0.6
+    assert reverse["perturbation"]["direction"] == "reverse"
+    assert reverse["perturbation"]["perturb_magnitude"] == 0.5
+    assert reverse["parameters_opt"]["fmax"] == 0.005
+    assert reverse["tag"] == "test"
+
+    # The mode is normalized with its largest component, the z of an H atom, positive
+    mode = forward["perturbation"]["mode"]
+    assert np.linalg.norm(mode) == pytest.approx(1)
+    assert mode[1:, 2] == pytest.approx(np.full(3, 0.572), abs=1e-2)
+    assert mode == pytest.approx(reverse["perturbation"]["mode"])
+
+    # The displacements are opposite, so the H atoms go up in "forward"
+    displacements = {
+        output["perturbation"]["direction"]: output["input_atoms"]["atoms"].positions
+        - ts_atoms.positions
+        for output in (forward, reverse)
+    }
+    assert displacements["forward"] == pytest.approx(0.6 * mode)
+    assert displacements["reverse"] == pytest.approx(-0.5 * mode)
+
+    for output in (forward, reverse):
+        assert output["converged"]
+        assert output["results"]["energy"] == pytest.approx(
+            matcalc_ts["results"]["energy"] - 0.0606, abs=2e-3
+        )
+    assert get_height(forward["atoms"]) == pytest.approx(-0.3305, abs=1e-2)
+    assert get_height(reverse["atoms"]) == pytest.approx(0.3305, abs=1e-2)
+
+
+@needs_matcalc
+def test_quasi_irc_job_custom_hessian(tmp_path, monkeypatch, matcalc_ts, hessian_calc):
+    monkeypatch.chdir(tmp_path)
+
+    ts_atoms = matcalc_ts["atoms"]
+    analytical = quasi_irc_job(
+        ts_atoms, "matcalc", use_custom_hessian=True, name=hessian_calc
+    )
+    finite_difference = quasi_irc_job(ts_atoms, "matcalc", name=MATCALC_NAME)
+    assert analytical["perturbation"]["mode"] == pytest.approx(
+        finite_difference["perturbation"]["mode"], abs=1e-2
+    )
+    assert get_height(analytical["atoms"]) == pytest.approx(-0.3305, abs=1e-2)
+
+    # The fixed N atom is left out of the mode and stays in place
+    ts_atoms = ts_atoms.copy()
+    ts_atoms.set_constraint(FixAtoms([0]))
+    analytical = quasi_irc_job(
+        ts_atoms, "matcalc", use_custom_hessian=True, name=hessian_calc
+    )
+    finite_difference = quasi_irc_job(ts_atoms, "matcalc", name=MATCALC_NAME)
+    mode = analytical["perturbation"]["mode"]
+    assert mode == pytest.approx(finite_difference["perturbation"]["mode"], abs=1e-2)
+    assert mode[0] == pytest.approx(np.zeros(3))
+    assert np.linalg.norm(mode) == pytest.approx(1)
+    for output in (analytical, finite_difference):
+        assert output["atoms"].positions[0] == pytest.approx(ts_atoms.positions[0])
+        assert get_height(output["atoms"]) < -0.25
+
+    with pytest.raises(ValueError, match="matcalc calculator cannot compute a Hessian"):
+        quasi_irc_job(ts_atoms, "matcalc", use_custom_hessian=True, name=MATCALC_NAME)
+
+
+@needs_uma
+def test_ts_job_uma(uma_ts):
+    assert uma_ts["converged"]
+    assert len(uma_ts["trajectory"]) <= 6
+    assert get_height(uma_ts["atoms"]) == pytest.approx(0, abs=1e-2)
+
+    calc = pick_calculator("fairchem", **UMA_KWARGS)
+    hessian = _get_hessian_function("fairchem", calc, **UMA_KWARGS)(uma_ts["atoms"])
+    assert np.sum(np.linalg.eigvalsh(hessian) < -1e-2) == 1
+
+
+@needs_uma
+def test_irc_job_uma(tmp_path, monkeypatch, uma_ts):
+    monkeypatch.chdir(tmp_path)
+
+    heights = []
+    for direction in ("forward", "reverse"):
+        output = irc_job(
+            uma_ts["atoms"],
+            "fairchem",
+            direction=direction,
+            use_custom_hessian=True,
+            **UMA_KWARGS,
+        )
+        assert output["results"]["energy"] < uma_ts["results"]["energy"] - 0.15
+        heights.append(get_height(output["atoms"]))
+    assert abs(heights[0]) == pytest.approx(0.3756, abs=1e-2)
+    assert heights[0] == pytest.approx(-heights[1], abs=1e-3)
+
+
+@needs_uma
+def test_quasi_irc_job_uma(tmp_path, monkeypatch, uma_ts):
+    monkeypatch.chdir(tmp_path)
+
+    heights = []
+    for direction in ("forward", "reverse"):
+        output = quasi_irc_job(
+            uma_ts["atoms"],
+            "fairchem",
+            direction=direction,
+            use_custom_hessian=True,
+            **UMA_KWARGS,
+        )
+        assert output["converged"]
+        heights.append(get_height(output["atoms"]))
+    assert heights[0] == pytest.approx(-0.3756, abs=1e-2)
+    assert heights[1] == pytest.approx(0.3756, abs=1e-2)
