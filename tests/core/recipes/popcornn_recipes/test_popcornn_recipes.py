@@ -169,6 +169,28 @@ def test_popcornn_job_last_stage_not_converged(tmp_path, monkeypatch, images, st
     assert output["stages_converged"] == [True, False]
 
 
+def test_popcornn_job_absolute_logs(tmp_path, monkeypatch, images, stages):
+    monkeypatch.chdir(tmp_path)
+
+    log_dir = tmp_path / "logs"
+    output = popcornn_job(
+        images,
+        stages,
+        popcornn_kwargs={
+            "num_record_points": 3,
+            "device": "cpu",
+            "quiet": True,
+            "log_file": str(log_dir / "popcornn.log"),
+            "log_path": log_dir / "metrics",
+        },
+    )
+
+    # Absolute log names are written where they point and are not moved
+    assert (log_dir / "popcornn.log").is_file()
+    assert (log_dir / "metrics" / "stage_1_metrics.jsonl").is_file()
+    assert not any(Path(output["dir_name"]).iterdir())
+
+
 def test_popcornn_job_max_batch(tmp_path, monkeypatch, images, stages):
     monkeypatch.chdir(tmp_path)
 
@@ -212,6 +234,12 @@ def test_popcornn_job_intermediate_image(tmp_path, monkeypatch, images, stages):
     assert len(output["initial_images"]) == 3
     assert len(output["trajectory"]) == 3
 
+    # The t = 0.5 frame stays near the guess (about 0.25 Å away after these few
+    # iterations) instead of near the straight line (about 1.4 Å away)
+    np.testing.assert_allclose(
+        output["trajectory"][1].positions, guess.positions, atol=0.5
+    )
+
 
 def test_popcornn_job_charge_spin(tmp_path, monkeypatch, images, stages):
     monkeypatch.chdir(tmp_path)
@@ -254,6 +282,17 @@ def test_popcornn_job_failure(tmp_path, monkeypatch, images, stages, default_flo
     assert Path(exc_info.value.directory).name.startswith("failed-")
     assert torch.get_default_dtype() == torch.float64
     assert torch.equal(torch.random.get_rng_state(), rng_state)
+
+
+def test_popcornn_job_no_ts(tmp_path, monkeypatch, images, stages):
+    monkeypatch.chdir(tmp_path)
+
+    # A last stage with track_ts off clears the transition state
+    stages[-1]["track_ts"] = False
+    with pytest.raises(JobFailure) as exc_info:
+        popcornn_job(images, stages, popcornn_kwargs={"device": "cpu", "quiet": True})
+    assert isinstance(exc_info.value.parent_error, ValueError)
+    assert "No transition state" in str(exc_info.value.parent_error)
 
 
 def test_popcornn_job_errors(images, stages):
