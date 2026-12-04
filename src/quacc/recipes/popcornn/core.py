@@ -75,7 +75,8 @@ def popcornn_job(
         are stored as `parameters`. `trajectory` and `trajectory_results` are
         `num_record_points` structures along the final path, at evenly spaced values
         of the path parameter from the reactant to the product, with their energies
-        and forces on the same potential. `converged` holds one flag per stage. All
+        and forces on the same potential. `converged` is whether the last stage met
+        its `threshold`, and `stages_converged` holds that flag for every stage. All
         returned structures keep the reactant's `atoms.info`. See the type-hint for
         the data structure.
 
@@ -186,7 +187,8 @@ def popcornn_job(
         "parameters": stages[-1].get("potential_params"),
         "parameters_popcornn": popcornn_flags,
         "stages": stages,
-        "converged": converged,
+        "converged": converged[-1],
+        "stages_converged": converged,
         "initial_images": initial_images,
         "trajectory": trajectory,
         "trajectory_results": [atoms.calc.results for atoms in trajectory],

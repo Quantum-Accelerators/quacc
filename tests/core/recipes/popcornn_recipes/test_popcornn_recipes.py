@@ -79,7 +79,8 @@ def test_popcornn_job(tmp_path, monkeypatch, images, stages, default_float64):
 
     assert output["name"] == "Popcornn"
     assert output["test"] == "hi"
-    assert output["converged"] == [False, True]
+    assert output["converged"] is True
+    assert output["stages_converged"] == [False, True]
     assert output["parameters"] == {"name": "repel"}
     assert output["parameters_popcornn"] == {
         "path_params": {"name": "mlp"},
@@ -151,6 +152,21 @@ def test_popcornn_job_logs(tmp_path, monkeypatch, images, stages):
     assert not any(tmp_path.iterdir())
     assert output["parameters_popcornn"]["log_file"] == "popcornn.log"
     assert output["parameters_popcornn"]["log_path"] == "metrics"
+
+
+def test_popcornn_job_last_stage_not_converged(tmp_path, monkeypatch, images, stages):
+    monkeypatch.chdir(tmp_path)
+
+    # converged follows the last stage, even when an earlier stage converged
+    stages[0]["optimizer_params"]["threshold"] = 1e3
+    del stages[1]["optimizer_params"]["threshold"]
+    output = popcornn_job(
+        images,
+        stages,
+        popcornn_kwargs={"num_record_points": 3, "device": "cpu", "quiet": True},
+    )
+    assert output["converged"] is False
+    assert output["stages_converged"] == [True, False]
 
 
 def test_popcornn_job_max_batch(tmp_path, monkeypatch, images, stages):

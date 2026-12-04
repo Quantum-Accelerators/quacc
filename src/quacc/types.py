@@ -784,7 +784,8 @@ if TYPE_CHECKING:
 
         parameters_popcornn: PopcornnKwargs
         stages: list[PopcornnStage]
-        converged: list[bool]
+        converged: bool  # the last stage's flag
+        stages_converged: list[bool]
         initial_images: list[Atoms]
         trajectory: list[Atoms]
         trajectory_results: list[Results]
