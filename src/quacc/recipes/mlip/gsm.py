@@ -50,8 +50,9 @@ def gsm_job(
     **calc_kwargs: Any,
 ) -> GsmSchema:
     """
-    Find a reaction path and transition state with the double-ended growing string
-    method (DE-GSM), as implemented in [pyGSM](https://github.com/ZimmermanGroup/pyGSM).
+    Find a reaction path and transition-state guess with the double-ended growing
+    string method (DE-GSM), as implemented in
+    [pyGSM](https://github.com/ZimmermanGroup/pyGSM).
 
     Only molecules (no periodic boundary conditions) are supported. The endpoints
     are held fixed, so relax them first (e.g. with
@@ -62,12 +63,15 @@ def gsm_job(
     pyGSM itself reads the total charge and spin multiplicity from the same keys,
     defaulting to 0 and 1.
 
-    !!! Warning "pyGSM changes the working directory"
+    !!! Warning "This job changes the working directory of the whole process"
 
         pyGSM writes its scratch files relative to the current working directory,
-        so this job changes into its temporary directory while the string is grown
-        and optimized. As with the other MLIP jobs, do not run it concurrently in
-        multiple threads of one process.
+        so this job changes the working directory of the Python process to its
+        temporary directory while the string is grown and optimized. No other
+        quacc job of any kind may run concurrently in another thread of the same
+        process. Run GSM jobs in their own process instead (e.g. with a
+        process-based executor). pyGSM also calls `mkdir -p` through the shell, so
+        this job only runs on Linux and macOS.
 
     Parameters
     ----------
@@ -82,10 +86,14 @@ def gsm_job(
         - `rootstock` passes `**calc_kwargs` to `rootstock.RootstockCalculator()`
     gsm_params
         Dictionary of custom kwargs for the growing string method. Keys that are not
-        given take the following defaults:
+        given take the defaults below. Where the default differs from that of
+        pyGSM's command-line driver, the latter is given as well. Gradients and
+        steps are measured in pyGSM's delocalized internal coordinates, whose
+        lengths are in Angstrom and angles in radians.
 
-        - `num_nodes` (9): Number of nodes in the string, including the endpoints.
-          pyGSM may add a node next to the transition state while optimizing.
+        - `num_nodes` (9; pyGSM: 11): Number of nodes in the string, including
+          the endpoints. pyGSM may add a node next to the transition state while
+          optimizing.
         - `optimizer_method` (`"eigenvector_follow"`): Node optimizer, either
           `"eigenvector_follow"` or `"lbfgs"`. Only `"eigenvector_follow"` builds
           the Hessian for the exact transition-state search, so `"lbfgs"` requires
@@ -95,20 +103,21 @@ def gsm_job(
         - `line_search` (`"NoLineSearch"`): Either `"NoLineSearch"` or `"backtrack"`.
         - `only_climb` (False): Climb the highest-energy node without the exact
           transition-state search.
-        - `step_size_cap` (0.1): Maximum optimization step (pyGSM's `DMAX`).
-        - `add_node_tol` (0.1): Gradient RMS below which the frontier nodes are
-          considered converged and a new node is added while growing the string
-          (pyGSM's `ADD_NODE_TOL`).
-        - `conv_tol` (0.001): Gradient RMS convergence tolerance for the string
-          (pyGSM's `CONV_TOL`).
+        - `step_size_cap` (0.1): Maximum optimization step, in Angstrom (pyGSM's
+          `DMAX`).
+        - `add_node_tol` (0.1; pyGSM: 0.01): Gradient RMS, in Hartree/Angstrom,
+          below which the frontier nodes are considered converged and a new node
+          is added while growing the string (pyGSM's `ADD_NODE_TOL`).
+        - `conv_tol` (0.001; pyGSM: 0.0005): Gradient RMS convergence tolerance
+          for the string, in Hartree/Angstrom (pyGSM's `CONV_TOL`).
         - `conv_Ediff` (100.0): Energy-change convergence criterion, in kcal/mol
           (pyGSM's `CONV_Ediff`).
-        - `conv_gmax` (100.0): Maximum-gradient convergence criterion (pyGSM's
-          `CONV_gmax`).
+        - `conv_gmax` (100.0): Maximum-gradient convergence criterion, in
+          Hartree/Angstrom (pyGSM's `CONV_gmax`).
         - `max_gsm_iterations` (100): Maximum number of cycles for growing the
           string, and again for optimizing it.
-        - `max_opt_steps` (5): Maximum number of optimization steps per node in
-          each cycle.
+        - `max_opt_steps` (5; pyGSM: 3): Maximum number of optimization steps per
+          node in each cycle.
     additional_fields
         Additional fields to add to the results dictionary.
     **calc_kwargs
@@ -362,7 +371,7 @@ def _run_de_gsm(
     conv_gmax
         Maximum-gradient convergence criterion.
     max_gsm_iterations
-        Maximum number of string growth and optimization cycles.
+        Maximum number of cycles for growing the string, and again for optimizing it.
     max_opt_steps
         Maximum number of optimization steps per node in each cycle.
 
@@ -399,10 +408,10 @@ def _run_de_gsm(
 
         pyGSM's `ASELoT` rebuilds a bare Atoms object from the symbols and
         positions, so the reactant's `info` (e.g. charge and spin) never reaches
-        the calculator, and it attaches the calculator with the deprecated
-        `Atoms.set_calculator`. Energies and forces are always computed together,
-        and calculator errors are recorded because pyGSM swallows errors raised
-        while optimizing the string.
+        the calculator, and older pyGSM versions attach the calculator with the
+        deprecated `Atoms.set_calculator`. Energies and forces are always computed
+        together, and calculator errors are recorded because pyGSM swallows
+        errors raised while optimizing the string.
         """
 
         @override
