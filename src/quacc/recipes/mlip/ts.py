@@ -267,9 +267,9 @@ def quasi_irc_job(
     transition mode and relaxing the displaced structure.
 
     The transition mode is the normal mode with the lowest curvature, i.e.
-    the imaginary mode of a transition state, of the atoms that are not fixed
-    by `FixAtoms` constraints. This is a cheaper fallback for when the IRC
-    fails or stalls.
+    the imaginary mode of a transition state. Atoms with a `FixAtoms` or
+    `FixCartesian` constraint (in any direction) are left out of it. This is
+    a cheaper fallback for when the IRC fails or stalls.
 
     The mode is normalized to unit length in Cartesian coordinates and its
     sign is chosen so that its largest component is positive. "forward"
@@ -332,16 +332,20 @@ def quasi_irc_job(
 
     calc = pick_calculator(library, **calc_kwargs)
 
+    # Leave out constrained atoms the same way for both Hessians
+    indices = VibrationsData.indices_from_constraints(atoms)
     if use_custom_hessian:
-        # Keep only the atoms that can move, as ASE's Vibrations does
-        indices = VibrationsData.indices_from_constraints(atoms)
         dofs = (3 * np.asarray(indices)[:, None] + np.arange(3)).ravel()
         hessian = _get_hessian_function(library, calc, **calc_kwargs)(atoms)
         vibrations = VibrationsData.from_2d(
             atoms, hessian[np.ix_(dofs, dofs)], indices=indices
         )
     else:
-        vibrations = Runner(atoms, calc).run_vib().get_vibrations()
+        vibrations = (
+            Runner(atoms, calc)
+            .run_vib(vib_kwargs={"indices": indices})
+            .get_vibrations()
+        )
     mode = _get_transition_mode(vibrations)
     scale = perturb_magnitude if direction == "forward" else -perturb_magnitude
 

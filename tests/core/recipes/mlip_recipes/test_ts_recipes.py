@@ -9,7 +9,7 @@ import pytest
 from ase import Atoms
 from ase.calculators.calculator import Calculator, all_changes
 from ase.calculators.emt import EMT
-from ase.constraints import FixAtoms
+from ase.constraints import FixAtoms, FixCartesian
 from ase.optimize import FIRE
 from ase.vibrations.data import VibrationsData
 
@@ -390,6 +390,23 @@ def test_quasi_irc_job_custom_hessian(tmp_path, monkeypatch, matcalc_ts, hessian
     for output in (analytical, finite_difference):
         assert output["atoms"].positions[0] == pytest.approx(ts_atoms.positions[0])
         assert get_height(output["atoms"]) < -0.25
+
+    # An atom with a FixCartesian constraint in any direction is left out of
+    # the mode by both Hessians
+    ts_atoms = matcalc_ts["atoms"].copy()
+    ts_atoms.set_constraint(FixCartesian(1, mask=(False, False, True)))
+    analytical = quasi_irc_job(
+        ts_atoms, "matcalc", use_custom_hessian=True, name=hessian_calc
+    )
+    finite_difference = quasi_irc_job(ts_atoms, "matcalc", name=MATCALC_NAME)
+    mode = analytical["perturbation"]["mode"]
+    assert mode == pytest.approx(finite_difference["perturbation"]["mode"], abs=1e-2)
+    assert mode[1] == pytest.approx(np.zeros(3))
+    assert np.abs(mode[[0, 2, 3]]).max() > 0.1
+    for output in (analytical, finite_difference):
+        assert output["atoms"].positions[1, 2] == pytest.approx(
+            ts_atoms.positions[1, 2]
+        )
 
     with pytest.raises(ValueError, match="matcalc calculator cannot compute a Hessian"):
         quasi_irc_job(ts_atoms, "matcalc", use_custom_hessian=True, name=MATCALC_NAME)
