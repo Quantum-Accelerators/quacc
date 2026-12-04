@@ -52,13 +52,22 @@ def neb_job(
 
     !!! Note
 
-        By default, all images share the one calculator from
+        All images share the one calculator from
         [quacc.recipes.mlip._base.pick_calculator][], so the model is only
         loaded once. ASE then re-evaluates the two fixed endpoints at each NEB
         step and does not store their results in the trajectory; their
-        energies are in `relax_reactant` and `relax_product`. Pass
-        `neb_kwargs={"allow_shared_calculator": False}` to give each image its
-        own copy of the calculator instead.
+        energies are in `relax_reactant` and `relax_product`. For `fairchem`,
+        `neb_kwargs={"allow_shared_calculator": False}` gives each image its
+        own copy of the calculator instead. The `matcalc` and `rootstock`
+        calculators cannot be copied once they have run, which they have by
+        the time the band is optimized.
+
+    !!! Note
+
+        The `fairchem` calculator compares `atoms.info` between calls, which
+        fails if it holds NumPy arrays, such as the `adsorbate_info` that
+        `ase.build.add_adsorbate` adds. Remove such entries (e.g.
+        `atoms.info.pop("adsorbate_info", None)`) before running this job.
 
     Parameters
     ----------
