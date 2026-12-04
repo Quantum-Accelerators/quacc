@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import asdict
 from importlib.util import find_spec
 from unittest.mock import patch
 
@@ -73,6 +73,14 @@ class FakeFAIRChemCalculator:
 
     def __init__(self, task_name: str) -> None:
         self.task_name = task_name
+
+
+@pytest.fixture
+def clear_hessian_calculators():
+    """Empty the cache of FAIRChem Hessian calculators before and after a test."""
+    ts._get_fairchem_hessian_calculator.__wrapped__.cache_clear()
+    yield
+    ts._get_fairchem_hessian_calculator.__wrapped__.cache_clear()
 
 
 @pytest.fixture(scope="module")
@@ -154,12 +162,21 @@ def test_hessian_function_shape():
 
 
 @pytest.mark.skipif(not has_fairchem, reason="fairchem is not installed")
+@pytest.mark.usefixtures("clear_hessian_calculators")
 def test_fairchem_hessian_function():
-    from fairchem.core.units.mlip_unit.api.inference import (
-        InferenceSettings,
-        guess_inference_settings,
-    )
+    from fairchem.core.units.mlip_unit.api.inference import guess_inference_settings
 
+    changed = {"predict_untrained_hessian", "hessian_vmap", "compile"}
+
+    def check_settings(settings, preset, task_name):
+        assert settings.predict_untrained_hessian == {task_name}
+        assert settings.hessian_vmap is False
+        assert settings.compile is False
+        kept = {k: v for k, v in asdict(settings).items() if k not in changed}
+        assert kept == {k: v for k, v in asdict(preset).items() if k not in changed}
+        assert preset.predict_untrained_hessian == set()
+
+    expected_hessian = np.eye(12)
     with patch(
         "fairchem.core.FAIRChemCalculator.from_model_checkpoint",
         side_effect=lambda **_: FakeHessianCalculator(),
@@ -168,40 +185,35 @@ def test_fairchem_hessian_function():
             "fairchem", FakeFAIRChemCalculator("omol"), **UMA_KWARGS, device="cpu"
         )
         mock_load.assert_not_called()
-        assert hessian_function(make_nh3()) == pytest.approx(np.eye(12))
+        assert hessian_function(make_nh3()) == pytest.approx(expected_hessian)
         hessian_function(make_nh3(0.1))
-    mock_load.assert_called_once()
 
-    # The Hessian calculator keeps the other settings of the preset
-    preset = guess_inference_settings("default")
-    kwargs = mock_load.call_args.kwargs
-    assert kwargs.pop("inference_settings") == replace(
-        preset, predict_untrained_hessian={"omol"}, hessian_vmap=False, compile=False
-    )
-    assert kwargs == UMA_KWARGS | {"device": "cpu"}
-    assert preset.predict_untrained_hessian == set()
-    assert preset.compile
+        # The Hessian calculator is shared by later jobs in the same process
+        _get_hessian_function(
+            "fairchem", FakeFAIRChemCalculator("omol"), **UMA_KWARGS, device="cpu"
+        )(make_nh3())
+        mock_load.assert_called_once()
 
-    # The task comes from the calculator and the user's settings are not modified
-    settings = InferenceSettings(base_precision_dtype="float64", merge_mole=True)
-    with patch(
-        "fairchem.core.FAIRChemCalculator.from_model_checkpoint",
-        side_effect=lambda **_: FakeHessianCalculator(),
-    ) as mock_load:
+        # The task comes from the calculator and another preset is kept
         _get_hessian_function(
             "fairchem",
             FakeFAIRChemCalculator("omat"),
             name_or_path="uma-s-1p1",
-            inference_settings=settings,
+            inference_settings="batch",
         )(make_nh3())
-    assert mock_load.call_args.kwargs == {
-        "name_or_path": "uma-s-1p1",
-        "task_name": "omat",
-        "inference_settings": replace(
-            settings, predict_untrained_hessian={"omat"}, hessian_vmap=False
-        ),
-    }
-    assert settings.predict_untrained_hessian == set()
+        assert mock_load.call_count == 2
+
+    kwargs = mock_load.call_args_list[0].kwargs
+    check_settings(
+        kwargs.pop("inference_settings"), guess_inference_settings("default"), "omol"
+    )
+    assert kwargs == UMA_KWARGS | {"device": "cpu"}
+
+    kwargs = mock_load.call_args_list[1].kwargs
+    check_settings(
+        kwargs.pop("inference_settings"), guess_inference_settings("batch"), "omat"
+    )
+    assert kwargs == {"name_or_path": "uma-s-1p1", "task_name": "omat"}
 
 
 @needs_sella

@@ -28,6 +28,7 @@ Transition-state recipes for universal machine-learned interatomic potentials.
 
 from __future__ import annotations
 
+from functools import lru_cache
 from importlib.util import find_spec
 from logging import getLogger
 from typing import TYPE_CHECKING, cast
@@ -39,7 +40,7 @@ from monty.dev import requires
 
 from quacc import job, strip_decorator
 from quacc.atoms.core import perturb
-from quacc.recipes.mlip._base import pick_calculator
+from quacc.recipes.mlip._base import freezeargs, pick_calculator
 from quacc.recipes.mlip.core import relax_job
 from quacc.runners.ase import Runner
 from quacc.schemas.ase import Summarize
@@ -438,12 +439,14 @@ def _get_hessian_function(
         Function that returns the (3N, 3N) Cartesian Hessian of an Atoms
         object in eV/Å^2.
     """
-    hessian_calc = None if library.lower() == "fairchem" else calc
 
     def hessian_function(atoms: Atoms) -> NDArray:
-        nonlocal hessian_calc
-        if hessian_calc is None:
-            hessian_calc = _get_fairchem_hessian_calculator(calc, **calc_kwargs)
+        hessian_calc = calc
+        if library.lower() == "fairchem":
+            task_name = cast("FAIRChemCalculator", calc).task_name
+            hessian_calc = _get_fairchem_hessian_calculator(
+                **calc_kwargs | {"task_name": task_name}
+            )
         try:
             hessian = hessian_calc.get_property("hessian", atoms.copy())
         except PropertyNotImplementedError as err:
@@ -457,38 +460,38 @@ def _get_hessian_function(
     return hessian_function
 
 
-def _get_fairchem_hessian_calculator(
-    calc: BaseCalculator, **calc_kwargs: Any
-) -> FAIRChemCalculator:
+@freezeargs
+@lru_cache
+def _get_fairchem_hessian_calculator(**calc_kwargs: Any) -> FAIRChemCalculator:
     """
-    Load a copy of a FAIRChem calculator with Hessian prediction enabled.
+    Load a FAIRChem calculator with Hessian prediction enabled. It is cached
+    like the calculators of [quacc.recipes.mlip._base.pick_calculator][].
 
     Parameters
     ----------
-    calc
-        The FAIRChem calculator made by
-        [quacc.recipes.mlip._base.pick_calculator][] from `**calc_kwargs`.
     **calc_kwargs
-        The kwargs that `calc` was made from.
+        Keyword arguments for `FAIRChemCalculator.from_model_checkpoint()`,
+        including `task_name`. `inference_settings`, if given, must be the
+        name of a preset.
 
     Returns
     -------
     FAIRChemCalculator
-        A calculator that predicts the Hessian for the task of `calc`.
+        A calculator that predicts the Hessian for `task_name`.
     """
     from dataclasses import replace
 
     from fairchem.core import FAIRChemCalculator
     from fairchem.core.units.mlip_unit.api.inference import guess_inference_settings
 
-    task_name = cast("FAIRChemCalculator", calc).task_name
-    inference_settings = replace(
-        guess_inference_settings(calc_kwargs.get("inference_settings", "default")),
-        predict_untrained_hessian={task_name},
-        hessian_vmap=False,
-        compile=False,
+    settings = guess_inference_settings(
+        calc_kwargs.get("inference_settings", "default")
     )
+    changes: dict[str, Any] = {
+        "predict_untrained_hessian": {calc_kwargs["task_name"]},
+        "hessian_vmap": False,
+        "compile": False,
+    }
     return FAIRChemCalculator.from_model_checkpoint(
-        **calc_kwargs
-        | {"task_name": task_name, "inference_settings": inference_settings}
+        **calc_kwargs | {"inference_settings": replace(settings, **changes)}
     )
