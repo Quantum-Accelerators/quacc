@@ -434,7 +434,8 @@ def test_run_neb_run_kwargs(monkeypatch, tmp_path):
 def test_run_neb_shared_calculator(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     images = read(test_files_path / "neb_path.xyz", index=":")
-    neb_kwargs = {"method": "aseneb", "precon": None}
+    n_images = len(images)
+    neb_kwargs = {"method": "improvedtangent", "climb": True}
     calc = EMT()
 
     with change_settings({"RESULTS_DIR": tmp_path / "copied"}):
@@ -442,11 +443,15 @@ def test_run_neb_shared_calculator(monkeypatch, tmp_path):
             optimizer=NEBOptimizer, max_steps=5, neb_kwargs=neb_kwargs
         )
         copied_dir = Path(_find_results_dir())
+    copied_band = read(dyn.trajectory.filename, index=":")[-n_images:]
 
-    # By default, each image gets its own copy of the calculator and directory
+    # By default, each image gets its own copy of the calculator and directory,
+    # and the trajectory keeps the results of the fixed endpoints
     assert all(image.calc is not calc for image in dyn.neb.images)
-    assert len({id(image.calc) for image in dyn.neb.images}) == len(images)
-    assert (copied_dir / f"image_{len(images) - 1}").is_dir()
+    assert len({id(image.calc) for image in dyn.neb.images}) == n_images
+    assert (copied_dir / f"image_{n_images - 1}").is_dir()
+    assert "energy" in copied_band[0].calc.results
+    assert "energy" in copied_band[-1].calc.results
 
     with change_settings({"RESULTS_DIR": tmp_path / "shared"}):
         shared_dyn = Runner(images, calc).run_neb(
@@ -455,15 +460,52 @@ def test_run_neb_shared_calculator(monkeypatch, tmp_path):
             neb_kwargs=neb_kwargs | {"allow_shared_calculator": True},
         )
         shared_dir = Path(_find_results_dir())
+    shared_band = read(shared_dyn.trajectory.filename, index=":")[-n_images:]
 
-    # With a shared calculator, every image uses it, in the NEB run directory
+    # With a shared calculator, every image uses it, and it ends up in the
+    # results directory like the calculator of any other job. ASE re-evaluates
+    # the endpoints with it at each step and does not keep their results
     assert all(image.calc is calc for image in shared_dyn.neb.images)
     assert Path(calc.directory).resolve() == shared_dir.resolve()
     assert not list(shared_dir.glob("image_*"))
+    assert shared_band[0].calc.results == {}
+    assert shared_band[-1].calc.results == {}
 
     # Both runs follow the same band
-    for image, shared_image in zip(dyn.neb.images, shared_dyn.neb.images, strict=True):
-        assert shared_image.positions == pytest.approx(image.positions)
+    for frame, shared_frame in zip(copied_band, shared_band, strict=True):
+        assert shared_frame.positions == pytest.approx(frame.positions)
+    for frame, shared_frame in zip(copied_band[1:-1], shared_band[1:-1], strict=True):
+        assert shared_frame.get_potential_energy() == pytest.approx(
+            frame.get_potential_energy()
+        )
+
+
+class UncopyableEMT(EMT):
+    def __deepcopy__(self, memo):
+        raise TypeError("cannot copy this calculator")
+
+
+def test_run_neb_uncopyable_calculator(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    images = read(test_files_path / "neb_path.xyz", index=":")
+    neb_kwargs = {"method": "improvedtangent"}
+    dirs = {"RESULTS_DIR": tmp_path / "results", "SCRATCH_DIR": tmp_path / "scratch"}
+
+    # A calculator that cannot be copied fails before any directory is made
+    with (
+        change_settings(dirs),
+        pytest.raises(TypeError, match="cannot copy this calculator"),
+    ):
+        Runner(images, UncopyableEMT()).run_neb(neb_kwargs=neb_kwargs)
+    assert not list(dirs["RESULTS_DIR"].glob("*"))
+    assert not list(dirs["SCRATCH_DIR"].glob("*"))
+
+    # The images can still share it
+    with change_settings(dirs):
+        dyn = Runner(images, UncopyableEMT()).run_neb(
+            max_steps=1, neb_kwargs=neb_kwargs | {"allow_shared_calculator": True}
+        )
+    assert len(dyn.neb.images) == len(images)
 
 
 def test_run_neb_relax_cell():
