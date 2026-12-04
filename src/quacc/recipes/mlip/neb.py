@@ -94,6 +94,8 @@ def neb_job(
     neb_kwargs
         Keyword arguments for the `ase.mep.NEB` class. Defaults to
         `{"climb": True, "method": "improvedtangent", "allow_shared_calculator": True}`.
+        With `remove_rotation_and_translation=True`, the product is also
+        aligned onto the reactant before the band is interpolated.
     opt_params
         Keyword arguments for [quacc.runners.ase.Runner.run_neb][]: `fmax`,
         `max_steps`, `optimizer`, `optimizer_kwargs`, and `run_kwargs`.
@@ -164,9 +166,16 @@ def neb_job(
     reactant = relax_reactant["atoms"]
     images = [reactant.copy() for _ in range(n_images - 1)]
     images.append(relax_product["atoms"].copy())
-    NEB(images, method="improvedtangent").interpolate(
-        method=interpolation_method, **(interpolate_kwargs or {})
-    )
+
+    # Interpolate without a climbing image, which would distort IDPP, but
+    # align the endpoints first if the NEB removes rotation and translation
+    NEB(
+        images,
+        method="improvedtangent",
+        remove_rotation_and_translation=neb_flags.get(
+            "remove_rotation_and_translation", False
+        ),
+    ).interpolate(method=interpolation_method, **(interpolate_kwargs or {}))
 
     calc = pick_calculator(library, **calc_kwargs)
     dyn = Runner(images, calc).run_neb(neb_kwargs=neb_flags, **opt_flags)
