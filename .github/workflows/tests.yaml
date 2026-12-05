@@ -373,7 +373,7 @@ jobs:
       - name: Install pip packages
         run: |
           pip install uv
-          uv pip install --system -r tests/requirements.txt -r tests/requirements-mlip.txt -r tests/requirements-phonons.txt "quacc[dev] @ ."
+          uv pip install --system -r tests/requirements.txt -r tests/requirements-mlip.txt -r tests/requirements-phonons.txt -r tests/requirements-sella.txt "quacc[dev] @ ."
 
       - name: Set coverage core
         run: |
@@ -412,7 +412,7 @@ jobs:
       - name: Install pip packages
         run: |
           pip install uv
-          uv pip install --system -r tests/requirements.txt -r tests/requirements-fairchem.txt -r tests/requirements-ray.txt "quacc[dev] @ ."
+          uv pip install --system -r tests/requirements.txt -r tests/requirements-fairchem.txt -r tests/requirements-ray.txt -r tests/requirements-sella.txt "quacc[dev] @ ."
 
       - name: Set coverage core
         run: |

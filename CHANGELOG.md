@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project generally adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.0]
+
+### Added
+
+- Added transition-state recipes for MLIPs in `quacc.recipes.mlip.ts`: `ts_job` (Sella saddle-point optimization), `irc_job` (Sella IRC), and `quasi_irc_job` (displacement along the imaginary mode followed by a relaxation). With `use_custom_hessian=True`, they use the MLIP's analytical Hessian; FAIRChem models compute it with a second calculator so that the force calls stay as fast as without it. `ts_job` and `irc_job` require Sella
+
 ## [1.12.0]
 
 ### Added
