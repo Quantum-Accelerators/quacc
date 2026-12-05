@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project generally adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.0]
+
+### Added
+
+- Added `quacc.recipes.popcornn.core.popcornn_job`, which finds a reaction path and its transition state with [Popcornn](https://khegazy.github.io/popcornn/) ([arXiv:2611.22272](https://arxiv.org/abs/2611.22272)). It requires `quacc[popcornn]`
+
 ## [1.12.0]
 
 ### Added
