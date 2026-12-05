@@ -69,6 +69,15 @@ To use these potentials, you will need to install the corresponding packages:
 pip install quacc[mlip]
 ```
 
+The growing string method recipe, [quacc.recipes.mlip.gsm.gsm_job][], additionally requires [pyGSM](https://github.com/ZimmermanGroup/pyGSM). pyGSM is not on PyPI (the `pygsm` package on PyPI is unrelated), and its package metadata requires `xtb`, which quacc does not use and which often fails to build. Install pyGSM from GitHub without its dependencies, and then install the ones it imports:
+
+```bash
+pip install --no-deps "pyGSM @ git+https://github.com/SynLab-OCSA/pyGSM.git@1b5a9b452ef6699bd09645d69253b9fc3039e186"
+pip install networkx six
+```
+
+pyGSM's `master` branch does not yet run with NumPy 2.3 or later, so until [pyGSM#72](https://github.com/ZimmermanGroup/pyGSM/pull/72), which adds NumPy 2 support, is merged, the recipe needs the commit from that pull request shown above.
+
 ## ONETEP
 
 If you plan on using ONETEP with quacc, you will need to obtain and install ONETEP. This can be done as described in the [How to Get Onetep](https://onetep.org/code/) section of the software documentation.
