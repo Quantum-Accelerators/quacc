@@ -1,1 +1,1 @@
-atomate2==0.1.7
+atomate2==0.1.8
