@@ -69,9 +69,8 @@ def strip_decorator(func: Callable) -> Callable:
         if isinstance(func, RedunTask):
             func = func.func
 
-    elif settings.WORKFLOW_ENGINE == "ray":
-        if hasattr(func, "__wrapped__"):
-            func = func.__wrapped__
+    elif settings.WORKFLOW_ENGINE == "ray" and hasattr(func, "__wrapped__"):
+        func = func.__wrapped__
 
     return func
 
