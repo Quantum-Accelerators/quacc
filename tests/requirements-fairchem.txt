@@ -2,4 +2,4 @@ fairchem-core[ray]==2.26.0
 fairchem-data-oc==1.0.2
 fairchem-data-omat==0.2
 fairchem-data-omol==0.1.2
-atomate2==0.1.7
+atomate2==0.1.8
