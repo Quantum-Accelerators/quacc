@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project generally adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.0]
+
+### Added
+
+- Added `quacc.recipes.mlip.neb.neb_job`, a climbing-image nudged elastic band (NEB) recipe for the `fairchem`, `matcalc`, and `rootstock` MLIPs. It relaxes the reactant and product with `quacc.recipes.mlip.core.relax_job`, interpolates the band between them (`"linear"` or `"idpp"`), optimizes it with FIRE while all images share one calculator, and returns a `NebSchema` whose `neb_results["ts_atoms"]` is the highest-energy image of the final band
+
+### Changed
+
+- `quacc.runners.ase.Runner.run_neb` now honors `neb_kwargs={"allow_shared_calculator": True}`: every image uses the calculator itself, which runs in the NEB directory and ends up at the results directory like the calculator of any other job. Previously, each image always got its own deep copy of the calculator and its own `image_<N>` directory, even with that flag. Deep copies fail for some calculators, e.g. a matcalc calculator that has already run, so this is the only way to run an NEB with them. Without the flag, the behavior is unchanged
+
 ## [1.12.0]
 
 ### Added
