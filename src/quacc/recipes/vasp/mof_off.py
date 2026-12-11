@@ -94,7 +94,7 @@ def mof_off_static_job(
 @requires(has_atomate2, "atomate2 is not installed. Run `pip install quacc[atomate2]`")
 def mof_off_static_flow(
     atoms: Atoms,
-    dispersion: bool = False,
+    use_dispersion: bool = False,
     job_params: dict[str, dict[str, Any]] | None = None,
     job_decorators: dict[str, Callable | None] | None = None,
 ) -> MOFOffStaticFlowSchema:
@@ -104,7 +104,7 @@ def mof_off_static_flow(
     ----------
     atoms
         Atoms object.
-    dispersion
+    use_dispersion
         Whether to apply dispersion corrections. If True, the PBE static
         calculation uses D3(BJ) and the r2SCAN static calculation uses D4.
     job_params
@@ -124,11 +124,11 @@ def mof_off_static_flow(
         param_defaults={
             "pbe_static_job": {
                 "level": "PBE",
-                "dispersion": "D3BJ" if dispersion else None,
+                "dispersion": "D3BJ" if use_dispersion else None,
             },
             "r2scan_static_job": {
                 "level": "r2SCAN",
-                "dispersion": "D4" if dispersion else None,
+                "dispersion": "D4" if use_dispersion else None,
             },
         },
         param_swaps=job_params,

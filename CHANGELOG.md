@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
-- `quacc.recipes.vasp.mof_off.mof_off_static_flow` now takes `dispersion: bool` (default `False`) instead of `"D3BJ"`, `"D4"`, or `None`. When `True`, the PBE step uses D3(BJ) and the r2SCAN step uses D4. To use a different correction for one step, pass `dispersion` for that job via `job_params`
+- `quacc.recipes.vasp.mof_off.mof_off_static_flow` now takes `use_dispersion: bool` (default `False`) in place of `dispersion` (`"D3BJ"`, `"D4"`, or `None`). When `True`, the PBE step uses D3(BJ) and the r2SCAN step uses D4. To use a different correction for one step, pass `dispersion` for that job via `job_params`
 
 ## [1.12.0]
 
