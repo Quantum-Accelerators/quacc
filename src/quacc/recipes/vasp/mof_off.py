@@ -94,7 +94,7 @@ def mof_off_static_job(
 @requires(has_atomate2, "atomate2 is not installed. Run `pip install quacc[atomate2]`")
 def mof_off_static_flow(
     atoms: Atoms,
-    use_dispersion: bool = False,
+    use_dispersion: bool = True,
     job_params: dict[str, dict[str, Any]] | None = None,
     job_decorators: dict[str, Callable | None] | None = None,
 ) -> MOFOffStaticFlowSchema:

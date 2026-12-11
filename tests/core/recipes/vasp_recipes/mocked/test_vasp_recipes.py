@@ -1812,9 +1812,7 @@ def test_mof_off(patch_metallic_taskdoc):
 def test_mof_off_static_flow(tmp_path, patch_metallic_taskdoc):
     with change_settings({"CREATE_UNIQUE_DIR": False, "RESULTS_DIR": tmp_path}):
         copy_r(MOCKED_DIR / "metallic", tmp_path)
-        output = mof_off_static_flow(
-            bulk("Al"), use_dispersion=True, job_params={"all": {"ncore": None}}
-        )
+        output = mof_off_static_flow(bulk("Al"), job_params={"all": {"ncore": None}})
     assert output["pbe"]["parameters"]["xc"] == "pbe"
     assert output["pbe"]["parameters"]["lwave"] is True
     assert output["pbe"]["parameters"]["ivdw"] == 15
@@ -1828,7 +1826,9 @@ def test_mof_off_static_flow(tmp_path, patch_metallic_taskdoc):
 def test_mof_off_static_flow_no_dispersion(tmp_path, patch_metallic_taskdoc):
     with change_settings({"CREATE_UNIQUE_DIR": False, "RESULTS_DIR": tmp_path}):
         copy_r(MOCKED_DIR / "metallic", tmp_path)
-        output = mof_off_static_flow(bulk("Al"), job_params={"all": {"ncore": None}})
+        output = mof_off_static_flow(
+            bulk("Al"), use_dispersion=False, job_params={"all": {"ncore": None}}
+        )
     assert output["pbe"]["parameters"]["xc"] == "pbe"
     assert "ivdw" not in output["pbe"]["parameters"]
     assert output["r2scan"]["parameters"]["xc"] == "r2scan"
