@@ -106,6 +106,13 @@ if TYPE_CHECKING:
         max_runtime: float | None
         stop_reason: str
 
+    class PhonopyPostprocessKwargs(TypedDict, total=False):
+        """Keyword arguments grouped by Phonopy post-processing method."""
+
+        run_mesh: dict[str, Any]
+        run_total_dos: dict[str, Any]
+        run_thermal_properties: dict[str, Any]
+
     class VibKwargs(TypedDict, total=False):
         """
         Type hint for `vib_kwargs` in [quacc.runners.ase.Runner.run_vib][].
@@ -607,7 +614,7 @@ if TYPE_CHECKING:
         qpoints: NDArray
         weights: NDArray
         frequencies: NDArray
-        eigenvectors: NDArray
+        eigenvectors: NotRequired[NDArray]
         group_velocities: NotRequired[NDArray]
 
     class DosProperties(TypedDict):
