@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 
 @subflow
-def bulk_to_slabs_subflow(
+def bulk_to_slabs_subflow[Schema: RunSchema](
     atoms: Atoms,
     relax_job: Callable[..., Schema],
     static_job: Callable[..., Schema] | None = None,
@@ -69,7 +69,7 @@ def bulk_to_slabs_subflow(
 
 
 @subflow
-def slab_to_ads_subflow(
+def slab_to_ads_subflow[Schema: RunSchema](
     atoms: Atoms,
     adsorbate: Atoms,
     relax_job: Callable[..., Schema],
