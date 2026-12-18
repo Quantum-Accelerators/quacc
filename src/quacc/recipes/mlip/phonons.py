@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
     from ase.atoms import Atoms
 
-    from quacc.types import PhononSchema
+    from quacc.types import PhononSchema, PhonopyPostprocessKwargs
 
 
 @flow
@@ -44,6 +44,7 @@ def phonon_flow(
     t_max: float = 1000,
     job_params: dict[str, dict[str, Any]] | None = None,
     job_decorators: dict[str, Callable | None] | None = None,
+    postprocess_kwargs: PhonopyPostprocessKwargs | None = None,
 ) -> PhononSchema:
     """
     Carry out a phonon workflow, consisting of:
@@ -92,6 +93,10 @@ def phonon_flow(
     job_decorators
         Custom decorators to apply to each Job in the Flow. This is a dictionary where
         the keys are the names of the jobs and the values are decorators.
+    postprocess_kwargs
+        Keyword arguments for Phonopy's `run_mesh`, `run_total_dos`, and
+        `run_thermal_properties`, keyed by method name. See
+        [quacc.recipes.common.phonons.phonon_subflow][] for an example.
 
     Returns
     -------
@@ -113,4 +118,5 @@ def phonon_flow(
         t_step=t_step,
         t_min=t_min,
         t_max=t_max,
+        postprocess_kwargs=postprocess_kwargs,
     )
