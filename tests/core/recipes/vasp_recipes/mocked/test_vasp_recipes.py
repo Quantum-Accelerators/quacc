@@ -126,6 +126,7 @@ def test_static_job(patch_metallic_taskdoc):
     output = static_job(atoms)
     assert output["structure_metadata"]["nsites"] == len(atoms)
     assert "isym" not in output["parameters"]
+    assert "symprec" not in output["parameters"]
     assert output["parameters"]["nsw"] == 0
     assert output["parameters"]["lwave"] is True
     assert output["parameters"]["encut"] == 520
@@ -140,6 +141,8 @@ def test_static_job(patch_metallic_taskdoc):
 
     output = static_job(atoms, preset="QMOFSet", ismear=0, sigma=0.01, nedos=None)
     assert output["parameters"]["encut"] == 520
+    assert output["parameters"]["isym"] == 0
+    assert output["parameters"]["symprec"] == 1e-8
     assert output["parameters"]["ismear"] == 0
     assert output["parameters"]["sigma"] == 0.01
     assert output["parameters"]["pp_version"] == "54"
@@ -158,15 +161,17 @@ def test_relax_job(patch_metallic_taskdoc):
 
     output = relax_job(atoms, relax_cell=True)
     assert output["structure_metadata"]["nsites"] == len(atoms)
-    assert output["parameters"]["isym"] == 0
+    assert "isym" not in output["parameters"]
+    assert "symprec" not in output["parameters"]
     assert output["parameters"]["nsw"] > 0
     assert output["parameters"]["isif"] == 3
     assert output["parameters"]["lwave"] is False
     assert output["parameters"]["encut"] == 520
 
-    output = relax_job(atoms, nelmin=6, relax_cell=True)
+    output = relax_job(atoms, nelmin=6, isym=2, symprec=1e-5, relax_cell=True)
     assert output["structure_metadata"]["nsites"] == len(atoms)
-    assert output["parameters"]["isym"] == 0
+    assert output["parameters"]["isym"] == 2
+    assert output["parameters"]["symprec"] == 1e-5
     assert output["parameters"]["nsw"] > 0
     assert output["parameters"]["isif"] == 3
     assert output["parameters"]["lwave"] is False
@@ -175,7 +180,7 @@ def test_relax_job(patch_metallic_taskdoc):
 
     output = relax_job(atoms)
     assert output["structure_metadata"]["nsites"] == len(atoms)
-    assert output["parameters"]["isym"] == 0
+    assert "isym" not in output["parameters"]
     assert output["parameters"]["nsw"] > 0
     assert output["parameters"]["lwave"] is False
     assert output["parameters"]["encut"] == 520
@@ -187,13 +192,13 @@ def test_doublerelax_flow(patch_metallic_taskdoc):
 
     output = double_relax_flow(atoms)
     assert output["relax1"]["structure_metadata"]["nsites"] == len(atoms)
-    assert output["relax1"]["parameters"]["isym"] == 0
+    assert "isym" not in output["relax1"]["parameters"]
     assert output["relax1"]["parameters"]["nsw"] > 0
     assert output["relax1"]["parameters"]["isif"] == 3
     assert output["relax1"]["parameters"]["lwave"] is True
     assert output["relax1"]["parameters"]["encut"] == 520
     assert output["relax2"]["structure_metadata"]["nsites"] == len(atoms)
-    assert output["relax2"]["parameters"]["isym"] == 0
+    assert "isym" not in output["relax2"]["parameters"]
     assert output["relax2"]["parameters"]["nsw"] > 0
     assert output["relax2"]["parameters"]["isif"] == 3
     assert output["relax2"]["parameters"]["lwave"] is False
@@ -201,13 +206,13 @@ def test_doublerelax_flow(patch_metallic_taskdoc):
 
     output = double_relax_flow(atoms, relax2_kwargs={"nelmin": 6})
     assert output["relax1"]["structure_metadata"]["nsites"] == len(atoms)
-    assert output["relax1"]["parameters"]["isym"] == 0
+    assert "isym" not in output["relax1"]["parameters"]
     assert output["relax1"]["parameters"]["nsw"] > 0
     assert output["relax1"]["parameters"]["isif"] == 3
     assert output["relax1"]["parameters"]["lwave"] is True
     assert output["relax1"]["parameters"]["encut"] == 520
     assert output["relax2"]["structure_metadata"]["nsites"] == len(atoms)
-    assert output["relax2"]["parameters"]["isym"] == 0
+    assert "isym" not in output["relax2"]["parameters"]
     assert output["relax2"]["parameters"]["nsw"] > 0
     assert output["relax2"]["parameters"]["isif"] == 3
     assert output["relax2"]["parameters"]["lwave"] is False
@@ -216,13 +221,13 @@ def test_doublerelax_flow(patch_metallic_taskdoc):
 
     output = double_relax_flow(atoms, relax_cell=False)
     assert output["relax1"]["structure_metadata"]["nsites"] == len(atoms)
-    assert output["relax1"]["parameters"]["isym"] == 0
+    assert "isym" not in output["relax1"]["parameters"]
     assert output["relax1"]["parameters"]["nsw"] > 0
     assert output["relax1"]["parameters"]["lwave"] is True
     assert output["relax1"]["parameters"]["isif"] == 2
     assert output["relax1"]["parameters"]["encut"] == 520
     assert output["relax2"]["structure_metadata"]["nsites"] == len(atoms)
-    assert output["relax2"]["parameters"]["isym"] == 0
+    assert "isym" not in output["relax2"]["parameters"]
     assert output["relax2"]["parameters"]["nsw"] > 0
     assert output["relax2"]["parameters"]["lwave"] is False
     assert output["relax2"]["parameters"]["encut"] == 520
@@ -230,27 +235,46 @@ def test_doublerelax_flow(patch_metallic_taskdoc):
 
     assert double_relax_flow(atoms, relax1_kwargs={"kpts": [1, 1, 1]})
 
-    output = double_relax_flow(atoms, relax1_kwargs={"lwave": False})
+    output = double_relax_flow(atoms, relax1_kwargs={"lcharg": False, "lwave": False})
+    assert output["relax1"]["parameters"]["lcharg"] is False
     assert output["relax1"]["parameters"]["lwave"] is False
 
 
-def test_doublerelax_flow_copies_wavecar(patch_metallic_taskdoc, monkeypatch):
+@pytest.mark.parametrize(
+    ("preset", "relax1_kwargs", "expect_taucar"),
+    [
+        ("DefaultSetGGA", {}, False),
+        ("DefaultSetGGA", {"metagga": "r2scan"}, True),
+        ("DefaultSetMetaGGA", {}, True),
+    ],
+)
+def test_doublerelax_flow_copies_restart_files(
+    patch_metallic_taskdoc, monkeypatch, preset, relax1_kwargs, expect_taucar
+):
     from quacc.calculators.vasp.vasp import Vasp
 
-    def mock_run_with_wavecar(self, *args, **kwargs):
+    def mock_run_with_restart_files(self, *args, **kwargs):
         from ase.io import write
 
         write(Path(self.directory, "CONTCAR"), self.atoms)
         if self.bool_params.get("lwave"):
             Path(self.directory, "WAVECAR").write_text("wavecar")
+        if self.bool_params.get("lcharg"):
+            Path(self.directory, "CHGCAR").write_text("chgcar")
+            Path(self.directory, "TAUCAR").write_text("taucar")
         return None, None
 
-    monkeypatch.setattr(Vasp, "_run", mock_run_with_wavecar)
+    monkeypatch.setattr(Vasp, "_run", mock_run_with_restart_files)
 
     with change_settings({"GZIP_FILES": False}):
-        output = double_relax_flow(bulk("Al"))
-    assert Path(output["relax1"]["dir_name"], "WAVECAR").exists()
-    assert Path(output["relax2"]["dir_name"], "WAVECAR").exists()
+        output = double_relax_flow(
+            bulk("Al"), preset=preset, relax1_kwargs=relax1_kwargs
+        )
+    assert Path(output["relax2"]["dir_name"], "TAUCAR").exists() == expect_taucar
+    for filename in ("WAVECAR", "CHGCAR"):
+        assert (
+            Path(output["relax2"]["dir_name"], filename).read_text() == filename.lower()
+        )
 
 
 def test_ase_relax_job(patch_metallic_taskdoc):
@@ -404,6 +428,8 @@ def test_slab_static_job(patch_metallic_taskdoc):
 
     output = slab_static_job(atoms)
     assert output["structure_metadata"]["nsites"] == len(atoms)
+    assert "isym" not in output["parameters"]
+    assert "symprec" not in output["parameters"]
     assert output["parameters"]["idipol"] == 3
     assert output["parameters"]["nsw"] == 0
     assert output["parameters"]["lvhar"] is True
@@ -432,15 +458,17 @@ def test_slab_relax_job(patch_metallic_taskdoc):
     assert output["structure_metadata"]["nsites"] == len(atoms)
     assert output["parameters"]["isif"] == 2
     assert output["parameters"]["nsw"] > 0
-    assert output["parameters"]["isym"] == 0
+    assert "isym" not in output["parameters"]
+    assert "symprec" not in output["parameters"]
     assert output["parameters"]["lwave"] is False
     assert output["parameters"]["encut"] == 520
 
-    output = slab_relax_job(atoms, nelmin=6)
+    output = slab_relax_job(atoms, nelmin=6, isym=2, symprec=1e-5)
     assert output["structure_metadata"]["nsites"] == len(atoms)
     assert output["parameters"]["isif"] == 2
     assert output["parameters"]["nsw"] > 0
-    assert output["parameters"]["isym"] == 0
+    assert output["parameters"]["isym"] == 2
+    assert output["parameters"]["symprec"] == 1e-5
     assert output["parameters"]["lwave"] is False
     assert output["parameters"]["encut"] == 520
     assert output["parameters"]["nelmin"] == 6
@@ -1784,15 +1812,27 @@ def test_mof_off(patch_metallic_taskdoc):
 def test_mof_off_static_flow(tmp_path, patch_metallic_taskdoc):
     with change_settings({"CREATE_UNIQUE_DIR": False, "RESULTS_DIR": tmp_path}):
         copy_r(MOCKED_DIR / "metallic", tmp_path)
-        output = mof_off_static_flow(
-            bulk("Al"), dispersion="D4", job_params={"all": {"ncore": None}}
-        )
+        output = mof_off_static_flow(bulk("Al"), job_params={"all": {"ncore": None}})
     assert output["pbe"]["parameters"]["xc"] == "pbe"
     assert output["pbe"]["parameters"]["lwave"] is True
-    assert output["pbe"]["parameters"]["ivdw"] == 13
+    assert output["pbe"]["parameters"]["ivdw"] == 15
+    assert output["pbe"]["parameters"]["sdftd3_damping"] == "rational"
     assert output["r2scan"]["parameters"]["xc"] == "r2scan"
     assert output["r2scan"]["parameters"]["metagga"] == "R2SCAN"
     assert output["r2scan"]["parameters"]["ivdw"] == 13
+
+
+@pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
+def test_mof_off_static_flow_no_dispersion(tmp_path, patch_metallic_taskdoc):
+    with change_settings({"CREATE_UNIQUE_DIR": False, "RESULTS_DIR": tmp_path}):
+        copy_r(MOCKED_DIR / "metallic", tmp_path)
+        output = mof_off_static_flow(
+            bulk("Al"), use_dispersion=False, job_params={"all": {"ncore": None}}
+        )
+    assert output["pbe"]["parameters"]["xc"] == "pbe"
+    assert "ivdw" not in output["pbe"]["parameters"]
+    assert output["r2scan"]["parameters"]["xc"] == "r2scan"
+    assert "ivdw" not in output["r2scan"]["parameters"]
 
 
 @pytest.mark.skipif(not has_fairchem_omat, reason="fairchem not installed")
@@ -2304,6 +2344,7 @@ def test_md_job_nvt(monkeypatch):
 
     parameters = output["parameters"]
 
+    assert parameters["algo"] == "fast"
     assert parameters["ibrion"] == 0
     assert parameters["potim"] == 1.0
     assert parameters["nsw"] == 1000
@@ -2324,6 +2365,7 @@ def test_md_job_npt(monkeypatch):
 
     parameters = output["parameters"]
 
+    assert parameters["algo"] == "fast"
     assert parameters["mdalgo"] == 3
     assert parameters["isif"] == 3
     assert parameters["pstress"] == 0.01
@@ -2342,9 +2384,32 @@ def test_md_job_nve(monkeypatch):
 
     parameters = output["parameters"]
 
+    assert parameters["algo"] == "fast"
     assert parameters["mdalgo"] == 1
     assert parameters["andersen_prob"] == 0.0
     assert parameters["isif"] == 2
+
+
+def test_md_job_algo(monkeypatch):
+    from quacc.calculators.vasp import Vasp
+    from quacc.utils.dicts import recursive_dict_merge
+
+    def capture_calculator(atoms, preset, calc_defaults, calc_swaps, **kwargs):
+        return Vasp(
+            atoms, preset=preset, **recursive_dict_merge(calc_defaults, calc_swaps)
+        )
+
+    monkeypatch.setattr("quacc.recipes.vasp.md.run_and_summarize", capture_calculator)
+
+    atoms = bulk("Al")
+
+    # The recipe default takes precedence over the preset's ALGO
+    calc = md_job(atoms, preset="DefaultSetMetaGGA")
+    assert calc.string_params["algo"] == "fast"
+
+    # A user-specified ALGO takes precedence over the recipe default
+    calc = md_job(atoms, preset="DefaultSetMetaGGA", algo="all")
+    assert calc.string_params["algo"] == "all"
 
 
 def test_md_job_error():

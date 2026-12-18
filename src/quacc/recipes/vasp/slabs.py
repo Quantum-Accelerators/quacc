@@ -128,14 +128,12 @@ def relax_job(
         "ediffg": -0.02,
         "isif": 2,
         "ibrion": 2,
-        "isym": 0,
         "lcharg": False,
         "lwave": False,
         "nsw": 200,
         "pmg_kpts": {"length_densities": kpts_length_densities}
         if kpts_length_densities
         else None,
-        "symprec": 1e-8,
     }
     return run_and_summarize(
         atoms,
