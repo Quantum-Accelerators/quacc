@@ -52,7 +52,10 @@ PROPERTY_FN_REGISTRY: dict[str, Callable] = {
     "forces": lambda state: state.forces,
     "stress": lambda state: state.stress,
     "kinetic_energy": lambda state: ts.calc_kinetic_energy(
-        velocities=state.velocities, masses=state.masses
+        velocities=state.velocities,
+        masses=state.masses,
+        system_idx=state.system_idx,
+        n_systems=state.n_systems,
     ),
     "temperature": lambda state: state.calc_temperature(),
     "max_force": ts.system_wise_max_force,
