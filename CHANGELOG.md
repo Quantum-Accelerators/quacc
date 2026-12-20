@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project generally adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.14.0]
+
+### Fixed
+
+- `quacc.schemas.prep.set_magmoms` and `quacc.schemas.prep.prep_next_run` no longer treat a calculator that is attached to the `Atoms` but has not been run (e.g. after `Vasp(atoms, ...)` or `atoms.calc = calc`) as a prior job. Previously, its empty `results` dict counted as a finished job with no magnetic moments, so the user's initial magnetic moments were overwritten with zeros. The initial magnetic moments, or the preset ones if none are set, are now used instead
+
 ## [1.13.0]
 
 ### Changed

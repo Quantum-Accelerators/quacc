@@ -1048,6 +1048,18 @@ def test_magmoms(atoms_mag, atoms_nomag, atoms_nospin):
     assert np.all(atoms.get_initial_magnetic_moments() == -5)
 
 
+def test_magmoms_unrun_calc():
+    # A calculator that is attached but has not been run (e.g. to look up
+    # NELECT) should not wipe the user's initial magmoms
+    atoms = bulk("Mg")
+    atoms.set_initial_magnetic_moments([3.14] * len(atoms))
+    Vasp_(atoms=atoms)
+    assert atoms.calc.results == {}
+    calc = Vasp(atoms, preset="DefaultSetGGA")
+    atoms.calc = calc
+    assert atoms.get_initial_magnetic_moments().tolist() == [3.14] * len(atoms)
+
+
 def test_prep_magmoms2(atoms_mag, atoms_nomag, atoms_nospin):
     atoms = deepcopy(atoms_mag)
     mags = atoms.get_magnetic_moments()
