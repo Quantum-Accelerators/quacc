@@ -31,7 +31,7 @@ If a task can't be done with a small, focused diff, say so and propose how to sp
 ```bash
 ruff check --fix && ruff format
 pytest tests/core    # also tests/<engine> if you touched engine-specific code; never run from the tests/ root
-python -m mypy
+ty check
 ```
 
 Then read your own diff once more and remove anything that isn't part of the change.

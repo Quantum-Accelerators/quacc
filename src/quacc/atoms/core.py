@@ -152,10 +152,10 @@ def get_spin_multiplicity_attribute(atoms: Atoms) -> int | None:
         Spin multiplicity of the Atoms object
     """
     if getattr(atoms, "spin_multiplicity", None):
-        return atoms.spin_multiplicity  # type: ignore[attr-defined]
+        return atoms.spin_multiplicity  # ty: ignore[missing-attribute]
 
     try:
-        results = atoms.calc.results  # type: ignore[attr-defined]
+        results = atoms.calc.results
     except AttributeError:
         results = None
     if results:

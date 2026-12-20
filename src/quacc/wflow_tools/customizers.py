@@ -46,7 +46,7 @@ def strip_decorator(func: Callable) -> Callable:
 
     elif settings.WORKFLOW_ENGINE == "jobflow":
         if hasattr(func, "original"):
-            func = func.original
+            func = func.original  # ty: ignore[invalid-assignment]
 
     elif settings.WORKFLOW_ENGINE == "parsl":
         from parsl.app.python import PythonApp
@@ -70,7 +70,7 @@ def strip_decorator(func: Callable) -> Callable:
             func = func.func
 
     elif settings.WORKFLOW_ENGINE == "ray" and hasattr(func, "__wrapped__"):
-        func = func.__wrapped__
+        func = func.__wrapped__  # ty: ignore[invalid-assignment]
 
     return func
 

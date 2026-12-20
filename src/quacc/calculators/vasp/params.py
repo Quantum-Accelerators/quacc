@@ -127,6 +127,7 @@ def get_param_swaps(
         user_calc_params = user_calc_params | {"gamma": None, "kpts": None}
     is_metal = check_is_metal(input_atoms)
     calc = Vasp_(**remove_unused_flags(user_calc_params))
+    assert calc.parameters is not None
     change_reasons: dict[str, str] = {}
 
     def recommend(reason: str, **parameters: Any) -> None:
@@ -808,6 +809,7 @@ def _get_kpt_mesh(calc: Vasp_, input_atoms: Atoms) -> np.ndarray | None:
         The number of subdivisions along each reciprocal lattice vector, or None
         if the k-points are not a regular mesh (e.g. an explicit list).
     """
+    assert calc.parameters is not None
     if kspacing := calc.parameters.get("kspacing"):
         return np.asarray(kspacing_to_kpts(kspacing, input_atoms))
     kpts = calc.kpts

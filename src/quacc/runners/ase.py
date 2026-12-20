@@ -57,7 +57,7 @@ class Runner(BaseRunner[AtomsT]):
     to the original directory. Note: This function does not modify the atoms object in-place.
     """
 
-    atoms: AtomsT
+    atoms: AtomsT  # ty: ignore[incompatible-mutable-override]
 
     def __init__(
         self,
@@ -82,14 +82,14 @@ class Runner(BaseRunner[AtomsT]):
         None
         """
         if isinstance(atoms, list):
-            self.atoms = [image.copy() for image in atoms]
+            self.atoms = [image.copy() for image in atoms]  # ty: ignore[invalid-assignment]
             self.copy_files = copy_files
             for image in self.atoms:
                 image.calc = deepcopy(calculator)
         else:
             self.atoms = atoms.copy()
             self.atoms.calc = calculator
-            self.setup(copy_files=copy_files)
+            self.setup(copy_files=copy_files)  # ty: ignore[invalid-argument-type]
 
     def run_calc(
         self: Runner[Atoms],

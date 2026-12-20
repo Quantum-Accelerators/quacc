@@ -179,8 +179,8 @@ def _get_autobatcher_details(
 ) -> AutobatcherDetails:
     """Extract the metadata of an autobatcher."""
     return {
-        "autobatcher": type(autobatcher).__name__,  # type: ignore
-        "memory_scales_with": autobatcher.memory_scales_with,  # type: ignore
+        "autobatcher": type(autobatcher).__name__,
+        "memory_scales_with": autobatcher.memory_scales_with,
         "max_memory_scaler": autobatcher.max_memory_scaler,
         "max_atoms_to_try": autobatcher.max_atoms_to_try,
         "memory_scaling_factor": autobatcher.memory_scaling_factor,

@@ -180,7 +180,7 @@ class Summarize:
 
         # Check convergence
         gradient = (
-            dyn.optimizable.get_gradient() if hasattr(dyn, "optimizable") else None
+            dyn.optimizable.get_gradient() if hasattr(dyn, "optimizable") else None  # ty: ignore[missing-attribute]
         )
         is_converged = dyn.converged(gradient)
         if check_convergence and not is_converged:

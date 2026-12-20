@@ -43,8 +43,8 @@ __all__ = [
 __version__ = version("quacc")
 
 # Make Atoms MSONable
-Atoms.as_dict = MSONAtoms.as_dict  # type: ignore[attr-defined]
-Atoms.from_dict = MSONAtoms.from_dict  # type: ignore[attr-defined]
+Atoms.as_dict = MSONAtoms.as_dict  # ty: ignore[missing-attribute]
+Atoms.from_dict = MSONAtoms.from_dict  # ty: ignore[missing-attribute]
 
 # Load the settings
 _thread_local = threading.local()
