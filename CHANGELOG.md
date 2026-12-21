@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project generally adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.15.0]
+
+### Changed
+
+- The TorchSim recipes now require `torch-sim-atomistic>=0.8.0`. Custom entries in `quacc.schemas.torchsim.PROPERTY_FN_REGISTRY` must be wrapped with `per_atom` or `per_system` from `torch_sim.recording`, each property can only be listed under one frequency in `prop_calculators`, and `TSModelType.ORB` now needs `orb-models` to be installed separately
+
 ## [1.14.0]
 
 ### Fixed

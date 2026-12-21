@@ -55,7 +55,7 @@ ray = ["ray>=2.55.0", "protobuf<=7.37.0"]
 redun = ["redun>=0.16.2"]
 sella = ["sella>=2.3.5"]
 tblite = ["tblite>=0.3.0; platform_system=='Linux'"]
-torchsim = ["torch-sim-atomistic>=0.5.0"]
+torchsim = ["torch-sim-atomistic>=0.8.0"]
 dev = ["mypy>=1.15.0", "pytest>=7.4.0", "pytest-cov>=7.0.0", "ruff>=0.0.285", "pytest-asyncio>=0.26.0"]
 docs = [
     "blacken-docs>=1.16.0",
