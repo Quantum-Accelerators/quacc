@@ -13,7 +13,7 @@ from quacc import Remove, get_settings, job
 from quacc.recipes.aims._base import run_and_summarize
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
     from typing import Any
 
     from ase.atoms import Atoms
@@ -106,7 +106,7 @@ def static_job(
 
 
 @contextmanager
-def _species_directory(atoms: Atoms, species_dir: str | Path) -> Iterator[Path]:
+def _species_directory(atoms: Atoms, species_dir: str | Path) -> Generator[Path]:
     """Apply the MAD confined-orbital exclusions without editing installed files."""
     source = (get_settings().AIMS_SPECIES_DEFAULTS / species_dir).resolve()
     numbers = {atomic_numbers[symbol] for symbol in atoms.symbols}

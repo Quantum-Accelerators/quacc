@@ -569,7 +569,7 @@ def subflow(_func: Callable[..., Any] | None = None, **kwargs: Any) -> Subflow:
                 return collect_app(keys, *value_futures)
             return result
 
-        dict_aware_wrapper.__name__ = _func.__name__
+        dict_aware_wrapper.__name__ = _func.__name__  # ty: ignore[missing-attribute]
         wrapped_fn = _get_parsl_wrapped_func(dict_aware_wrapper, kwargs)
 
         return join_app(wrapped_fn, **kwargs)
@@ -643,9 +643,9 @@ def _get_parsl_wrapped_func(
         return func(*f_args, **f_kwargs)
 
     if getattr(func, "_changed", False):
-        wrapper._changed = func._changed  # type: ignore[attr-defined]
-        wrapper._original_func = func._original_func  # type: ignore[attr-defined]
-    wrapper.__name__ = func.__name__
+        wrapper._changed = func._changed  # ty: ignore[missing-attribute]
+        wrapper._original_func = func._original_func  # ty: ignore[missing-attribute]
+    wrapper.__name__ = func.__name__  # ty: ignore[missing-attribute]
     return wrapper
 
 

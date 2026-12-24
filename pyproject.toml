@@ -56,7 +56,7 @@ redun = ["redun>=0.16.2"]
 sella = ["sella>=2.3.5"]
 tblite = ["tblite>=0.3.0; platform_system=='Linux'"]
 torchsim = ["torch-sim-atomistic>=0.8.0"]
-dev = ["mypy>=1.15.0", "pytest>=7.4.0", "pytest-cov>=7.0.0", "ruff>=0.0.285", "pytest-asyncio>=0.26.0"]
+dev = ["pytest>=7.4.0", "pytest-cov>=7.0.0", "ruff>=0.0.285", "pytest-asyncio>=0.26.0", "ty>=1.5.0"]
 docs = [
     "blacken-docs>=1.16.0",
     "mkdocstrings-python>=2.0.0",
@@ -121,6 +121,7 @@ exclude_also = [
 [tool.ruff]
 lint.select = [
   "A",      # flake8-builtins
+  "ANN",    # flake8-annotations
   "ARG",    # flake8-unused-arguments
   "ASYNC",  # flake8-async
   "ASYNC1", # flake8-async1
@@ -189,13 +190,28 @@ skip-magic-trailing-comma = true
 pre-summary-newline = true
 black = true
 
-[tool.mypy]
-files = ["src/quacc", "tests/typecheck"]
-mypy_path = "src"
-plugins = ["pydantic.mypy"]
-disallow_untyped_defs = true
-ignore_missing_imports = true
-namespace_packages = true
-explicit_package_bases = true
-no_implicit_optional = false
-disable_error_code = "annotation-unchecked"
+[tool.ty.src]
+include = ["src/quacc", "tests/typecheck"]
+
+[tool.ty.analysis]
+# Optional dependencies are not installed in the type-check job
+allowed-unresolved-imports = [
+  "atomate2.**",
+  "dask.**",
+  "fairchem.**",
+  "jobflow.**",
+  "matcalc.**",
+  "orb_models.**",
+  "parsl.**",
+  "phonopy.**",
+  "prefect.**",
+  "pymatgen.analysis.defects.**",
+  "ray.**",
+  "redun.**",
+  "rootstock.**",
+  "sella.**",
+  "shakenbreak.**",
+  "tblite.**",
+  "torch.**",
+  "torch_sim.**",
+]
