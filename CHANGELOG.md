@@ -4,12 +4,17 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project generally adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.14.1]
+## [1.15.0]
+
+### Fixed
+
+- The `pp_version` parameter of the `Vasp` calculator is no longer converted to lowercase, so `pp_version="MP"` finds `potpaw_PBE.MP` on case-sensitive file systems. The legacy PBE(+U) Materials Project recipes need this for versions of `pymatgen-core` where `MPRelaxSet` uses the `PBE_MP` functional
 
 ### Changed
 
 - The minimum `fairchem-core` version is now 2.27.0
 - MLIP recipes using `fairchem` now default to `inference_settings="single_point"`, as `fairchem-core` 2.27.0 removed its default inference mode. For faster fixed-system MD, pass e.g. `inference_settings="md"`
+- The TorchSim recipes now require `torch-sim-atomistic>=0.8.0`. Custom entries in `quacc.schemas.torchsim.PROPERTY_FN_REGISTRY` must be wrapped with `per_atom` or `per_system` from `torch_sim.recording`, each property can only be listed under one frequency in `prop_calculators`, and `TSModelType.ORB` now needs `orb-models` to be installed separately
 
 ## [1.14.0]
 
