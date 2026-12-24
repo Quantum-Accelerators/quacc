@@ -15,7 +15,7 @@ Two ContextVars are used:
 
 from __future__ import annotations
 
-import asyncio
+import inspect
 import shutil
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -140,7 +140,7 @@ def tracked(node_type: NodeType) -> Callable[[Callable[P, R]], Callable[P, R]]:
         # strip_decorator() can fully unwrap back to the user's code.
         original = getattr(func, "original", func)
 
-        if asyncio.iscoroutinefunction(func):  # ty: ignore[deprecated]
+        if inspect.iscoroutinefunction(func):
 
             @wraps(func)
             async def async_wrapper(*args: P.args, **kwargs: P.kwargs) -> Any:
