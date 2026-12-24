@@ -1561,11 +1561,13 @@ def test_case_sensitive_params(tmp_path):
         atoms,
         setups=str(setups_dir / "MySetups.yaml"),
         pp="potpaw_PBE.64",
+        pp_version="MP",
         system="My Cu Structure",
         algo="Fast",
     )
     assert calc.parameters["setups"] == {"Cu": "_pv"}
     assert calc.parameters["pp"] == "potpaw_PBE.64"
+    assert calc.parameters["pp_version"] == "MP"
     assert calc.parameters["system"] == "My Cu Structure"
     assert calc.parameters["algo"] == "fast"
 

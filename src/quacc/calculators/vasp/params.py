@@ -569,8 +569,8 @@ def _normalize_value(key: Any, value: Any) -> Any:
     if key == "setups":
         return value.lower() if value.lower() in ase_setups.setups_defaults else value
 
-    # Free text and file paths
-    if key in ("system", "txt"):
+    # Free text, file paths, and folder suffixes (e.g. "MP" for `potpaw_PBE.MP`)
+    if key in ("system", "txt", "pp_version"):
         return value
 
     return value.lower()
