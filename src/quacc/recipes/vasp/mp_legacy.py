@@ -6,9 +6,7 @@ This module contains two families of recipes:
 - The PBE(+U) recipes (`mp_gga_*`), which use pymatgen's `MPRelaxSet` and
   `MPStaticSet` and the PBE PAW potentials that VASP distributes for reproducing
   Materials Project data, which are expected in `potpaw_PBE.MP` within your
-  `VASP_PP_PATH`. If `MPRelaxSet` in your version of pymatgen-core does not use the
-  `PBE_MP` functional, the original (unversioned) PBE PAW potentials are used
-  instead, which are expected in `potpaw_PBE.original`.
+  `VASP_PP_PATH`.
 
 - The r2SCAN recipes (`mp_prerelax_job`, `mp_metagga_*`), which use pymatgen's
   `MPScanRelaxSet` and `MPScanStaticSet` and the PBE.54 PAW potentials, which are
