@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
+- The minimum `fairchem-core` version is now 2.27.0
+- MLIP recipes using `fairchem` now default to `inference_settings="single_point"`, as `fairchem-core` 2.27.0 removed its default inference mode. For faster fixed-system MD, pass e.g. `inference_settings="md"`
 - The TorchSim recipes now require `torch-sim-atomistic>=0.8.0`. Custom entries in `quacc.schemas.torchsim.PROPERTY_FN_REGISTRY` must be wrapped with `per_atom` or `per_system` from `torch_sim.recording`, each property can only be listed under one frequency in `prop_calculators`, and `TSModelType.ORB` now needs `orb-models` to be installed separately
 
 ## [1.14.0]
