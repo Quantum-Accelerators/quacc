@@ -18517,6 +18517,8 @@
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
+<li>The minimum <code>fairchem-core</code> version is now 2.27.0</li>
+<li>MLIP recipes using <code>fairchem</code> now default to <code>inference_settings="single_point"</code>, as <code>fairchem-core</code> 2.27.0 removed its default inference mode. For faster fixed-system MD, pass e.g. <code>inference_settings="md"</code></li>
 <li>The TorchSim recipes now require <code>torch-sim-atomistic&gt;=0.8.0</code>. Custom entries in <code>quacc.schemas.torchsim.PROPERTY_FN_REGISTRY</code> must be wrapped with <code>per_atom</code> or <code>per_system</code> from <code>torch_sim.recording</code>, each property can only be listed under one frequency in <code>prop_calculators</code>, and <code>TSModelType.ORB</code> now needs <code>orb-models</code> to be installed separately</li>
 </ul>
 <h2 id="1140">[1.14.0]<a class="headerlink" href="#1140" title="Permanent link">&para;</a></h2>
