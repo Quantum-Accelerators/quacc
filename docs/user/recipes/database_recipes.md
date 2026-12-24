@@ -8,7 +8,7 @@ The [Materials Project](https://materialsproject.org/) (MP) is a database of com
 
 | Workflow | Relax Flow | Static Job | Input Sets (pymatgen) | Pseudopotentials |
 |---|---|---|---|---|
-| Legacy PBE(+U) | [quacc.recipes.vasp.mp_legacy.mp_gga_relax_flow][] | [quacc.recipes.vasp.mp_legacy.mp_gga_static_job][] | `MPRelaxSet`, `MPStaticSet` | Original PBE (`potpaw_PBE.original`) |
+| Legacy PBE(+U) | [quacc.recipes.vasp.mp_legacy.mp_gga_relax_flow][] | [quacc.recipes.vasp.mp_legacy.mp_gga_static_job][] | `MPRelaxSet`, `MPStaticSet` | PBE.MP (`potpaw_PBE.MP`) |
 | Legacy r2SCAN | [quacc.recipes.vasp.mp_legacy.mp_metagga_relax_flow][] | [quacc.recipes.vasp.mp_legacy.mp_metagga_static_job][] | `MPScanRelaxSet`, `MPScanStaticSet` | PBE.54 (`potpaw_PBE.54`) |
 | MP24 r2SCAN | [quacc.recipes.vasp.mp24.mp_metagga_relax_flow][] | [quacc.recipes.vasp.mp24.mp_metagga_static_job][] | `MP24RelaxSet`, `MP24StaticSet` | PBE.64 (`potpaw_PBE.64`) |
 
