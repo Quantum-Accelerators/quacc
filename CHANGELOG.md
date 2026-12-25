@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - `quacc.wflow_tools.customizers.build_jobs`, which names, sets defaults for, and customizes the jobs of a flow in one call
 
+### Changed
+
+- The common EOS and elastic tensor flows now relax the bulk cell during `pre_relax` by default. Use `job_params={"relax_job": {"relax_cell": False}}` to keep the bulk cell fixed. Both common flows support `job_params` and `job_decorators`, and the EMT and MLIP elastic wrappers delegate customization to the common flow. Strained structures remain fixed-cell relaxations.
+
 ## [1.15.0]
 
 ### Fixed
