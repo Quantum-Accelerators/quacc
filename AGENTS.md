@@ -21,10 +21,11 @@ If a task can't be done with a small, focused diff, say so and propose how to sp
 
 - Source lives in `src/quacc`. Tests live in `tests/`, grouped by workflow engine, with engine-agnostic tests in `tests/core`.
 - Every behavior change needs a unit test, and every bug fix needs a regression test. Use cheap calculators (e.g. EMT, LJ) and small systems so tests stay fast, and `gzip` large test files.
+- Put new tests next to related ones rather than at the end of the file, where other open PRs are likely to add theirs.
 - Give new code type hints and NumPy-style docstrings.
 - Use absolute paths. Don't use `os.chdir` or `os.getcwd()`.
 - New recipes should mirror the structure of an existing recipe, with `@job` and `@flow` decorators.
-- Add an entry to `CHANGELOG.md` for user-facing changes.
+- For a user-facing change, add a changelog fragment, `changelog.d/<PR number>.<type>.md` (see [changelog.d/README.md](changelog.d/README.md)). Don't edit `CHANGELOG.md`: PRs that add lines there conflict with each other.
 
 ## Before opening a PR
 

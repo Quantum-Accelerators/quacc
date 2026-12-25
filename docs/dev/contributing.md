@@ -30,6 +30,8 @@ Please abide by the following guidelines when contributing code to quacc:
 
 - `gzip` large test files to save space.
 
+- Describe user-facing changes in a new file in `changelog.d/` (see its `README.md`) instead of editing `CHANGELOG.md`, so that open pull requests do not conflict.
+
 ### Writing New Recipes
 
 !!! Tip
