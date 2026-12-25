@@ -5,8 +5,9 @@ from pathlib import Path
 
 import pytest
 from ase.build import bulk
+from pydantic import ValidationError
 
-from quacc import change_settings
+from quacc import change_settings, get_settings
 from quacc.recipes.emt.core import relax_job
 from quacc.settings import QuaccSettings
 
@@ -90,3 +91,15 @@ def test_yaml(tmp_path, monkeypatch):
         f.write(f"SCRATCH_DIR: {p}")
     monkeypatch.setenv("QUACC_CONFIG_FILE", os.path.join(tmp_path, "quacc_test.yaml"))
     assert p.expanduser().resolve() == QuaccSettings().SCRATCH_DIR
+
+
+def test_change_settings_restores_after_invalid_value():
+    original = get_settings().GZIP_FILES
+
+    with (
+        pytest.raises(ValidationError),
+        change_settings({"GZIP_FILES": not original, "LOG_LEVEL": "NOT_A_LEVEL"}),
+    ):
+        pass
+
+    assert get_settings().GZIP_FILES is original
