@@ -74,7 +74,12 @@ class Summarize:
         self.additional_fields = additional_fields or {}
         self._settings = get_settings()
 
-    def run(self, final_atoms: Atoms, input_atoms: Atoms | None) -> RunSchema:
+    def run(
+        self,
+        final_atoms: Atoms,
+        input_atoms: Atoms | None,
+        trajectory: Sequence[Atoms] | None = None,
+    ) -> RunSchema:
         """
         Get tabulated results from a standard ASE run.
 
@@ -84,6 +89,9 @@ class Summarize:
             ASE Atoms following a calculation. A calculator must be attached.
         input_atoms
             Input ASE Atoms object to store, or None if it is not available.
+        trajectory
+            Frames of a run carried out internally by the code (e.g. a geometry
+            optimization). Stored only if there is more than one frame.
 
         Returns
         -------
@@ -124,9 +132,22 @@ class Summarize:
             dict(atoms_to_metadata(atoms_to_store)) if final_atoms else {}
         )
 
+        trajectory_fields = {}
+        if trajectory is not None and len(trajectory) > 1:
+            trajectory_fields = {
+                "trajectory": list(trajectory),
+                "trajectory_results": [
+                    atoms.calc.results if atoms.calc else {} for atoms in trajectory
+                ],
+            }
+
         # Create a dictionary of the inputs/outputs
         unsorted_task_doc = (
-            final_atoms_metadata | inputs | results | self.additional_fields
+            final_atoms_metadata
+            | inputs
+            | results
+            | trajectory_fields
+            | self.additional_fields
         )
 
         return cast("RunSchema", clean_dict(unsorted_task_doc))

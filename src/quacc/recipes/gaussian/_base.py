@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from ase.calculators.gaussian import Gaussian
 
 from quacc import get_settings
+from quacc.atoms.trajectory import read_trajectory
 from quacc.runners.ase import Runner
 from quacc.schemas.ase import Summarize
 from quacc.utils.dicts import recursive_dict_merge
@@ -61,4 +62,8 @@ def run_and_summarize(
         geom_file=LOG_FILE
     )
 
-    return Summarize(additional_fields=additional_fields).run(final_atoms, atoms)
+    trajectory = read_trajectory(final_atoms.calc.directory, LOG_FILE, "gaussian-out")
+
+    return Summarize(additional_fields=additional_fields).run(
+        final_atoms, atoms, trajectory=trajectory
+    )

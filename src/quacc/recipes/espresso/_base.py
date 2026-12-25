@@ -8,6 +8,7 @@ from ase.atoms import Atoms
 from ase.io.espresso import Namelist
 from ase.io.espresso_namelist.keys import ALL_KEYS
 
+from quacc.atoms.trajectory import read_trajectory
 from quacc.calculators.espresso.espresso import Espresso, EspressoTemplate
 from quacc.calculators.espresso.utils import remove_conflicting_kpts_kspacing
 from quacc.runners.ase import Runner
@@ -72,8 +73,14 @@ def run_and_summarize(
         geom_file=geom_file
     )
 
+    trajectory = (
+        read_trajectory(final_atoms.calc.directory, geom_file, "espresso-out")
+        if geom_file
+        else None
+    )
+
     return Summarize(move_magmoms=True, additional_fields=additional_fields).run(
-        final_atoms, atoms
+        final_atoms, atoms, trajectory=trajectory
     )
 
 

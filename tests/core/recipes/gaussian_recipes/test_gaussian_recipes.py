@@ -49,6 +49,7 @@ def test_relax_job(tmp_path, monkeypatch):
 
     output = relax_job(atoms, 0, 1, xc="pbepbe", basis="def2svp")
     assert output["molecule_metadata"]["natoms"] == len(atoms)
+    assert len(output["trajectory"]) == len(output["trajectory_results"]) == 6
     assert output["parameters"]["charge"] == 0
     assert output["parameters"]["mult"] == 1
     assert output["parameters"]["opt"] == ""

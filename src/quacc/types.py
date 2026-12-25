@@ -481,7 +481,10 @@ if TYPE_CHECKING:
     # ----------- Schema (ASE) type hints -----------
 
     class RunSchema(AtomsSchema):
-        """Schema for [quacc.schemas.ase.Summarize.run][]"""
+        """
+        Schema for [quacc.schemas.ase.Summarize.run][]. It also has `trajectory` and
+        `trajectory_results` if a run's internal trajectory was parsed.
+        """
 
         input_atoms: AtomsSchema | None
         nid: str

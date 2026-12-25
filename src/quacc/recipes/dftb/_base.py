@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from ase.calculators.dftb import Dftb
 
+from quacc.atoms.trajectory import read_dftb_trajectory
 from quacc.runners.ase import Runner
 from quacc.schemas.ase import Summarize
 from quacc.utils.dicts import recursive_dict_merge
@@ -18,6 +19,8 @@ if TYPE_CHECKING:
     from quacc.types import CopyFiles, RunSchema
 
 _GEOM_FILE = "geo_end.gen"
+_TRAJ_FILE = "geo_end.xyz"
+_LOG_FILE = "dftb.out"
 
 
 def run_and_summarize(
@@ -58,4 +61,16 @@ def run_and_summarize(
         geom_file=_GEOM_FILE
     )
 
-    return Summarize(additional_fields=additional_fields).run(final_atoms, atoms)
+    # Only runs with a driver write a trajectory. Any other one found in the
+    # directory was copied over from a previous job.
+    trajectory = (
+        read_dftb_trajectory(
+            final_atoms.calc.directory, final_atoms, _TRAJ_FILE, _LOG_FILE
+        )
+        if "Driver_" in final_atoms.calc.parameters
+        else None
+    )
+
+    return Summarize(additional_fields=additional_fields).run(
+        final_atoms, atoms, trajectory=trajectory
+    )

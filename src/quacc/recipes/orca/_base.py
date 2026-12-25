@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from ase.calculators.orca import ORCA, OrcaProfile, OrcaTemplate
 
 from quacc import get_settings
+from quacc.atoms.trajectory import read_orca_trajectory
 from quacc.runners.ase import Runner
 from quacc.schemas.ase import Summarize
 from quacc.utils.dicts import recursive_dict_merge
@@ -22,6 +23,7 @@ if TYPE_CHECKING:
 
 _LABEL = OrcaTemplate()._label  # skipcq: PYL-W0212
 GEOM_FILE = f"{_LABEL}.xyz"
+TRAJ_FILE = f"{_LABEL}_trj.xyz"
 
 
 def run_and_summarize(
@@ -83,7 +85,17 @@ def run_and_summarize(
         geom_file=GEOM_FILE
     )
 
-    return Summarize(additional_fields=additional_fields).run(final_atoms, atoms)
+    # Only optimizations write a trajectory. Any other one found in the
+    # directory was copied over from a previous job.
+    trajectory = (
+        read_orca_trajectory(final_atoms.calc.directory, TRAJ_FILE)
+        if "opt" in final_atoms.calc.parameters["orcasimpleinput"].lower()
+        else None
+    )
+
+    return Summarize(additional_fields=additional_fields).run(
+        final_atoms, atoms, trajectory=trajectory
+    )
 
 
 def run_and_summarize_opt(
