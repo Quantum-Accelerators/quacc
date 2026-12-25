@@ -83,15 +83,6 @@ def test_env_var2(monkeypatch, tmp_path):
     assert QuaccSettings().GZIP_FILES is False
 
 
-def test_yaml(tmp_path, monkeypatch):
-    p = tmp_path / "my/new/scratch/dir"
-    monkeypatch.delenv("QUACC_SCRATCH_DIR", raising=False)
-    with open(tmp_path / "quacc_test.yaml", "w") as f:
-        f.write(f"SCRATCH_DIR: {p}")
-    monkeypatch.setenv("QUACC_CONFIG_FILE", os.path.join(tmp_path, "quacc_test.yaml"))
-    assert p.expanduser().resolve() == QuaccSettings().SCRATCH_DIR
-
-
 @pytest.mark.parametrize(
     "setting",
     [
@@ -111,3 +102,12 @@ def test_path_settings_are_expanded(monkeypatch, tmp_path, setting):
 
     value = getattr(QuaccSettings(**{setting: "~/file"}), setting)
     assert value == Path("~/file").expanduser()
+
+
+def test_yaml(tmp_path, monkeypatch):
+    p = tmp_path / "my/new/scratch/dir"
+    monkeypatch.delenv("QUACC_SCRATCH_DIR", raising=False)
+    with open(tmp_path / "quacc_test.yaml", "w") as f:
+        f.write(f"SCRATCH_DIR: {p}")
+    monkeypatch.setenv("QUACC_CONFIG_FILE", os.path.join(tmp_path, "quacc_test.yaml"))
+    assert p.expanduser().resolve() == QuaccSettings().SCRATCH_DIR
