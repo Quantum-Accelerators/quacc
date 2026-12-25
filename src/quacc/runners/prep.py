@@ -12,7 +12,12 @@ from monty.shutil import gzip_dir
 
 from quacc import JobFailure, get_settings
 from quacc.utils.files import copy_decompress_files, make_unique_dir
-from quacc.wflow_tools.context import get_context_path, get_directory_context
+from quacc.wflow_tools.context import (
+    get_context,
+    get_context_path,
+    get_directory_context,
+    is_top_level,
+)
 
 if TYPE_CHECKING:
     from ase.atoms import Atoms
@@ -57,7 +62,9 @@ def calc_setup(
     settings = get_settings()
     tmpdir_base = (settings.SCRATCH_DIR or settings.RESULTS_DIR).resolve()
 
-    if settings.NESTED_RESULTS:
+    # The context is not tracked when a workflow engine is used (or outside of a
+    # job), so fall back to the usual unique directories there
+    if settings.NESTED_RESULTS and not is_top_level():
         # Define the results directory.
         # When NESTED_RESULTS is active, the context module provides both a root
         # directory (directory_context) and a relative path (context_path) that
@@ -70,6 +77,15 @@ def calc_setup(
             # RESULTS_DIR was overridden (e.g. via swap_settings); use it as the
             # base and append only the context path.
             job_results_dir = settings.RESULTS_DIR / get_context_path()
+
+        # A job can run several calculations, so give each later one a sibling
+        # folder rather than overwriting the earlier files
+        node = get_context()[-1]
+        node.n_calculations += 1
+        if node.n_calculations > 1:
+            job_results_dir = job_results_dir.with_name(
+                f"{job_results_dir.name}-{node.n_calculations}"
+            )
 
         # Create a temporary directory with the same internal structure as job results, but with "tmp-" in its
         # top-level directory name. Place it at `tmpdir_base`.
