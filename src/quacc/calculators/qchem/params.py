@@ -39,8 +39,8 @@ def make_qc_input(qchem: QChem, atoms: Atoms) -> QCInput:
     QCInput
         The QCInput object.
     """
-    atoms.charge = qchem.charge  # type: ignore[attr-defined]
-    atoms.spin_multiplicity = qchem.spin_multiplicity  # type: ignore[attr-defined]
+    atoms.charge = qchem.charge  # ty: ignore[missing-attribute]
+    atoms.spin_multiplicity = qchem.spin_multiplicity  # ty: ignore[missing-attribute]
     molecule = AseAtomsAdaptor().get_molecule(atoms)
 
     if qchem.qchem_dict_set_params:

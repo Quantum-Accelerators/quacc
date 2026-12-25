@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from functools import partial, wraps
+from functools import partial, update_wrapper, wraps
+from inspect import Parameter, signature
 from typing import TYPE_CHECKING, Any, ParamSpec, TypeVar, overload
+
+from monty.json import MSONable
 
 from quacc.settings import change_settings_wrap
 from quacc.wflow_tools.context import NodeType, tracked
@@ -160,6 +163,8 @@ def job(_func: Callable[..., Any] | None = None, **kwargs: Any) -> Job:
         return Delayed_(delayed(wrapper, **kwargs))
 
     elif settings.WORKFLOW_ENGINE == "jobflow":
+        if changes:
+            _func = _SettingsSwap(_func.__wrapped__, changes)  # ty: ignore[missing-attribute]
         return _get_jobflow_wrapped_func(_func, **kwargs)
     elif settings.WORKFLOW_ENGINE == "parsl":
         from parsl import python_app
@@ -560,6 +565,7 @@ def subflow(_func: Callable[..., Any] | None = None, **kwargs: Any) -> Subflow:
             lambda key, *values: dict(zip(key, values, strict=False))
         )
 
+        @wraps(_func)
         def dict_aware_wrapper(*f_args: Any, **f_kwargs: Any) -> Any:
             assert _func is not None
             result = _func(*f_args, **f_kwargs)
@@ -569,7 +575,6 @@ def subflow(_func: Callable[..., Any] | None = None, **kwargs: Any) -> Subflow:
                 return collect_app(keys, *value_futures)
             return result
 
-        dict_aware_wrapper.__name__ = _func.__name__
         wrapped_fn = _get_parsl_wrapped_func(dict_aware_wrapper, kwargs)
 
         return join_app(wrapped_fn, **kwargs)
@@ -634,6 +639,7 @@ def _get_parsl_wrapped_func(
         "parsl_resource_specification", {}
     )
 
+    @wraps(func)
     def wrapper(
         *f_args: object,
         walltime: object = walltime,  # noqa: ARG001
@@ -642,10 +648,22 @@ def _get_parsl_wrapped_func(
     ) -> object:
         return func(*f_args, **f_kwargs)
 
-    if getattr(func, "_changed", False):
-        wrapper._changed = func._changed  # type: ignore[attr-defined]
-        wrapper._original_func = func._original_func  # type: ignore[attr-defined]
-    wrapper.__name__ = func.__name__
+    # Parsl reads the special arguments from the signature, which `@wraps` would
+    # otherwise report as that of `func`
+    sig = signature(func)
+    special = {
+        "walltime": walltime,
+        "parsl_resource_specification": parsl_resource_specification,
+    }
+    params = [p for p in sig.parameters.values() if p.name not in special]
+    end = len(params)
+    if params and params[-1].kind == Parameter.VAR_KEYWORD:
+        end -= 1
+    params[end:end] = [
+        Parameter(name, Parameter.KEYWORD_ONLY, default=default)
+        for name, default in special.items()
+    ]
+    wrapper.__signature__ = sig.replace(parameters=params)  # ty: ignore[missing-attribute]
     return wrapper
 
 
@@ -679,6 +697,26 @@ def _get_prefect_wrapped_flow(
             return prefect_flow(validate_parameters=False, **kwargs)(sync_wrapper)
         else:
             return prefect_flow(validate_parameters=False, **kwargs)(_func)
+
+
+class _SettingsSwap(MSONable):
+    """
+    A `settings_swap` that survives Jobflow serializing the job.
+
+    Jobflow saves a function by name, which would drop a closure holding the settings.
+    """
+
+    def __init__(self, func: Callable, changes: dict[str, Any]) -> None:
+        self.func = func
+        self.changes = changes
+        update_wrapper(self, func)
+
+    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+        from quacc.wflow_tools.customizers import strip_decorator
+
+        # After deserialization, `func` is looked up by name and is decorated
+        func = strip_decorator(self.func)
+        return change_settings_wrap(func, self.changes)(*args, **kwargs)
 
 
 def _get_jobflow_wrapped_func(

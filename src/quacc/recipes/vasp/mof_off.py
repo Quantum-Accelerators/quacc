@@ -4,6 +4,7 @@ MOF-off-compatible VASP static calculation recipe.
 
 from __future__ import annotations
 
+from functools import partial
 from importlib.util import find_spec
 from typing import TYPE_CHECKING
 
@@ -13,9 +14,13 @@ from monty.dev import requires
 from quacc import flow, job
 from quacc.recipes.vasp.matpes import matpes_static_job
 from quacc.utils.dicts import recursive_dict_merge
-from quacc.wflow_tools.customizers import customize_jobs
+from quacc.wflow_tools.customizers import build_jobs, strip_decorator
 
 has_atomate2 = bool(find_spec("atomate2"))
+DISPERSION_PARAMS = {
+    "d3bj": {"ivdw": 15, "sdftd3_damping": "rational", "vdw_radius": 95 * Bohr},
+    "d4": {"ivdw": 13},
+}
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -74,18 +79,11 @@ def mof_off_static_job(
         "write_extra_files": True,
     }
     if dispersion:
-        disp = dispersion.lower()
-        if disp == "d3bj":
-            default_parameters |= {
-                "ivdw": 15,
-                "sdftd3_damping": "rational",
-                "vdw_radius": 95 * Bohr,
-            }
-        elif disp == "d4":
-            default_parameters["ivdw"] = 13
+        default_parameters |= DISPERSION_PARAMS[dispersion.lower()]
     calc_flags = recursive_dict_merge(default_parameters, calc_kwargs)
 
-    return matpes_static_job(
+    # A job cannot call another job under every workflow engine
+    return strip_decorator(matpes_static_job)(
         atoms, level=level, auto_ispin=True, prev_dir=prev_dir, **calc_flags
     )
 
@@ -119,24 +117,23 @@ def mof_off_static_flow(
     MOFOffStaticFlowSchema
         Dictionary containing the PBE and r2SCAN results.
     """
-    pbe_static_job, r2scan_static_job = customize_jobs(
-        {"pbe_static_job": mof_off_static_job, "r2scan_static_job": mof_off_static_job},
-        param_defaults={
-            "pbe_static_job": {
-                "level": "PBE",
-                "dispersion": "D3BJ" if use_dispersion else None,
-            },
-            "r2scan_static_job": {
-                "level": "r2SCAN",
-                "dispersion": "D4" if use_dispersion else None,
-            },
-        },
-        param_swaps=job_params,
-        decorators=job_decorators,
-    ).values()
+    jobs = build_jobs(
+        job_params,
+        job_decorators,
+        pbe_static_job=partial(
+            mof_off_static_job,
+            level="PBE",
+            dispersion="D3BJ" if use_dispersion else None,
+        ),
+        r2scan_static_job=partial(
+            mof_off_static_job,
+            level="r2SCAN",
+            dispersion="D4" if use_dispersion else None,
+        ),
+    )
 
-    pbe_results = pbe_static_job(atoms)
-    r2scan_results = r2scan_static_job(
+    pbe_results = jobs.pbe_static_job(atoms)
+    r2scan_results = jobs.r2scan_static_job(
         pbe_results["atoms"], prev_dir=pbe_results["dir_name"]
     )
 

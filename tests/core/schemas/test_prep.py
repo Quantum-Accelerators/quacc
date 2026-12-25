@@ -8,10 +8,11 @@ import pytest
 from ase.atoms import Atoms
 from ase.build import bulk, molecule
 from ase.calculators.emt import EMT
+from ase.calculators.vasp import Vasp
 from ase.io import read
 
 from quacc.atoms.core import get_atoms_id
-from quacc.schemas.prep import prep_next_run
+from quacc.schemas.prep import prep_next_run, set_magmoms
 
 
 @pytest.fixture
@@ -92,3 +93,39 @@ def test_prep_magmoms(atoms_mag, atoms_nomag, atoms_nospin):
     mags = atoms.get_magnetic_moments()
     atoms = prep_next_run(atoms, move_magmoms=False)
     assert atoms.has("initial_magmoms") is False
+
+
+def test_prep_magmoms_unrun_calc():
+    # A calculator that is attached but has not been run is not a prior job,
+    # so the initial magmoms are kept
+    atoms = bulk("Mg")
+    atoms.set_initial_magnetic_moments([4.0] * len(atoms))
+    Vasp(atoms=atoms)
+    assert atoms.calc.results == {}
+    atoms = prep_next_run(atoms, move_magmoms=True)
+    assert atoms.get_initial_magnetic_moments().tolist() == [4.0] * len(atoms)
+
+
+def test_set_magmoms_unrun_calc():
+    # A calculator that is attached but has not been run is not a prior job,
+    # so the user's initial magmoms are kept...
+    atoms = bulk("Mg")
+    atoms.set_initial_magnetic_moments([4.0] * len(atoms))
+    Vasp(atoms=atoms)
+    assert atoms.calc.results == {}
+    atoms = set_magmoms(atoms, elemental_mags_dict={"Mg": 5.0})
+    assert atoms.get_initial_magnetic_moments().tolist() == [4.0] * len(atoms)
+
+    # ...or the preset magmoms are used if there are no initial magmoms
+    atoms = bulk("Mg")
+    Vasp(atoms=atoms)
+    atoms = set_magmoms(atoms, elemental_mags_dict={"Mg": 5.0})
+    assert atoms.get_initial_magnetic_moments().tolist() == [5.0] * len(atoms)
+
+    # A prior job that returned no magmoms still gives zero magmoms
+    atoms = bulk("Mg")
+    atoms.set_initial_magnetic_moments([4.0] * len(atoms))
+    Vasp(atoms=atoms)
+    atoms.calc.results = {"energy": -1.0}  # mock calculation run
+    atoms = set_magmoms(atoms, elemental_mags_dict={"Mg": 5.0})
+    assert np.all(atoms.get_initial_magnetic_moments() == 0)

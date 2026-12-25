@@ -145,7 +145,7 @@ quacc settings: {settings}
 
 
 def _parameter_handler(
-    parameter: str, settings_dict: dict, value: Any | None = object
+    parameter: str, settings_dict: dict, value: Any = object
 ) -> None:
     """
     Check if the parameter is a valid quacc configuration variable.
