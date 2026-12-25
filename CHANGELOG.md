@@ -4,6 +4,177 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project generally adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.15.0]
+
+### Fixed
+
+- Under Dask and Ray, `update_parameters` and `customize_jobs` no longer turn a `@flow` or `@subflow` into a `@job`
+- Under Dask, `strip_decorator` now removes the `@flow` decorator
+- The `pp_version` parameter of the `Vasp` calculator is no longer converted to lowercase, so `pp_version="MP"` finds `potpaw_PBE.MP` on case-sensitive file systems. The legacy PBE(+U) Materials Project recipes need this for versions of `pymatgen-core` where `MPRelaxSet` uses the `PBE_MP` functional
+- `qmof_relax_job` no longer ignores `copy_files`; the files are copied into the first step of the workflow
+- Flipping a slab (`flip_atoms`, `flip_structure`, and `make_slabs_from_bulk(flip_asymmetric=True)`) now rotates the cell together with the atoms. Previously only the positions were rotated, which distorted the structure for many non-orthogonal cells, including some default slabs of cubic crystals such as GaAs
+- `elastic_tensor_flow` with `run_static=True` now fits the elastic tensor to the stresses of the deformed statics rather than those of the deformed relaxations
+- A failed `Runner.run_neb` now moves its files to a `failed-` directory, like the other runs, instead of leaving them in a `tmp-` directory
+- With `CREATE_UNIQUE_DIR=False`, subfolders written by a calculation are now merged into existing ones in the results directory instead of being nested inside them
+- `change_settings` now restores the earlier settings when one of the new values fails validation
+- The `"npt"` MD preset now sets `pfactor` to `(75 fs)**2 * 100 GPa`, as ASE documents. It was `75**2 * fs`, about 16 times larger, which made the barostat much slower than intended. Pass `md_params={"dynamics_kwargs": {"pfactor": 75.0**2 * ase.units.fs}}` to reproduce old runs
+- Running NBO through Q-Chem without `QCHEM_NBO_EXE` set now raises Custodian's error about the missing executable, instead of looking for an executable named `None`
+- A failed `GenericRunner.run_cmd` now moves its files to a `failed-` directory, like the other runners
+- The `Vasp` calculator no longer removes `ibrion` and `potim` when `nsw` is 0 or unset and `ibrion` is 5-8 (finite differences or DFPT)
+- `~` and environment variables are now expanded in `AIMS_BIN`, `AIMS_SPECIES_DEFAULTS`, `ESPRESSO_BIN_DIR`, `LOG_FILENAME`, `ONETEP_PP_PATH`, and `QCHEM_NBO_EXE`, as they already were for the other path settings
+- `quacc.utils.files.find_recent_logfile` no longer raises `FileNotFoundError` when given a relative directory
+- `quacc.calculators.espresso.utils.prepare_copy_files` now finds `plot_num` in the `inputpp` namelist, so the wavefunctions are listed for the `pp.x` plot types that need them
+- With `NESTED_RESULTS=True`, the `failed-` directory of a job is no longer deleted when the surrounding flow catches the failure and finishes
+- `double_relax_flow` no longer fails with a `TypeError` under the Jobflow and Dask workflow engines
+- `fastpes_static_job` and `mof_off_static_job` now run under Dask instead of returning an unexecuted `Delayed` object, and `fastpes_static_job` no longer raises a `TypeError` when you override one of its settings, such as `encut`
+- With `NESTED_RESULTS=True`, calculations no longer share one folder: later calculations in the same job get their own `-2`, `-3`, ... folder, and jobs run by a workflow engine (which are not nested) get unique folders as usual
+
+### Changed
+
+- `mof_off_static_job` now raises a `KeyError` for an unrecognized `dispersion` value instead of silently running without a dispersion correction
+- The minimum `fairchem-core` version is now 2.27.0
+- MLIP recipes using `fairchem` now default to `inference_settings="single_point"`, as `fairchem-core` 2.27.0 removed its default inference mode. For faster fixed-system MD, pass e.g. `inference_settings="md"`
+- The TorchSim recipes now require `torch-sim-atomistic>=0.8.0`. Custom entries in `quacc.schemas.torchsim.PROPERTY_FN_REGISTRY` must be wrapped with `per_atom` or `per_system` from `torch_sim.recording`, each property can only be listed under one frequency in `prop_calculators`, and `TSModelType.ORB` now needs `orb-models` to be installed separately
+
+## [1.14.0]
+
+### Fixed
+
+- `quacc.schemas.prep.set_magmoms` and `quacc.schemas.prep.prep_next_run` no longer treat a calculator that is attached to the `Atoms` but has not been run (e.g. after `Vasp(atoms, ...)` or `atoms.calc = calc`) as a prior job. Previously, its empty `results` dict counted as a finished job with no magnetic moments, so the user's initial magnetic moments were overwritten with zeros. The initial magnetic moments, or the preset ones if none are set, are now used instead
+
+## [1.13.0]
+
+### Changed
+
+- `quacc.recipes.vasp.mof_off.mof_off_static_flow` now takes `use_dispersion: bool` (default `True`) in place of `dispersion` (`"D3BJ"`, `"D4"`, or `None`). When `True`, the PBE step uses D3(BJ) and the r2SCAN step uses D4. Dispersion corrections are now applied by default; previously, the flow applied none unless `dispersion` was set. Pass `use_dispersion=False` for the previous default. To use a different correction for one step, pass `dispersion` for that job via `job_params`
+
+## [1.12.0]
+
+### Added
+
+- The VASP INCAR copilot now recommends a Gamma-centered k-point mesh (`gamma=True`, or `KGAMMA = .TRUE.` with `KSPACING`) for the tetrahedron methods (`ISMEAR = -4, -5, -14, -15`) when the mesh would otherwise be Monkhorst-Pack with an even subdivision, following the [VASP Wiki](https://vasp.at/wiki/ISMEAR)
+
+### Changed
+
+- The VASP INCAR copilot no longer sets HSE06-D4 damping parameters for hybrid calculations with `IVDW = 13`. VASP passes the functional name to DFT-D4, which [selects the parameters itself](https://vasp.at/wiki/DFT-D4)
+- The VASP INCAR copilot no longer resets `NCORE`/`NPAR` to 1 for hybrid functionals, `LRPA`, `LEPSILON`, or `IBRION = 5-8`, since the VASP Wiki does not list these as incompatible. A user-set `NCORE`/`NPAR` is now kept for these jobs, which also get the default `NCORE`
+- The VASP INCAR copilot no longer switches `ISMEAR = -5` to `0` whenever `KSPACING > 0.5`. That check was redundant with the "too few k-points for tetrahedron smearing" check, which counts the KSPACING mesh, and it replaced a user-set `ISMEAR = -5` even when the mesh was dense
+
+- The VASP INCAR copilot now recommends `ALGO = All` (with `ISEARCH = 1`) for DFT+U calculations, in addition to meta-GGA calculations, following the [VASP Wiki recommendation](https://vasp.at/wiki/ALGO). `ALGO = Conjugate`, which is equivalent to `ALGO = All`, is now also accepted and no longer replaced
+- `quacc.recipes.vasp.md.md_job` now sets `ALGO = Fast` by default, regardless of the preset. Previously, the ALGO value came from the preset (e.g. `All` for `DefaultSetMetaGGA`). The default `DefaultSetGGA` preset already used `ALGO = Fast`, so its behavior is unchanged. Pass `algo=...` to override
+- Renamed the `RosenSetGGAOct2026`, `RosenSetMetaGGAOct2026`, and `RosenSetHybridOct2026` VASP presets to `RosenSetGGANov2026`, `RosenSetMetaGGANov2026`, and `RosenSetHybridNov2026`. Update any references to the old names
+- The `RosenSetGGANov2026`, `RosenSetMetaGGANov2026`, and `RosenSetHybridNov2026` VASP presets now use `KSPACING = 0.25` instead of `pmg_kpts={"kppvol": 100}` and no longer set `gamma=True`. The default mesh is still Gamma-centered because VASP's `KGAMMA` defaults to `.TRUE.`, but user-provided `kpts` or `pmg_kpts` are no longer forced to be Gamma-centered unless `gamma=True` is also passed
+- The `RosenSetGGANov2026` VASP preset now uses `ALGO = Normal` instead of `ALGO = Fast`, following the VASP wiki's recommendation of blocked Davidson as the most robust default. `RosenSetGGANov2026`, `RosenSetMetaGGANov2026`, and `RosenSetHybridNov2026` now use `NELMIN = 4` instead of `NELMIN = 3`, as the VASP wiki recommends 4–8 for ionic relaxations
+
+### Fixed
+
+- The VASP INCAR copilot only replaces `ALGO = Fast` and `VeryFast` with `Normal` for hybrid calculations. Previously, any `ALGO` other than `All`, `Conjugate`, `Damped`, or `Normal` was replaced as a critical swap, so post-processing and many-body runs with `LHFCALC = .TRUE.` (e.g. `ALGO = None`, `Eigenval`, `Exact`, or the GW algorithms) became full hybrid SCF runs
+- When the VASP INCAR copilot switches `ISMEAR = -5` to `0` because there are too few k-points, it now also caps `SIGMA` at 0.05. Previously, an unset `SIGMA` fell back to VASP's default of 0.2 eV
+- The VASP INCAR copilot now counts the k-points in an explicit k-point list (e.g. line mode) correctly. Previously, it multiplied the k-point coordinates together, which typically gave 0 and reset any user-set `KPAR` to 1 for band structure calculations
+- The VASP INCAR copilot no longer replaces `ISYM = 0` or `-1` with `ISYM = 3` for hybrid calculations, which re-enabled symmetry for hybrid MD (e.g. `quacc.recipes.vasp.md.md_job`, which sets `ISYM = 0`). Only `ISYM = 1` or `2` is replaced
+- The VASP INCAR copilot now removes `ISEARCH = 1` in the standard and aggressive modes if the final `ALGO` is not `All` (or its synonym `Conjugate`), since [ISEARCH](https://vasp.at/wiki/ISEARCH) only affects that algorithm. Previously, `ISEARCH = 1` could be written alongside a different `ALGO`, e.g. when the copilot recommended `ALGO = All` but a user-set `ALGO` was kept, or when a critical swap changed `ALGO = All` to `Normal` for `ISMEAR = -5`
+- The VASP INCAR copilot no longer warns that `gamma` should be unset when `kspacing` is also set, since `gamma` is removed in that case anyway
+- The VASP INCAR copilot now applies its "too few k-points for tetrahedron smearing" (ISMEAR = -5 → 0) and "too few k-points to parallelize over k-points" (KPAR → 1) checks when `kspacing` is set. Both checks were previously skipped for `kspacing`, so a large cell whose KSPACING mesh is 1×1×1 could still be run with ISMEAR = -5 or KPAR > 1. The number of k-points is now computed from KSPACING the same way it is for choosing the gamma-only VASP executable
+
+## [1.11.0]
+
+### Added
+
+- Added a `setups_vasp_recommended_oct2026.yaml` VASP setups preset with the current [VASP-recommended PBE potentials](https://vasp.at/wiki/Recommended_pseudopotentials#Current_recommendation) (potpaw.64, valid since October 2026). The previous recommendations are available as `setups_vasp_recommended_preoct2026.yaml`
+- Added `RosenSetGGAOct2026`, `RosenSetMetaGGAOct2026`, and `RosenSetHybridOct2026` VASP presets. They match `DefaultSetGGA`, `DefaultSetMetaGGA`, and `DefaultSetHybrid` except for using `setups_vasp_recommended_oct2026`, ENCUT = 650 eV, EDIFF = 1e-6, Gamma-centered k-points, and D4 dispersion
+- Added a `kpts_length_densities` keyword argument to `quacc.recipes.vasp.slabs.static_job` and `relax_job` to set the k-point density along each lattice vector
+
+### Changed
+
+- Renamed the `setups_vasp_recommended.yaml` VASP setups preset to `setups_vasp_recommended_preoct2026.yaml` to distinguish it from the October 2026 recommendations. Update any direct references to the old name
+- No longer runs Bader or Chargemol analyses by default for VASP runs. This is now opt-in via a global setting.
+
+### Removed
+
+- Removed the `SlabSetPBE` VASP preset. The slab recipes in `quacc.recipes.vasp.slabs` now use `preset="DefaultSetGGA"` and a new `kpts_length_densities` keyword argument (default `(50, 50, 1)`; set to `None` to use the preset's k-points), alongside the existing `auto_dipole=True` default, so their default calculator parameters are unchanged. If you used `preset="SlabSetPBE"` directly, use `preset="DefaultSetGGA", auto_dipole=True, pmg_kpts={"length_densities": [50, 50, 1]}` instead
+
+## [1.10.0]
+
+### Added
+
+- Added a `use_dipole_correction` argument to `quacc.recipes.vasp.fairchem.oc22_static_job` (default `True`). Set it to `False` for clean slabs, which OC22 ran without a dipole correction
+- Added an `additional_fields` argument to `quacc.recipes.vasp.core.freq_job`, matching the other VASP jobs
+- Added `PropertyFn.POTENTIAL_ENERGY` to `quacc.schemas.torchsim`. `PropertyFn.ENERGY` is kept as an alias
+- MD task documents now include the trajectory `loginterval` in `parameters_md`
+
+### Changed
+
+- BREAKING: `oc22_static_job` now takes `use_dipole_correction` as its second argument, so `copy_files` must be passed by keyword
+- BREAKING: `quacc.utils.dicts.recursive_dict_merge` now raises a `ValueError` if given fewer than two dictionaries, instead of returning `{}` for one dictionary or raising an `IndexError` for none
+- `quacc.recipes.vasp.core.double_relax_flow` now writes a WAVECAR in the first relaxation (`lwave=True`) so that it can be reused by the second relaxation, as documented. Pass `relax1_kwargs={"lwave": False}` to disable this
+- `merge_list_params`, which builds the ORCA and GULP inputs, now preserves the case of each entry. Duplicates and `#`-removals are still matched case-insensitively. As a result, the OMol25 ORCA input now uses fairchem's original keyword capitalization
+- `oc22_static_job` now initializes Co at 5 μB and keeps `LASPH = False`, matching the larger (82%) batch of the released OC22 trajectories. The docstring describes how to reproduce the later batch
+- Documented that the cached MLIP calculators from `quacc.recipes.mlip._base.pick_calculator` are shared by all jobs in the same Python process, so MLIP jobs must not run concurrently in multiple threads of one process
+- Simplified the Materials Project section of the database recipes documentation
+
+### Removed
+
+- BREAKING: Removed the unused `profile` argument from `run_and_summarize`, `run_and_summarize_opt`, and `prepare_calc` in `quacc.recipes.espresso._base`. It was silently ignored by the `Espresso` calculator and leaked into the task document's `parameters`
+
+### Fixed
+
+- `job_params={"all": ...}` now overrides a recipe's job-specific defaults, as documented. Previously, any job-specific default (e.g. the `kspacing` and `input_data` of the Espresso DOS and phonon flows, or `dispersion` in `mof_off_static_flow`) silently took priority over the `"all"` swaps. Nested dictionaries in `"all"` and job-specific parameters are now merged rather than replaced
+- Fixed the Q-Chem calculator replacing the user's `vdw_mode`, `cdft`, and `almo_coupling` with the `QChemDictSet` values whenever `qchem_dict_set_params` was used. For example, `vdw_mode="sequential"` was written as `atomic`, which applied custom van der Waals radii to the wrong atoms
+- Fixed ideal-gas thermochemistry ignoring the computed magnetic moment when auto-detecting the spin multiplicity, which affected the `freq_job` recipes with `thermo_method="ideal_gas"`
+- Fixed the MD `trajectory_log` times when `loginterval` is not 1. The times were previously too small by a factor of `loginterval`
+- Fixed frequency and thermochemistry task documents storing `dir_name: "."` instead of the job's results directory
+- Fixed the POTCAR setups parsing for preset YAMLs and `MPtoASEConverter`, which turned GW setups such as `W_sv_GW` into the plain `W` POTCAR. String setups (e.g. `setups: materialsproject`) and setups keyed by atom index in preset YAMLs no longer crash
+- Fixed the `Vasp` calculator lowercasing file paths and folder names, such as a custom `setups` YAML path or a `pp` folder like `potpaw_PBE.64`
+- Fixed ORCA blocks and GULP options containing file paths or quoted names being lowercased, e.g. `%moinp "/Data/Prev.gbw"`
+- Fixed the VASP Chargemol analysis storing the unserializable `ChargemolAnalysis` object in the task document instead of its summary dictionary
+- Fixed `mp_relax_set_job` using Monkhorst-Pack k-point grids for some structures. It is now Gamma-centered, like the Materials Project relaxations that MPtrj was drawn from
+- Fixed the `QMOFSet` initial magnetic moments to match the QMOF Database workflow: unlisted elements (e.g. H, C, N, O, Zn) now start at 0 μB instead of 0.5 μB, Cd, Hg, and Cn at 0 μB, and Ac at 7 μB
+- Fixed `quacc.recipes.orca.fairchem.omol_static_job` running open-shell singlets (`Vertical.Oss`) as restricted closed-shell calculations. They now use UKS with OMol25's spin-symmetry-breaking rotation
+- Fixed the FHI-aims recipes writing quacc's `kspacing` to `control.in` when `k_grid` or `k_grid_density` is also set. `kspacing` is not an FHI-aims keyword
+- Fixed the Espresso `static_job`, `relax_job`, and `ase_relax_job` modifying the module-level base settings, which could mix up the `calculation` of jobs running concurrently in threads
+- Fixed `make_adsorbate_structures` crashing on slabs built with ASE (which tag each layer) combined with untagged adsorbates
+- Fixed `make_adsorbate_structures` modifying the caller's `find_ads_sites_kwargs` and adsorbate, which made reusing the same kwargs for another slab raise a `ValueError`
+- Fixed `Summarize.neb` taking the transition state from the first returned iteration instead of the final one when `n_iter_return` is set
+- Fixed `Runner.run_neb` ignoring `run_kwargs`
+- Fixed `PropertyFn.ENERGY` in the TorchSim recipes, which raised a `KeyError` because its value (`"energy"`) was not in the property registry
+- Fixed the documented pressure units for `VibSummarize.vib_and_thermo` (bar, not atm)
+
+## [1.9.0]
+
+### Added
+
+- Added legacy Materials Project r2SCAN recipes (`mp_prerelax_job`, `mp_metagga_relax_job`, `mp_metagga_static_job`, and `mp_metagga_relax_flow`) to `quacc.recipes.vasp.mp_legacy`. They use the `MPScanRelaxSet`/`MPScanStaticSet` settings and PBE.54 pseudopotentials, which are compatible with the r2SCAN data currently in the Materials Project database
+- Added a `custodian_handlers` argument to the `Vasp` calculator to override the Custodian handlers for a single calculation
+- Added a calculator-agnostic equation of state workflow, `quacc.recipes.common.eos.eos_flow` and `eos_subflow`, which runs fixed-cell relaxations (and optionally static calculations) on isotropically strained structures and fits the energy–volume data with the Murnaghan, Birch, Birch–Murnaghan, and Vinet models. The strained structures come from the new `quacc.atoms.deformation.make_volume_strains_from_bulk` function
+
+### Changed
+
+- BREAKING: `quacc.recipes.vasp.mp24.mp_metagga_relax_flow` now runs a single r2SCAN relaxation (PBEsol pre-relax, r2SCAN relax, r2SCAN static) to match atomate2's `MP24DoubleRelaxStaticMaker`. The output keys are now `prerelax`, `relax`, and `static` (previously `prerelax`, `relax1`, `relax2`, and `static`)
+- The Materials Project r2SCAN recipes now add Custodian's `KspacingMetalHandler`, matching atomate2's MP workflows
+- The MP24 and MP-ALOE recipes no longer try to apply the `MaterialsProject2020Compatibility` corrections, which only apply to GGA/GGA+U calculations and previously only logged a warning for r2SCAN and PBEsol calculations
+- Expanded the documentation on the Materials Project recipes, including the pseudopotential and parameter differences between the legacy r2SCAN and MP24 workflows
+- `quacc.recipes.espresso.phonons.phonon_dos_flow` now applies the acoustic sum rule by default (`zasr = "crystal"` for q2r.x and `asr = "crystal"` for matdyn.x), so the acoustic frequencies at Γ vanish. The defaults can be overridden through `job_params`
+- `phonon_dos_flow` now only copies the files that each step reads (the `matdyn*` dynamical matrices to q2r.x and the `q2r.fc*` force constants to matdyn.x) instead of every file from the previous step
+
+### Fixed
+
+- Fixed `MPtoASEConverter` assigning `MAGMOM` values to the wrong atoms when atoms of the same element were not contiguous in the `Atoms` object. This affected all recipes built on `MPtoASEConverter`, including the Materials Project, MatPES, and MP-ALOE recipes
+- Fixed the k-paths in `quacc.recipes.espresso.bands.bands_pw_job` and `bands_flow`. The path was built for a standardized cell rather than the cell used by pw.x, which caused pw.x to fail when the atom count differed and silently computed bands along the wrong directions for cells not in a standard setting. The path is now built on the input `atoms`, which must be the structure used in the SCF calculation
+- Fixed the parsing of Quantum ESPRESSO `projwfc.x` DOS output in the `Espresso` calculator. The first energy point is no longer dropped, and collinear spin-polarized output is now parsed correctly: `dos` and `pdos` are summed over spin channels, and the individual channels are returned as `dos_up`, `dos_down`, `pdos_up`, and `pdos_down`
+
+## [1.8.2]
+
+### Added
+
+- Added support for KPOINTS_OPT/KSPACING_OPT jobs in VASP
+
+## [1.8.1]
+
+### Added
+
+- Added D4 parameters for HSE06 in VASP recipe
+- Added MAD (FHI-Aims) r2SCAN recipe
+
 ## [1.8.0]
 
 ### Changed

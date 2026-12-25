@@ -16,11 +16,12 @@ from ase.calculators.singlepoint import SinglePointDFTCalculator
 from ase.calculators.vasp import Vasp as Vasp_
 from ase.constraints import FixAtoms
 from ase.io import read
-from pymatgen.io.vasp.sets import MPRelaxSet, MPScanRelaxSet
+from pymatgen.io.vasp.sets import MP24RelaxSet, MPRelaxSet, MPScanRelaxSet
 
 from quacc import change_settings, get_settings
 from quacc.calculators.vasp import Vasp, presets
 from quacc.calculators.vasp import vasp as vasp_module
+from quacc.calculators.vasp.io import load_vasp_yaml_calc
 from quacc.calculators.vasp.params import MPtoASEConverter, get_param_swaps
 from quacc.schemas.prep import prep_next_run
 
@@ -64,6 +65,18 @@ def test_vanilla_vasp():
     assert calc.asdict() == Vasp_().asdict()
 
 
+@pytest.mark.parametrize("opt_kwargs", [{"kpts_opt": (4, 4, 4)}, {"kspacing_opt": 0.1}])
+@pytest.mark.skipif(
+    "kpts_opt" not in Vasp_().input_params,
+    reason="Requires ASE KPOINTS_OPT support (ase/ase!4298)",
+)
+def test_optional_grid_uses_standard_binary(opt_kwargs):
+    with change_settings({"VASP_CMD": "vasp_std", "VASP_GAMMA_CMD": "vasp_gam"}):
+        calc = Vasp(bulk("Al"), kpts=(1, 1, 1), incar_copilot_mode="off", **opt_kwargs)
+        assert "vasp_std" in calc.command
+        assert "vasp_gam" not in calc.command
+
+
 @pytest.mark.parametrize(
     "preset",
     [
@@ -87,7 +100,13 @@ def test_presets_basic(preset):
 def test_presets2():
     atoms = bulk("Co") * (2, 2, 1)
     atoms[-1].symbol = "Fe"
-    calc = Vasp(atoms, xc="rpbe", preset="SlabSetPBE")
+    calc = Vasp(
+        atoms,
+        xc="rpbe",
+        preset="DefaultSetGGA",
+        auto_dipole=True,
+        pmg_kpts={"length_densities": [50, 50, 1]},
+    )
     assert calc.xc.lower() == "rpbe"
     assert calc.parameters["algo"] == "fast"
     assert calc.parameters["ediff"] == 1e-5
@@ -111,6 +130,59 @@ def test_isearch():
 
     calc = Vasp(atoms, algo="all", isearch=0)
     assert calc.parameters["isearch"] == 0
+
+    calc = Vasp(atoms, algo="conjugate", isearch=1)
+    assert calc.parameters["isearch"] == 1
+
+
+def test_isearch_removed_without_algo_all(caplog):
+    atoms = bulk("Cu")
+
+    # The user-set ALGO is kept in standard mode, so the ISEARCH=1 that goes
+    # with the ALGO=All recommendation should not be applied either
+    with caplog.at_level(INFO):
+        calc = Vasp(atoms, xc="m06l", algo="fast")
+    assert calc.parameters["algo"] == "fast"
+    assert "isearch" not in calc.parameters
+    assert "ALGO was not changed from 'fast' to 'all'" in caplog.text
+    assert "ISEARCH" not in caplog.text
+    caplog.clear()
+
+    # A user-set ISEARCH=1 has no effect without ALGO=All
+    with caplog.at_level(INFO):
+        calc = Vasp(atoms, isearch=1)
+    assert "isearch" not in calc.parameters
+    assert "ISEARCH was changed from 1 to None" in caplog.text
+    assert "Reason: ISEARCH only applies when ALGO=All." in caplog.text
+    caplog.clear()
+
+    calc = Vasp(atoms, algo="fast", isearch=1)
+    assert calc.parameters["algo"] == "fast"
+    assert "isearch" not in calc.parameters
+
+    # A critical swap away from ALGO=All also drops ISEARCH
+    calc = Vasp(atoms, kpts=(2, 2, 1), ismear=-5, algo="all", isearch=1)
+    assert calc.parameters["algo"] == "normal"
+    assert "isearch" not in calc.parameters
+
+
+def test_isearch_removed_aggressive():
+    calc = Vasp(
+        bulk("Cu"),
+        kpts=(2, 2, 1),
+        ismear=-5,
+        algo="all",
+        isearch=1,
+        incar_copilot_mode="aggressive",
+    )
+    assert calc.parameters["algo"] == "normal"
+    assert "isearch" not in calc.parameters
+
+
+@pytest.mark.parametrize("mode", ["off", "critical"])
+def test_isearch_kept_off_critical(mode):
+    calc = Vasp(bulk("Cu"), algo="fast", isearch=1, incar_copilot_mode=mode)
+    assert calc.parameters["isearch"] == 1
 
 
 def test_gga_preset():
@@ -634,7 +706,7 @@ def test_no_encut3(caplog):
     assert "Pulay" not in caplog.text
 
 
-def test_autodipole():
+def test_autodipole(tmp_path):
     atoms = bulk("Cu")
     com = atoms.get_center_of_mass(scaled=True)
     calc = Vasp(atoms, auto_dipole=True)
@@ -647,22 +719,52 @@ def test_autodipole():
     assert calc.parameters["idipol"] == 2
     assert np.array_equal(calc.parameters["dipol"], com)
 
-    calc = Vasp(atoms, preset="SlabSetPBE")
+    preset = tmp_path / "AutoDipoleSet.yaml"
+    preset.write_text("inputs:\n  auto_dipole: true\n")
+    calc = Vasp(atoms, preset=preset)
     assert calc.parameters["ldipol"] is True
     assert calc.parameters["idipol"] == 3
     assert np.array_equal(calc.parameters["dipol"], com)
 
-    calc = Vasp(atoms, preset="SlabSetPBE", idipol=2)
+    calc = Vasp(
+        atoms,
+        preset="DefaultSetGGA",
+        auto_dipole=True,
+        pmg_kpts={"length_densities": [50, 50, 1]},
+    )
+    assert calc.parameters["ldipol"] is True
+    assert calc.parameters["idipol"] == 3
+    assert np.array_equal(calc.parameters["dipol"], com)
+
+    calc = Vasp(
+        atoms,
+        preset="DefaultSetGGA",
+        auto_dipole=True,
+        pmg_kpts={"length_densities": [50, 50, 1]},
+        idipol=2,
+    )
     assert calc.parameters["ldipol"] is True
     assert calc.parameters["idipol"] == 2
     assert np.array_equal(calc.parameters["dipol"], com)
 
-    calc = Vasp(atoms, auto_dipole=False, preset="SlabSetPBE", idipol=2)
+    calc = Vasp(
+        atoms,
+        auto_dipole=False,
+        preset="DefaultSetGGA",
+        pmg_kpts={"length_densities": [50, 50, 1]},
+        idipol=2,
+    )
     assert calc.parameters.get("ldipol") is None
     assert calc.parameters["idipol"] == 2
     assert calc.parameters.get("dipol") is None
 
-    calc = Vasp(atoms, auto_dipole=False, preset="SlabSetPBE", idipol=2)
+    calc = Vasp(
+        atoms,
+        auto_dipole=False,
+        preset="DefaultSetGGA",
+        pmg_kpts={"length_densities": [50, 50, 1]},
+        idipol=2,
+    )
     assert calc.parameters.get("ldipol") is None
     assert calc.parameters["idipol"] == 2
     assert calc.parameters.get("dipol") is None
@@ -693,6 +795,16 @@ def test_kspacing():
     assert calc.parameters.get("kgamma") is None
 
 
+@pytest.mark.parametrize("mode", ["standard", "aggressive"])
+def test_kspacing_gamma_no_copilot_warning(caplog, mode):
+    with change_settings({"VASP_INCAR_COPILOT_MODE": mode}), caplog.at_level(INFO):
+        calc = Vasp(bulk("Cu"), kspacing=0.1, gamma=True)
+    assert calc.parameters.get("gamma") is None
+    assert calc.kpts is None
+    assert "GAMMA was" not in caplog.text
+    assert "KPTS was" not in caplog.text
+
+
 def test_kspacing_aggressive():
     with change_settings({"VASP_INCAR_COPILOT_MODE": "aggressive"}):
         atoms = bulk("Cu")
@@ -701,6 +813,71 @@ def test_kspacing_aggressive():
 
         calc = Vasp(atoms, kspacing=100, ismear=-5)
         assert calc.parameters["ismear"] == 0
+
+
+def test_tetrahedron_gamma_centered(caplog):
+    atoms = bulk("Si")
+
+    # Even Monkhorst-Pack meshes are switched to Gamma-centered
+    for ismear in (-4, -5, -14, -15):
+        calc = Vasp(atoms, ismear=ismear, kpts=(4, 4, 4))
+        assert calc.parameters["gamma"] is True
+
+    # Odd meshes are already Gamma-centered, and other smearing is left alone
+    calc = Vasp(atoms, ismear=-5, kpts=(5, 5, 5))
+    assert calc.parameters.get("gamma") is None
+
+    calc = Vasp(atoms, ismear=0, kpts=(4, 4, 4))
+    assert calc.parameters.get("gamma") is None
+
+    # Too few k-points for tetrahedron smearing
+    calc = Vasp(atoms, ismear=-5, kpts=(2, 1, 1))
+    assert calc.parameters["ismear"] == 0
+    assert calc.parameters.get("gamma") is None
+
+    # A user-set gamma=False is kept in standard mode, with a warning
+    with caplog.at_level(WARNING):
+        calc = Vasp(atoms, ismear=-5, kpts=(4, 4, 4), gamma=False)
+    assert calc.parameters["gamma"] is False
+    assert "GAMMA was not changed from False to True" in caplog.text
+    assert "Gamma-centered k-point mesh is recommended" in caplog.text
+
+    calc = Vasp(
+        atoms, ismear=-5, kpts=(4, 4, 4), gamma=False, incar_copilot_mode="aggressive"
+    )
+    assert calc.parameters["gamma"] is True
+
+    # KSPACING uses KGAMMA, which defaults to .TRUE. in VASP
+    calc = Vasp(atoms, ismear=-5, kspacing=0.4)
+    assert calc.parameters.get("kgamma") is None
+
+    calc = Vasp(
+        atoms, ismear=-5, kspacing=0.4, kgamma=False, incar_copilot_mode="aggressive"
+    )
+    assert calc.parameters["kgamma"] is True
+
+    calc = Vasp(
+        atoms, ismear=-5, kspacing=0.3, kgamma=False, incar_copilot_mode="aggressive"
+    )
+    assert calc.parameters["kgamma"] is False
+
+
+def test_kspacing_mesh_checks():
+    # In a 20 Å cubic cell, KSPACING = 0.4 gives a 1x1x1 mesh even though it is
+    # below 0.5, whereas KSPACING = 0.1 gives a 4x4x4 mesh
+    atoms = Atoms("Cu", cell=[20, 20, 20], pbc=True)
+
+    calc = Vasp(atoms, kspacing=0.4, ismear=-5)
+    assert calc.parameters["ismear"] == 0
+
+    calc = Vasp(atoms, kspacing=0.1, ismear=-5)
+    assert calc.parameters["ismear"] == -5
+
+    calc = Vasp(atoms, kspacing=0.4, kpar=4)
+    assert calc.parameters["kpar"] == 1
+
+    calc = Vasp(atoms, kspacing=0.1, kpar=4)
+    assert calc.parameters["kpar"] == 4
 
 
 def test_magmoms(atoms_mag, atoms_nomag, atoms_nospin):
@@ -734,7 +911,12 @@ def test_magmoms(atoms_mag, atoms_nomag, atoms_nospin):
 
     atoms = bulk("Eu") * (2, 2, 1)
     atoms[-1].symbol = "Fe"
-    calc = Vasp(atoms, preset="SlabSetPBE")
+    calc = Vasp(
+        atoms,
+        preset="DefaultSetGGA",
+        auto_dipole=True,
+        pmg_kpts={"length_densities": [50, 50, 1]},
+    )
     atoms.calc = calc
     assert atoms.get_initial_magnetic_moments().tolist() == [7.0] * (len(atoms) - 1) + [
         5.0
@@ -864,6 +1046,18 @@ def test_magmoms(atoms_mag, atoms_nomag, atoms_nospin):
     calc = Vasp(atoms, preset="DefaultSetGGA")
     atoms.calc = calc
     assert np.all(atoms.get_initial_magnetic_moments() == -5)
+
+
+def test_magmoms_unrun_calc():
+    # A calculator that is attached but has not been run (e.g. to look up
+    # NELECT) should not wipe the user's initial magmoms
+    atoms = bulk("Mg")
+    atoms.set_initial_magnetic_moments([3.14] * len(atoms))
+    Vasp_(atoms=atoms)
+    assert atoms.calc.results == {}
+    calc = Vasp(atoms, preset="DefaultSetGGA")
+    atoms.calc = calc
+    assert atoms.get_initial_magnetic_moments().tolist() == [3.14] * len(atoms)
 
 
 def test_prep_magmoms2(atoms_mag, atoms_nomag, atoms_nospin):
@@ -998,6 +1192,48 @@ def test_algo():
     calc = Vasp(atoms, xc="m06l")
     assert calc.parameters["algo"] == "all"
 
+    calc = Vasp(atoms, ldau_luj={"Cu": {"L": 2, "U": 5, "J": 0.0}})
+    assert calc.parameters["algo"] == "all"
+    assert calc.parameters["isearch"] == 1
+
+    calc = Vasp(atoms, ldau=True, ldauu=[5], ldaul=[2], ldauj=[0])
+    assert calc.parameters["algo"] == "all"
+    assert calc.parameters["isearch"] == 1
+
+    calc = Vasp(atoms, ldau_luj={"Cu": {"L": 2, "U": 5, "J": 0.0}}, algo="conjugate")
+    assert calc.parameters["algo"] == "conjugate"
+
+    calc = Vasp(atoms, ldau_luj={"Cu": {"L": 2, "U": 5, "J": 0.0}}, algo="fast")
+    assert calc.parameters["algo"] == "fast"
+
+
+def test_algo_dftu_warning(caplog):
+    atoms = bulk("Cu")
+    with caplog.at_level(WARNING):
+        Vasp(atoms, ldau_luj={"Cu": {"L": 2, "U": 5, "J": 0.0}}, algo="fast")
+    assert "ALGO was not changed from 'fast' to 'all'" in caplog.text
+    assert (
+        "Reason: ALGO=All is recommended for DFT+U and meta-GGA calculations."
+        in caplog.text
+    )
+
+
+@pytest.mark.parametrize("mode", ["critical", "standard", "aggressive"])
+@pytest.mark.parametrize(
+    "algo",
+    ["all", "conjugate", "damped", "normal", "none", "eigenval", "exact", "evgw0"],
+)
+def test_hybrid_supported_algos(algo, mode):
+    calc = Vasp(bulk("Cu"), xc="hse06", algo=algo, incar_copilot_mode=mode)
+    assert calc.parameters["algo"] == algo
+
+
+@pytest.mark.parametrize("mode", ["critical", "standard", "aggressive"])
+@pytest.mark.parametrize("algo", ["fast", "veryfast"])
+def test_hybrid_unsupported_algos_default_to_normal(algo, mode):
+    calc = Vasp(bulk("Cu"), xc="hse06", algo=algo, incar_copilot_mode=mode)
+    assert calc.parameters["algo"] == "normal"
+
 
 def test_algo_aggressive():
     with change_settings({"VASP_INCAR_COPILOT_MODE": "aggressive"}):
@@ -1012,8 +1248,20 @@ def test_algo_aggressive():
         calc = Vasp(atoms, xc="m06l", algo="fast")
         assert calc.parameters["algo"] == "all"
 
-        calc = Vasp(atoms, xc="hse06", algo="all")
-        assert calc.parameters["algo"] == "normal"
+        calc = Vasp(atoms, xc="m06l", algo="conjugate")
+        assert calc.parameters["algo"] == "conjugate"
+
+        calc = Vasp(atoms, ldau_luj={"Cu": {"L": 2, "U": 5, "J": 0.0}}, algo="fast")
+        assert calc.parameters["algo"] == "all"
+        assert calc.parameters["isearch"] == 1
+
+        for algo in ("all", "conjugate", "damped", "normal"):
+            calc = Vasp(atoms, xc="hse06", algo=algo)
+            assert calc.parameters["algo"] == algo
+
+        for algo in ("fast", "veryfast"):
+            calc = Vasp(atoms, xc="hse06", algo=algo)
+            assert calc.parameters["algo"] == "normal"
 
 
 def test_kpar():
@@ -1028,6 +1276,26 @@ def test_kpar():
 
         calc = Vasp(atoms, kpar=4)
         assert calc.parameters["kpar"] == 1
+
+
+@pytest.mark.parametrize("mode", ["critical", "standard", "aggressive"])
+def test_kpar_explicit_kpts(mode):
+    # Line mode writes an explicit list of k-points, which must be counted
+    # rather than multiplied together
+    calc = Vasp(
+        bulk("Si"), pmg_kpts={"line_density": 20}, kpar=4, incar_copilot_mode=mode
+    )
+    assert len(calc.kpts) > 4
+    assert calc.parameters["kpar"] == 4
+
+    calc = Vasp(
+        bulk("Si"),
+        kpts=[[0.0, 0.0, 0.0], [0.5, 0.0, 0.0]],
+        reciprocal=True,
+        kpar=4,
+        incar_copilot_mode=mode,
+    )
+    assert calc.parameters["kpar"] == 1
 
 
 def test_isym_aggressive():
@@ -1049,6 +1317,22 @@ def test_isym_aggressive():
         calc = Vasp(atoms, xc="hse06", isym=2, nsw=100)
         assert calc.parameters["isym"] == 3
 
+        calc = Vasp(atoms, xc="hse06", isym=1)
+        assert calc.parameters["isym"] == 3
+
+        # Symmetry that is switched off (e.g. ISYM = 0 for MD) is left alone
+        calc = Vasp(atoms, xc="hse06", isym=0, ibrion=0, nsw=100)
+        assert calc.parameters["isym"] == 0
+
+        calc = Vasp(atoms, xc="hse06", isym=-1)
+        assert calc.parameters["isym"] == -1
+
+
+def test_isym_hybrid_md_no_warning(caplog):
+    with caplog.at_level(INFO):
+        Vasp(bulk("Cu"), xc="hse06", isym=0, ibrion=0, nsw=100)
+    assert "ISYM" not in caplog.text
+
 
 def test_ncore_aggressive():
     with change_settings({"VASP_INCAR_COPILOT_MODE": "aggressive"}):
@@ -1058,12 +1342,22 @@ def test_ncore_aggressive():
         calc = Vasp(atoms, ncore=4)
         assert calc.parameters["ncore"] == 4
 
-        calc = Vasp(atoms, ncore=4, lhfcalc=True)
-        assert calc.parameters["ncore"] == 1
 
-        calc = Vasp(atoms, npar=4, lhfcalc=True)
-        assert calc.parameters["ncore"] == 1
-        assert calc.parameters.get("npar") is None
+@pytest.mark.parametrize("mode", ["critical", "standard", "aggressive"])
+def test_tetrahedron_too_few_kpts_sets_sigma(mode):
+    atoms = bulk("Si")
+
+    calc = Vasp(atoms, ismear=-5, kpts=(1, 1, 1), incar_copilot_mode=mode)
+    assert calc.parameters["ismear"] == 0
+    assert calc.parameters["sigma"] == 0.05
+
+    calc = Vasp(atoms, ismear=-5, sigma=0.2, kpts=(1, 1, 1), incar_copilot_mode=mode)
+    assert calc.parameters["ismear"] == 0
+    assert calc.parameters["sigma"] == 0.05
+
+    calc = Vasp(atoms, ismear=-5, sigma=0.01, kpts=(1, 1, 1), incar_copilot_mode=mode)
+    assert calc.parameters["ismear"] == 0
+    assert calc.parameters["sigma"] == 0.01
 
 
 def test_ismear_aggressive():
@@ -1109,7 +1403,12 @@ def test_ismear_aggressive():
         assert calc.parameters["ismear"] == 0
         assert calc.todict()["reciprocal"] is True
 
+        # KSPACING = 1.0 still gives Cu a 4x4x4 mesh, so tetrahedron smearing
+        # is kept; only too few k-points triggers the switch
         calc = Vasp(atoms, kspacing=1.0, ismear=-5)
+        assert calc.parameters["ismear"] == -5
+
+        calc = Vasp(atoms, kspacing=5.0, ismear=-5)
         assert calc.parameters["ismear"] == 0
 
         calc = Vasp(atoms, nsw=0, kspacing=1.0, ismear=1, sigma=0.1)
@@ -1208,8 +1507,13 @@ def test_lorbit():
     assert calc.parameters["lorbit"] == 11
 
 
-def test_dispersion():
+def test_dispersion(caplog):
     atoms = bulk("Cu")
+    with caplog.at_level(INFO):
+        get_param_swaps({"xc": "r2scan"}, atoms)
+    assert "  LASPH: None -> True" in caplog.text
+    assert "  METAGGA:" not in caplog.text
+
     calc = Vasp(atoms, xc="r2scan", ivdw=13)
     assert calc.parameters["vdw_s6"] == 1.0
     assert calc.parameters["vdw_s8"] == 0.60187490
@@ -1247,44 +1551,30 @@ def test_dispersion():
     assert calc.parameters["vdw_a2"] == 5.685
 
 
-@pytest.mark.parametrize(
-    "functional", [{"xc": "hse06"}, {"lhfcalc": True, "hfscreen": 0.2}]
-)
-@pytest.mark.parametrize("mode", ["critical", "standard", "aggressive"])
-def test_hse06_d4(functional, mode):
-    calc = Vasp(bulk("Cu"), ivdw=13, incar_copilot_mode=mode, **functional)
-    assert calc.parameters["vdw_s6"] == 1.0
-    assert calc.parameters["vdw_s8"] == 1.19528249
-    assert calc.parameters["vdw_a1"] == 0.38663183
-    assert calc.parameters["vdw_a2"] == 5.19133469
+def test_case_sensitive_params(tmp_path):
+    setups_dir = tmp_path / "MyPresets"
+    setups_dir.mkdir()
+    (setups_dir / "MySetups.yaml").write_text("inputs:\n  setups:\n    Cu: Cu_pv\n")
 
-
-@pytest.mark.parametrize("key", ["vdw_s6", "vdw_s8", "vdw_a1", "vdw_a2"])
-@pytest.mark.parametrize("value", [0.0, 2.0])
-@pytest.mark.parametrize("mode", ["standard", "aggressive"])
-def test_hse06_d4_custom_damping(key, value, mode):
+    atoms = bulk("Cu")
     calc = Vasp(
-        bulk("Cu"), xc="hse06", ivdw=13, incar_copilot_mode=mode, **{key: value}
+        atoms,
+        setups=str(setups_dir / "MySetups.yaml"),
+        pp="potpaw_PBE.64",
+        pp_version="MP",
+        system="My Cu Structure",
+        algo="Fast",
     )
-    assert calc.parameters[key] == value
-    for other_key in {"vdw_s6", "vdw_s8", "vdw_a1", "vdw_a2"} - {key}:
-        assert calc.parameters.get(other_key) is None
+    assert calc.parameters["setups"] == {"Cu": "_pv"}
+    assert calc.parameters["pp"] == "potpaw_PBE.64"
+    assert calc.parameters["pp_version"] == "MP"
+    assert calc.parameters["system"] == "My Cu Structure"
+    assert calc.parameters["algo"] == "fast"
 
-
-@pytest.mark.parametrize(
-    "parameters",
-    [
-        {"xc": "hse06"},
-        {"xc": "pbe", "ivdw": 13},
-        {"lhfcalc": True, "hfscreen": 0.3, "ivdw": 13},
-        {"lhfcalc": False, "hfscreen": 0.2, "ivdw": 13},
-        {"xc": "hse06", "ivdw": 13, "incar_copilot_mode": "off"},
-    ],
-)
-def test_hse06_d4_not_applied(parameters):
-    calc = Vasp(bulk("Cu"), **parameters)
-    for key in ("vdw_s6", "vdw_s8", "vdw_a1", "vdw_a2"):
-        assert calc.parameters.get(key) is None
+    # Aliases and named setups are still normalized
+    calc = Vasp(atoms, setups="MaterialsProject", pp="PBE")
+    assert calc.parameters["setups"] == "materialsproject"
+    assert calc.parameters["pp"] == "pbe"
 
 
 def test_setups():
@@ -1293,7 +1583,12 @@ def test_setups():
     assert calc.parameters["setups"]["Cu"] == ""
 
     atoms = bulk("Cu")
-    calc = Vasp(atoms, preset="SlabSetPBE")
+    calc = Vasp(
+        atoms,
+        preset="DefaultSetGGA",
+        auto_dipole=True,
+        pmg_kpts={"length_densities": [50, 50, 1]},
+    )
     assert calc.parameters["setups"]["Ba"] == "_sv"
     assert calc.parameters["setups"]["Cu"] == ""
 
@@ -1307,8 +1602,17 @@ def test_setups():
     assert calc.parameters["setups"]["Cu"] == "_sv"
 
     atoms = bulk("Cu")
-    calc = Vasp(atoms, setups="setups_vasp_recommended.yaml", preset="DefaultSetGGA")
+    calc = Vasp(
+        atoms, setups="setups_vasp_recommended_preoct2026.yaml", preset="DefaultSetGGA"
+    )
     assert calc.parameters["setups"]["Cu"] == ""
+
+    atoms = bulk("Cu")
+    calc = Vasp(
+        atoms, setups="setups_vasp_recommended_oct2026.yaml", preset="DefaultSetGGA"
+    )
+    assert calc.parameters["setups"]["Cu"] == "_pv"
+    assert calc.parameters["setups"]["Yb"] == "_3"
 
     atoms = bulk("Cu")
     calc = Vasp(atoms, setups="minimal", preset="DefaultSetGGA")
@@ -1320,6 +1624,46 @@ def test_setups():
     assert calc.parameters["setups"]["Cu"] == ""
     assert calc.parameters["setups"]["Er"] == "_3"
     assert calc.parameters["setups"]["Yb"] == "_3"
+
+
+def test_setups_yaml_full_names_and_suffixes(tmp_path):
+    (tmp_path / "setups.yaml").write_text(
+        "inputs:\n"
+        "  setups:\n"
+        "    W: W_sv_GW\n"
+        "    Cu: Cu_pv\n"
+        "    O: O\n"
+        "    Fe: _pv\n"
+        "    Ti: _sv_GW\n"
+        "    0: Fe_sv\n"
+    )
+    setups = load_vasp_yaml_calc(tmp_path / "setups.yaml")["inputs"]["setups"]
+    assert setups == {
+        "W": "_sv_GW",
+        "Cu": "_pv",
+        "O": "",
+        "Fe": "_pv",
+        "Ti": "_sv_GW",
+        0: "Fe_sv",
+    }
+
+
+def test_setups_yaml_string(tmp_path):
+    (tmp_path / "preset.yaml").write_text(
+        "inputs:\n  xc: pbe\n  setups: materialsproject\n"
+    )
+    assert (
+        load_vasp_yaml_calc(tmp_path / "preset.yaml")["inputs"]["setups"]
+        == "materialsproject"
+    )
+
+
+def test_pmg_converter_gw_setups():
+    atoms = bulk("W")
+    parameters = MPtoASEConverter(atoms=atoms).convert_input_set(
+        MPRelaxSet(user_potcar_settings={"W": "W_sv_GW"})
+    )
+    assert parameters["setups"] == {"W": "_sv_GW"}
 
 
 def test_kpoint_schemes():
@@ -1457,7 +1801,7 @@ def test_logging(caplog):
     with caplog.at_level(INFO):
         Vasp(atoms, nsw=0, kpts=(2, 2, 1), ismear=-5, algo="all", lmaxmix=1)
     assert "================ VASP INCAR COPILOT ================" in caplog.text
-    assert "ISEARCH: None -> 1" in caplog.text
+    assert "ISEARCH" not in caplog.text
     assert "NCORE: None ->" in caplog.text
     assert "ALGO was changed from 'all' to 'normal'" in caplog.text
     assert "LMAXMIX was not changed from 1 to 4" in caplog.text
@@ -1592,6 +1936,24 @@ def test_ldau_mp():
     assert parameters["magmom"] == [0.6, 0.6, 0.6, 5.0]
 
 
+def test_mp_converter_magmom_order():
+    # Species are interleaved, so ASE's POSCAR sort is not the identity
+    atoms = bulk("NaCl", "rocksalt", a=4.5, cubic=True)
+    atoms.set_chemical_symbols(["Fe", "O", "Eu", "O", "Fe", "O", "Eu", "O"])
+    expected = {"Fe": 5.0, "O": 0.6, "Eu": 10.0}
+
+    parameters = MPtoASEConverter(atoms=atoms).convert_input_set(MP24RelaxSet())
+
+    # ASE expects `magmom` in the original Atoms order...
+    assert parameters["magmom"] == [expected[s] for s in atoms.get_chemical_symbols()]
+
+    # ...and the MAGMOM it writes (sorted into POSCAR order) must match each site
+    sort, _ = Vasp_()._make_sort(atoms)
+    poscar_symbols = np.array(atoms.get_chemical_symbols())[sort]
+    written = np.array(parameters["magmom"])[sort]
+    assert written.tolist() == [expected[s] for s in poscar_symbols]
+
+
 def test_command():
     atoms = bulk("Cu")
     assert Vasp(atoms, kpts=[1, 1, 1]).command.strip() == "vasp_gam"
@@ -1715,3 +2077,217 @@ def test_run_aimd_custodian_handlers(monkeypatch, tmp_path):
             "IncorrectSmearingHandler",
         ],
     }
+
+
+def test_run_custom_custodian_handlers(monkeypatch, tmp_path):
+    custodian_kwargs = {}
+
+    def mock_run_custodian(**kwargs):
+        custodian_kwargs.update(kwargs)
+
+    monkeypatch.setattr("quacc.calculators.vasp.vasp.run_custodian", mock_run_custodian)
+
+    # Explicit handlers take precedence, even over the AIMD defaults
+    calc = Vasp(
+        bulk("Cu"), ibrion=0, nsw=10, custodian_handlers=["KspacingMetalHandler"]
+    )
+    calc._run(directory=tmp_path)
+    assert custodian_kwargs == {
+        "directory": tmp_path,
+        "vasp_custodian_handlers": ["KspacingMetalHandler"],
+    }
+    assert "custodian_handlers" not in calc.parameters
+
+    # Without explicit handlers, the settings are used
+    custodian_kwargs.clear()
+    Vasp(bulk("Cu"))._run(directory=tmp_path)
+    assert custodian_kwargs == {"directory": tmp_path}
+
+
+def test_qmof_magmoms():
+    # QMOF (pymofscreen) initializes d-block metals (groups 3-11) at 5,
+    # f-block metals (La-Yb, Ac-No) at 7, and every other element at 0
+    atoms = Atoms(
+        "C2H2ZnCuCdAc",
+        positions=[
+            [0, 0, 0],
+            [1.2, 0, 0],
+            [-1, 0, 0],
+            [2.2, 0, 0],
+            [5, 0, 0],
+            [0, 5, 0],
+            [0, 0, 5],
+            [5, 5, 5],
+        ],
+        cell=[12, 12, 12],
+        pbc=True,
+    )
+    calc = Vasp(atoms, preset="QMOFSet")
+    assert calc.input_atoms.get_initial_magnetic_moments().tolist() == [
+        0,
+        0,
+        0,
+        0,
+        0,
+        5,
+        0,
+        7,
+    ]
+
+    # A closed-shell Zn MOF is not spin-polarized, as in QMOF
+    atoms = Atoms(
+        "C2H2Zn",
+        positions=[[0, 0, 0], [1.2, 0, 0], [-1, 0, 0], [2.2, 0, 0], [5, 0, 0]],
+        cell=[12, 12, 12],
+        pbc=True,
+    )
+    calc = Vasp(atoms, preset="QMOFSet")
+    assert not calc.input_atoms.get_initial_magnetic_moments().any()
+    assert "magmom" not in calc.parameters
+    assert calc.parameters.get("ispin") is None
+
+
+@pytest.mark.parametrize(
+    ("preset", "default"),
+    [
+        ("RosenSetGGANov2026", "DefaultSetGGA"),
+        ("RosenSetMetaGGANov2026", "DefaultSetMetaGGA"),
+        ("RosenSetHybridNov2026", "DefaultSetHybrid"),
+    ],
+)
+def test_rosen_nov2026_presets(preset, default):
+    atoms = bulk("Cu")
+    calc = Vasp(atoms, preset=preset)
+    default_calc = Vasp(atoms, preset=default)
+    assert calc.parameters["ediff"] == 1e-6
+    assert default_calc.parameters["ediff"] == 1e-5
+    assert calc.parameters["encut"] == 650
+    assert calc.parameters["kspacing"] == 0.25
+    assert calc.kpts is None
+    assert calc.parameters["ivdw"] == 13
+    assert calc.parameters["setups"]["Cu"] == "_pv"
+    assert calc.parameters["setups"]["Yb"] == "_3"
+    assert calc.parameters["nelmin"] == 4
+    assert default_calc.parameters["nelmin"] == 3
+    if preset == "RosenSetGGANov2026":
+        assert calc.parameters["algo"] == "normal"
+        assert default_calc.parameters["algo"] == "fast"
+    else:
+        assert calc.parameters["algo"] == default_calc.parameters["algo"]
+    excluded = (
+        "algo",
+        "ediff",
+        "encut",
+        "gamma",
+        "ivdw",
+        "kpts",
+        "kspacing",
+        "nelmin",
+        "setups",
+        "vdw_a1",
+        "vdw_a2",
+        "vdw_s6",
+        "vdw_s8",
+    )
+    params = {k: v for k, v in calc.parameters.items() if k not in excluded}
+    default_params = {
+        k: v for k, v in default_calc.parameters.items() if k not in excluded
+    }
+    assert params == default_params
+
+
+def test_rosen_oct2026_setups():
+    preset_dir = Path(presets.__file__).parent
+    old = load_vasp_yaml_calc(preset_dir / "setups_vasp_recommended_preoct2026.yaml")[
+        "inputs"
+    ]
+    new = load_vasp_yaml_calc(preset_dir / "setups_vasp_recommended_oct2026.yaml")[
+        "inputs"
+    ]
+    assert new == old | {
+        "setups": old["setups"]
+        | {
+            "Be": "_sv",
+            "Mg": "_pv",
+            "Fe": "_pv",
+            "Co": "_pv",
+            "Ni": "_pv",
+            "Cu": "_pv",
+            "Re": "_pv",
+            "Os": "_pv",
+            "Eu": "_3",
+            "Yb": "_3",
+        }
+    }
+    assert new["pp"] == "pbe"
+    assert new["pp_version"] == "64"
+    assert new["setups"]["Cf"] == ""
+
+
+@pytest.mark.parametrize(
+    ("preset", "expected_count", "expected_setups"),
+    [
+        (
+            "setups_vasp_recommended_GW_oct2026",
+            73,
+            {"O": "_GW", "Cu": "_sv_GW", "Sb": "_d_GW"},
+        ),
+        (
+            "setups_vasp_recommended_GW_highacc_oct2026",
+            97,
+            {"O": "_h_GW", "Pr": "_h", "Lu": "", "Ra": "_sv", "Cf": ""},
+        ),
+    ],
+)
+def test_vasp_recommended_gw_oct2026_setups(
+    preset: str, expected_count: int, expected_setups: dict[str, str]
+) -> None:
+    calc = Vasp(bulk("Cu"), preset=preset)
+
+    assert calc.parameters["pp"] == "pbe"
+    assert calc.parameters["pp_version"] == "64"
+    setups = calc.parameters["setups"]
+    assert len(setups) == expected_count
+    for element, suffix in expected_setups.items():
+        assert setups[element] == suffix
+
+
+@pytest.mark.parametrize(
+    "preset", ["RosenSetGGANov2026", "RosenSetMetaGGANov2026", "RosenSetHybridNov2026"]
+)
+def test_rosen_nov2026_kpts_and_overrides(caplog, preset):
+    atoms = bulk("Fe")
+    with caplog.at_level(INFO):
+        calc = Vasp(atoms, preset=preset)
+    assert calc.parameters["kspacing"] == 0.25
+    assert calc.parameters.get("gamma") is None
+    assert calc.kpts is None
+    assert "GAMMA was" not in caplog.text
+
+    # User-provided k-points replace KSPACING. The preset no longer forces
+    # Gamma-centering, so bcc Fe gets pymatgen's default (Monkhorst-Pack) grid.
+    calc = Vasp(atoms, preset=preset, pmg_kpts={"kppvol": 100})
+    assert "kspacing" not in calc.parameters
+    assert calc.parameters["gamma"] is False
+    assert len(calc.kpts) == 3
+    assert all(k > 0 for k in calc.kpts)
+
+    calc = Vasp(atoms, preset=preset, ediff=1e-8, encut=800, kpts=[1, 1, 1])
+    assert calc.parameters["ediff"] == 1e-8
+    assert calc.parameters["encut"] == 800
+    assert "kspacing" not in calc.parameters
+    assert calc.kpts == [1, 1, 1]
+
+    calc = Vasp(atoms, preset=preset, kspacing=0.5)
+    assert calc.parameters["kspacing"] == 0.5
+
+    calc = Vasp(atoms, preset=preset, pmg_kpts={"kppvol": 100}, gamma=True)
+    assert calc.parameters["gamma"] is True
+
+
+@pytest.mark.parametrize("ibrion", [5, 6, 7, 8])
+def test_force_constant_ibrion_kept_without_nsw(ibrion):
+    calc = Vasp(bulk("Cu"), ibrion=ibrion, potim=0.015)
+
+    assert calc.int_params["ibrion"] == ibrion
+    assert calc.float_params["potim"] == 0.015

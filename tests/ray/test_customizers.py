@@ -128,3 +128,17 @@ def test_double_change_settings_redecorate_job(tmp_path_factory):
     (write_file_job()).result()
     assert not Path(tmp_dir1 / "job.txt").exists()
     assert Path(tmp_dir2 / "job.txt").exists()
+
+
+@pytest.mark.parametrize("decorator", [job, flow, subflow])
+def test_update_parameters_preserves_decorator(decorator):
+    def add(a, b=1):
+        return a + b
+
+    decorated = decorator(add)
+    updated = update_parameters(update_parameters(decorated, {"b": 2}), {"b": 3})
+
+    assert getattr(updated, "_quacc_type", None) == getattr(
+        decorated, "_quacc_type", None
+    )
+    assert hasattr(updated, "original") == hasattr(decorated, "original")

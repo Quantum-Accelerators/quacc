@@ -43,10 +43,13 @@ def strip_decorator(func: Callable) -> Callable:
             if hasattr(func, "__wrapped__"):
                 # Needed for custom `@subflow` decorator
                 func = func.__wrapped__
+        elif hasattr(func, "original"):
+            # `@flow` is only wrapped by `tracked`
+            func = func.original  # ty: ignore[invalid-assignment]
 
     elif settings.WORKFLOW_ENGINE == "jobflow":
         if hasattr(func, "original"):
-            func = func.original
+            func = func.original  # ty: ignore[invalid-assignment]
 
     elif settings.WORKFLOW_ENGINE == "parsl":
         from parsl.app.python import PythonApp
@@ -69,9 +72,8 @@ def strip_decorator(func: Callable) -> Callable:
         if isinstance(func, RedunTask):
             func = func.func
 
-    elif settings.WORKFLOW_ENGINE == "ray":
-        if hasattr(func, "__wrapped__"):
-            func = func.__wrapped__
+    elif settings.WORKFLOW_ENGINE == "ray" and hasattr(func, "__wrapped__"):
+        func = func.__wrapped__  # ty: ignore[invalid-assignment]
 
     return func
 
@@ -97,10 +99,26 @@ def redecorate(func: Callable, decorator: Callable | None) -> Callable:
     return func if decorator is None else decorator(func)
 
 
+def _get_decorator_type(func: Callable) -> Literal["job", "flow", "subflow"]:
+    """Identify which quacc decorator produced a Dask or Ray callable."""
+    from quacc import get_settings
+
+    if get_settings().WORKFLOW_ENGINE == "dask":
+        from dask.delayed import Delayed
+
+        if isinstance(func, Delayed):
+            return "subflow"
+
+    # Ray jobs and subflows are tagged; Dask and Ray flows are `tracked` wrappers
+    if kind := getattr(func, "_quacc_type", None):
+        return kind
+    return "flow" if hasattr(func, "original") else "job"
+
+
 def update_parameters(
     func: Callable,
     params: dict[str, Any],
-    decorator: Literal["job", "flow", "subflow"] | None = "job",
+    decorator: Literal["auto", "job", "flow", "subflow"] | None = "auto",
 ) -> Callable:
     """
     Update the parameters of a (potentially decorated) function.
@@ -112,7 +130,8 @@ def update_parameters(
     params
         The parameters and associated values to update.
     decorator
-        The decorator associated with `func`.
+        The decorator associated with `func`. With "auto", it is detected
+        from `func` for Dask and Ray, falling back to "job".
 
     Returns
     -------
@@ -124,6 +143,8 @@ def update_parameters(
     settings = get_settings()
 
     if decorator and settings.WORKFLOW_ENGINE in ("dask", "ray"):
+        if decorator == "auto":
+            decorator = _get_decorator_type(func)
         if decorator == "job":
             decorator_func = job
         elif decorator == "flow":
@@ -150,27 +171,6 @@ def update_parameters(
     return partial_fn
 
 
-def _get_parameter_update_decorator(
-    func: Callable,
-) -> Literal["job", "flow", "subflow"]:
-    """Get the quacc decorator to preserve when updating parameters."""
-    from quacc import get_settings
-
-    if get_settings().WORKFLOW_ENGINE == "dask":
-        from dask.delayed import Delayed
-
-        from quacc.wflow_tools.decorators import Delayed_
-
-        if isinstance(func, Delayed_):
-            return "job"
-        if isinstance(func, Delayed):
-            return "subflow"
-        if hasattr(func, "original"):
-            return "flow"
-
-    return "job"
-
-
 def customize_jobs(
     jobs: dict[str, Callable],
     param_defaults: dict[str, dict[str, Any]] | None = None,
@@ -195,6 +195,10 @@ def customize_jobs(
         dictionary correspond to the keys in `jobs`. If the key `"all"` is
         present, its parameters are applied to every job before job-specific
         parameters. If the value is `None`, no parameters are applied to that job.
+        All swaps, including those under `"all"`, take priority over
+        `param_defaults`. Parameters are merged with
+        [quacc.utils.dicts.recursive_dict_merge][], so nested dictionaries are
+        merged rather than replaced.
     decorators
         Custom decorators to apply to each job. The keys of this dictionary
         correspond to the keys in `jobs`. If the key `"all"` is present, its
@@ -206,7 +210,8 @@ def customize_jobs(
     dict[str, Callable]
         Mapping of customized jobs in the same order as `jobs`.
     """
-    parameters = recursive_dict_merge(param_defaults, param_swaps)
+    param_defaults = param_defaults or {}
+    param_swaps = param_swaps or {}
     decorators = decorators or {}
     names = list(jobs)
 
@@ -216,7 +221,9 @@ def customize_jobs(
         raise ValueError(
             f"Invalid decorator keys: {bad_decorator_keys}. Valid keys are: {names}"
         )
-    if bad_parameter_keys := [k for k in parameters if k not in jobs and k != "all"]:
+    if bad_parameter_keys := [
+        k for k in {**param_defaults, **param_swaps} if k not in jobs and k != "all"
+    ]:
         raise ValueError(
             f"Invalid parameter keys: {bad_parameter_keys}. Valid keys are: {names}"
         )
@@ -228,14 +235,17 @@ def customize_jobs(
             func_ = redecorate(func_, decorators["all"])
         if name in decorators:
             func_ = redecorate(func_, decorators[name])
-        if params := parameters.get("all"):
-            func_ = update_parameters(
-                func_, params, decorator=_get_parameter_update_decorator(func_)
-            )
-        if params := parameters.get(name):
-            func_ = update_parameters(
-                func_, params, decorator=_get_parameter_update_decorator(func_)
-            )
+
+        # User swaps always take priority over the recipe defaults, so a swap
+        # under "all" must also override a job-specific default.
+        params = recursive_dict_merge(
+            param_defaults.get("all"),
+            param_defaults.get(name),
+            param_swaps.get("all"),
+            param_swaps.get(name),
+        )
+        if params:
+            func_ = update_parameters(func_, params)
         updated_jobs[name] = func_
 
     return updated_jobs

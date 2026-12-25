@@ -1,10 +1,9 @@
-# QMOF-compatible PAW PBE potentials
-# This is based on VASP-recommended PBE .54 potentials with the following changes:
-# Li_sv-->Li, Yb_2-->Yb_3, Eu_2-->Eu_3
-# Last modified: 08-01-2023
+# VASP-recommended PAW PBE potentials (potpaw.64), valid since October 2026
+# Source: https://vasp.at/wiki/Recommended_pseudopotentials#Current_recommendation
+# Last modified: 11-20-2026
 inputs:
   pp: pbe
-  pp_version: "54"
+  pp_version: "64"
   setups:
     Ac: Ac
     Ag: Ag
@@ -16,7 +15,7 @@ inputs:
     Au: Au
     B: B
     Ba: Ba_sv
-    Be: Be
+    Be: Be_sv
     Bi: Bi_d
     Br: Br
     C: C
@@ -26,15 +25,15 @@ inputs:
     Cf: Cf
     Cl: Cl
     Cm: Cm
-    Co: Co
+    Co: Co_pv
     Cr: Cr_pv
     Cs: Cs_sv
-    Cu: Cu
+    Cu: Cu_pv
     Dy: Dy_3
     Er: Er_3
     Eu: Eu_3
     F: F
-    Fe: Fe
+    Fe: Fe_pv
     Fr: Fr_sv
     Ga: Ga_d
     Gd: Gd_3
@@ -50,9 +49,9 @@ inputs:
     K: K_sv
     Kr: Kr
     La: La
-    Li: Li
+    Li: Li_sv
     Lu: Lu_3
-    Mg: Mg
+    Mg: Mg_pv
     Mn: Mn_pv
     Mo: Mo_sv
     N: N
@@ -60,10 +59,10 @@ inputs:
     Nb: Nb_sv
     Nd: Nd_3
     Ne: Ne
-    Ni: Ni
+    Ni: Ni_pv
     Np: Np
     O: O
-    Os: Os
+    Os: Os_pv
     P: P
     Pa: Pa
     Pb: Pb_d
@@ -75,7 +74,7 @@ inputs:
     Pu: Pu
     Ra: Ra_sv
     Rb: Rb_sv
-    Re: Re
+    Re: Re_pv
     Rh: Rh_pv
     Rn: Rn
     Ru: Ru_pv

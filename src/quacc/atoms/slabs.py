@@ -60,8 +60,7 @@ def flip_atoms(
     new_atoms = (
         atoms.to_ase_atoms() if isinstance(atoms, IStructure) else copy_atoms(atoms)
     )
-    new_atoms.rotate(180, "x")
-    new_atoms.wrap()
+    _flip_in_place(new_atoms)
 
     if return_struct:
         return AseAtomsAdaptor.get_structure(new_atoms)
@@ -84,10 +83,31 @@ def flip_structure(struct: IStructure) -> Structure:
         Inverted slab
     """
     new_atoms = struct.to_ase_atoms()
-    new_atoms.rotate(180, "x")
-    new_atoms.wrap()
+    _flip_in_place(new_atoms)
 
     return AseAtomsAdaptor.get_structure(new_atoms)
+
+
+def _flip_in_place(atoms: Atoms) -> None:
+    """
+    Turn a slab upside down without distorting it.
+
+    Parameters
+    ----------
+    atoms
+        Atoms to flip, with the surface spanned by the first two cell vectors
+
+    Returns
+    -------
+    None
+    """
+    # The cell must rotate with the positions. `a` lies in the surface plane.
+    axis = atoms.cell[0] if atoms.cell.rank else "x"
+    atoms.rotate(180, axis, rotate_cell=True)
+
+    # Negating `b` and `c` keeps the lattice and handedness, with `c` pointing up again
+    atoms.set_cell(atoms.cell.array * [[1], [-1], [-1]])
+    atoms.wrap()
 
 
 def make_slabs_from_bulk(
@@ -277,13 +297,19 @@ def make_adsorbate_structures(
     list[Atoms]
         The structures with adsorbates
     """
+    # Copy all inputs that are modified below so the caller's objects are untouched
     atoms = copy_atoms(atoms)
+    adsorbate = copy_atoms(adsorbate)
 
     if modes is None:
         modes = ["ontop", "bridge", "hollow"]
 
-    ads_site_finder_kwargs = ads_site_finder_kwargs or {}
-    find_ads_sites_kwargs = find_ads_sites_kwargs or {}
+    ads_site_finder_kwargs = (
+        ads_site_finder_kwargs.copy() if ads_site_finder_kwargs is not None else {}
+    )
+    find_ads_sites_kwargs = (
+        find_ads_sites_kwargs.copy() if find_ads_sites_kwargs is not None else {}
+    )
 
     # Check for double-used parameters
     if min_distance and "distance" in find_ads_sites_kwargs:
@@ -308,6 +334,14 @@ def make_adsorbate_structures(
         adsorbate.set_initial_magnetic_moments([0.0] * len(adsorbate))
     if adsorbate.has("initial_magmoms") and not atoms.has("initial_magmoms"):
         atoms.set_initial_magnetic_moments([0.0] * len(atoms))
+
+    # Likewise, add tags of 0 if only one of atoms/adsorbate has them (e.g. ASE's
+    # surface builders tag each layer), since Pymatgen cannot combine the two
+    if atoms.has("tags") and not adsorbate.has("tags"):
+        adsorbate = adsorbate.copy()
+        adsorbate.set_tags(0)
+    if adsorbate.has("tags") and not atoms.has("tags"):
+        atoms.set_tags(0)
 
     # Make a Pymatgen structure and molecule
     struct = AseAtomsAdaptor.get_structure(atoms)

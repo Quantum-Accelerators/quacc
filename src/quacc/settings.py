@@ -295,7 +295,7 @@ class QuaccSettings(BaseSettings):
         )
     )
     VASP_BADER: bool = Field(
-        bool(which("bader")),
+        False,
         description=(
             """"
             Whether to run a Bader analysis when summarizing VASP results.
@@ -304,7 +304,7 @@ class QuaccSettings(BaseSettings):
         ),
     )
     VASP_CHARGEMOL: bool = Field(
-        bool(os.environ.get("DDEC6_ATOMIC_DENSITIES_DIR")),
+        False,
         description=(
             """
             Whether to run a Chargemol (i.e. DDEC6, CM5) analysis when summarizing VASP results.
@@ -475,6 +475,12 @@ class QuaccSettings(BaseSettings):
         "VASP_PRESET_DIR",
         "VASP_PP_PATH",
         "VASP_VDW",
+        "AIMS_BIN",
+        "AIMS_SPECIES_DEFAULTS",
+        "ESPRESSO_BIN_DIR",
+        "LOG_FILENAME",
+        "ONETEP_PP_PATH",
+        "QCHEM_NBO_EXE",
     )
     @classmethod
     def expand_paths(cls, v: Path | None) -> Path | None:
@@ -604,15 +610,15 @@ def change_settings(changes: dict[str, Any]) -> Generator[None]:
     settings = get_settings()
     original_values = {attr: getattr(settings, attr) for attr in changes}
 
-    _internally_set_settings(changes=changes)
-
     try:
+        # Inside the `try` so a rejected value does not leave earlier ones applied
+        _internally_set_settings(changes=changes)
         yield
     finally:
         _internally_set_settings(changes=original_values)
 
 
-def change_settings_wrap(
+def change_settings_wrap[**P, R](
     func: Callable[P, R], changes: dict[str, Any]
 ) -> Callable[P, R]:
     """
