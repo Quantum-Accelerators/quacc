@@ -1810,6 +1810,12 @@ def test_mof_off(patch_metallic_taskdoc):
 
 
 @pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
+def test_mof_off_bad_dispersion():
+    with pytest.raises(KeyError):
+        mof_off_static_job(bulk("Al"), level="PBE", dispersion="D3")
+
+
+@pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
 def test_mof_off_static_flow(tmp_path, patch_metallic_taskdoc):
     with change_settings({"CREATE_UNIQUE_DIR": False, "RESULTS_DIR": tmp_path}):
         copy_r(MOCKED_DIR / "metallic", tmp_path)
