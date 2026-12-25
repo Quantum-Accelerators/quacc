@@ -5,7 +5,7 @@ from __future__ import annotations
 from copy import deepcopy
 from functools import partial
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 from quacc.utils.dicts import recursive_dict_merge
 
@@ -97,11 +97,7 @@ def redecorate(func: Callable, decorator: Callable | None) -> Callable:
     return func if decorator is None else decorator(func)
 
 
-def update_parameters(
-    func: Callable,
-    params: dict[str, Any],
-    decorator: Literal["job", "flow", "subflow"] | None = "job",  # noqa: ARG001
-) -> Callable:
+def update_parameters(func: Callable, params: dict[str, Any]) -> Callable:
     """
     Update the parameters of a (potentially decorated) function.
 
@@ -111,8 +107,6 @@ def update_parameters(
         The function to update.
     params
         The parameters and associated values to update.
-    decorator
-        Unused; kept for backwards compatibility.
 
     Returns
     -------

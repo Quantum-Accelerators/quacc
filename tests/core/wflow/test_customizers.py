@@ -80,6 +80,6 @@ def test_update_parameters_edge_cases():
         def __call__(self, value=1):
             return value
 
-    updated = update_parameters(CallableWithoutName(), {}, decorator=None)
+    updated = update_parameters(CallableWithoutName(), {})
     assert updated.__name__ == ""
     assert updated() == 1

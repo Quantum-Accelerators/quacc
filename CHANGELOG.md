@@ -17,9 +17,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Removed
 
 - `quacc.wflow_tools.customizers.customize_jobs`. Use `build_jobs`, passing recipe defaults as a `functools.partial`
+- The `decorator` argument of `quacc.wflow_tools.customizers.update_parameters`
 
 ### Fixed
 
+- Parsl jobs and subflows now keep the name, module, docstring, and signature of the decorated function. Previously, same-named jobs from different modules could share a cache entry and return each other's results. Since the module is part of Parsl's cache key, existing Parsl checkpoints will not be reused
 - Under Dask and Ray, setting job parameters no longer discards a custom decorator's options or re-decorates a job whose decorator was set to `None`
 - `grid_phonon_flow` no longer raises a `KeyError` without `job_params["ph_job"]`, and its grid jobs keep the recipe's default input data
 

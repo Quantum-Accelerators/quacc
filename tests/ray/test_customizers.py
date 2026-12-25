@@ -58,12 +58,10 @@ def test_update_parameters(monkeypatch, tmp_path):
     def test_dynamic_workflow(a, b, c=3):
         result1 = add(a, b)
         result2 = make_more(result1)
-        return update_parameters(add_distributed, {"d": 1}, decorator="subflow")(
-            result2, c
-        )
+        return update_parameters(add_distributed, {"d": 1})(result2, c)
 
-    add_ = update_parameters(add, {"b": 3}, decorator="job")
-    dynamic_workflow_ = update_parameters(dynamic_workflow, {"c": 4}, decorator="flow")
+    add_ = update_parameters(add, {"b": 3})
+    dynamic_workflow_ = update_parameters(dynamic_workflow, {"c": 4})
     assert (add_(1)).result() == 4
     # Note: d=1 update on inner subflow is not picked up because subflow runs on
     # driver and `add` already returns ObjectRefs; we just check it runs.
