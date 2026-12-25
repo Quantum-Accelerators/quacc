@@ -214,7 +214,8 @@ def _parameter_handler(parameter: str, value: Any = object) -> None:
         raise ValueError(msg)
     if value is not object:
         # Skip the existing file so that its other entries can't block this one
-        QuaccSettings(**{"CONFIG_FILE": os.devnull, parameter: value})
+        changes: dict[str, Any] = {"CONFIG_FILE": os.devnull, parameter: value}
+        QuaccSettings(**changes)
 
 
 def _delete_setting(key: str, config_file: Path) -> None:
