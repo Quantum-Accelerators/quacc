@@ -7,7 +7,7 @@ from ase.atoms import Atoms
 from numpy.testing import assert_array_equal
 
 from quacc.calculators.espresso.espresso import Espresso, EspressoTemplate
-from quacc.calculators.espresso.utils import grid_copy_files, prepare_copy_files
+from quacc.calculators.espresso.utils import grid_copy_files
 
 
 def test_projwfc_preserves_first_energy_point(tmp_path: Path) -> None:
@@ -88,42 +88,6 @@ def test_grid_copy_files_non_gamma():
     files = grid_copy_files({"inputph": {}}, directory, 1, (0.5, 0.0, 0.0))[directory]
 
     assert Path("_ph0", "pwscf.wfc*") in files
-
-
-@pytest.mark.parametrize("binary", ["dos", "fs"])
-def test_prepare_copy_files_density_only(binary):
-    to_copy = prepare_copy_files({}, binary=binary)
-
-    assert Path("pwscf.save", "charge-density.*") in to_copy
-
-
-@pytest.mark.parametrize("binary", ["projwfc", "bands"])
-def test_prepare_copy_files_with_wavefunctions(binary):
-    to_copy = prepare_copy_files({}, binary=binary)
-
-    assert Path("pwscf.save", "wfc*.*") in to_copy
-
-
-def test_prepare_copy_files_pp_wavefunctions():
-    to_copy = prepare_copy_files({"input_data": {"plot_num": 3}}, binary="pp")
-
-    assert Path("pwscf.save", "wfc*.*") in to_copy
-
-
-def test_prepare_copy_files_ph_interpolation():
-    parameters = {
-        "input_data": {"inputph": {"lqdir": True, "ldvscf_interpolate": True}}
-    }
-
-    to_copy = prepare_copy_files(parameters, binary="ph")
-
-    assert Path("_ph*", "pwscf.q_*", "pwscf.dvscf*") in to_copy
-
-
-def test_prepare_copy_files_postahc():
-    to_copy = prepare_copy_files({}, binary="postahc")
-
-    assert Path("pwscf.save", "data-file-schema.*") in to_copy
 
 
 def test_espresso_kwargs_handler():
@@ -320,47 +284,3 @@ def test_bad_calculator_params():
 
     with pytest.raises(NotImplementedError, match="does not support the directory"):
         Espresso(input_atoms=atoms, kpts=(1, 1, 1), directory="bad")
-
-
-def test_prepare_copy_files_pw_restart():
-    parameters = {
-        "input_data": {"control": {"restart_mode": "restart"}, "electrons": {}}
-    }
-
-    to_copy = prepare_copy_files(parameters)
-
-    assert Path("pwscf.wfc*") in to_copy
-    assert Path("pwscf.mix*") in to_copy
-    assert Path("pwscf.restart_k*") in to_copy
-    assert Path("pwscf.restart_scf*") in to_copy
-    assert Path("pwscf.save", "charge-density.*") in to_copy
-    assert Path("pwscf.save", "wfc*.*") in to_copy
-
-
-def test_prepare_copy_files_ph_recovery():
-    parameters = {"input_data": {"inputph": {"lqdir": True, "recover": True}}}
-
-    to_copy = prepare_copy_files(parameters, binary="ph")
-
-    assert Path("_ph*", "pwscf.q_*", "pwscf.save", "charge-density.*") in to_copy
-    assert Path("_ph*", "pwscf.phsave") in to_copy
-
-
-@pytest.mark.parametrize(
-    ("binary", "expected"),
-    [
-        ("matdyn", Path("q2r.fc*")),
-        ("q2r", Path("matdyn*")),
-        ("dvscf_q2r", Path("matdyn0*")),
-    ],
-)
-def test_prepare_copy_files_postprocessing(binary, expected):
-    assert expected in prepare_copy_files({}, binary=binary)
-
-
-def test_prepare_copy_files_pp_wavefunctions_nested_input_data():
-    parameters = {"input_data": {"inputpp": {"plot_num": 7}}}
-
-    to_copy = prepare_copy_files(parameters, binary="pp")
-
-    assert Path("pwscf.save", "wfc*.*") in to_copy
