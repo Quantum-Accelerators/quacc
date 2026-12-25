@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Fixed
 
 - The `pp_version` parameter of the `Vasp` calculator is no longer converted to lowercase, so `pp_version="MP"` finds `potpaw_PBE.MP` on case-sensitive file systems. The legacy PBE(+U) Materials Project recipes need this for versions of `pymatgen-core` where `MPRelaxSet` uses the `PBE_MP` functional
+- Flipping a slab (`flip_atoms`, `flip_structure`, and `make_slabs_from_bulk(flip_asymmetric=True)`) now rotates the cell together with the atoms. Previously only the positions were rotated, which distorted the structure for many non-orthogonal cells, including some default slabs of cubic crystals such as GaAs
 
 ### Changed
 
