@@ -4,11 +4,10 @@ from __future__ import annotations
 
 from copy import deepcopy
 from logging import getLogger
-from typing import TYPE_CHECKING, cast, overload
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 from pymatgen.analysis.adsorption import AdsorbateSiteFinder
-from pymatgen.core.structure import IStructure, Structure
 from pymatgen.core.surface import Slab, center_slab, generate_all_slabs
 from pymatgen.io.ase import AseAtomsAdaptor
 
@@ -18,6 +17,7 @@ if TYPE_CHECKING:
     from typing import Any, Literal
 
     from ase.atoms import Atoms
+    from pymatgen.core.structure import IStructure, Structure
 
     from quacc.types import AdsSiteFinderKwargs, FindAdsSitesKwargs
 

@@ -13,8 +13,6 @@ from random import randint
 from shutil import copy, copytree, ignore_patterns
 from typing import TYPE_CHECKING
 
-from monty.io import zopen
-from monty.os.path import zpath
 from monty.shutil import decompress_dir, decompress_file
 from ruamel.yaml import YAML
 

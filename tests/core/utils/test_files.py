@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import gzip
 import os
-import time
 from logging import DEBUG, WARNING, getLogger
 from pathlib import Path
 

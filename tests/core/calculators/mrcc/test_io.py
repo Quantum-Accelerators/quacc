@@ -4,7 +4,6 @@ from io import StringIO
 
 import pytest
 from ase.atoms import Atoms
-from ase.calculators.calculator import compare_atoms
 
 from quacc.calculators.mrcc.io import read_energy, read_mrcc_outputs, write_mrcc
 
