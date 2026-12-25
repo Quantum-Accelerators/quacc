@@ -312,3 +312,8 @@ def test_load_yaml_calc_parent_inheritance(tmp_path, monkeypatch):
         "method": "child",
         "settings": {"system": {"ecutwfc": 40, "degauss": 0.01}},
     }
+
+
+def test_load_yaml_calc_missing_file(tmp_path):
+    with pytest.raises(FileNotFoundError, match="Cannot find"):
+        load_yaml_calc(tmp_path / "missing.yaml")

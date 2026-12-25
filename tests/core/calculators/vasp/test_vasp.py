@@ -109,6 +109,8 @@ def test_preset_yaml_lookup(monkeypatch, tmp_path):
         assert Vasp(atoms, preset=preset).parameters["encut"] == 400
     with pytest.raises(FileNotFoundError, match=r"Available presets: .*DefaultSetGGA"):
         Vasp(atoms, preset="defaultsetgga")
+    with pytest.raises(FileNotFoundError, match=r"missing\.yaml"):
+        Vasp(atoms, preset=tmp_path / "missing.yaml")
 
 
 def test_local_preset_with_named_setups(monkeypatch, tmp_path):
