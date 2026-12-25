@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 from ase import units
@@ -12,7 +13,7 @@ from pymatgen.io.ase import AseAtomsAdaptor
 
 from quacc import flow, job, subflow
 from quacc.atoms.deformation import make_deformations_from_bulk
-from quacc.wflow_tools.customizers import customize_jobs
+from quacc.wflow_tools.customizers import build_jobs
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -71,24 +72,24 @@ def elastic_tensor_flow(
     ElasticSchema
         See the return type-hint for the data structure.
     """
-    relax_job, static_job = customize_jobs(
-        {"relax_job": relax_job, "static_job": static_job},
-        param_defaults={"relax_job": {"relax_cell": True}},
-        param_swaps=job_params,
-        decorators=job_decorators,
-    ).values()
+    jobs = build_jobs(
+        job_params,
+        job_decorators,
+        relax_job=partial(relax_job, relax_cell=True),
+        static_job=static_job,
+    )
 
     if pre_relax:
-        undeformed_result = relax_job(atoms)
+        undeformed_result = jobs.relax_job(atoms)
         if run_static:
-            undeformed_result = static_job(undeformed_result["atoms"])
+            undeformed_result = jobs.static_job(undeformed_result["atoms"])
     else:
-        undeformed_result = static_job(atoms)
+        undeformed_result = jobs.static_job(atoms)
 
     return _elastic_tensor_subflow(
         undeformed_result=undeformed_result,
-        relax_job=relax_job,
-        static_job=static_job if run_static else None,
+        relax_job=jobs.relax_job,
+        static_job=jobs.static_job if run_static else None,
         deform_kwargs=deform_kwargs,
     )
 

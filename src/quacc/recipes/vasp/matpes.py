@@ -9,6 +9,7 @@ MatPES-compatible recipes
 
 from __future__ import annotations
 
+from functools import partial
 from importlib.util import find_spec
 from typing import TYPE_CHECKING
 
@@ -18,7 +19,7 @@ from quacc import flow, job
 from quacc.calculators.vasp.params import MPtoASEConverter
 from quacc.recipes.vasp._base import run_and_summarize
 from quacc.utils.dicts import recursive_dict_merge
-from quacc.wflow_tools.customizers import customize_jobs, strip_decorator
+from quacc.wflow_tools.customizers import build_jobs, strip_decorator
 
 has_atomate2 = bool(find_spec("atomate2"))
 
@@ -159,18 +160,15 @@ def matpes_static_flow(
     MatPESStaticFlowSchema
         Dictionary containing the PBE and r2SCAN results.
     """
-    pbe_static_job, r2scan_static_job = customize_jobs(
-        {"pbe_static_job": matpes_static_job, "r2scan_static_job": matpes_static_job},
-        param_defaults={
-            "pbe_static_job": {"level": "PBE"},
-            "r2scan_static_job": {"level": "r2SCAN"},
-        },
-        param_swaps=job_params,
-        decorators=job_decorators,
-    ).values()
+    jobs = build_jobs(
+        job_params,
+        job_decorators,
+        pbe_static_job=partial(matpes_static_job, level="PBE"),
+        r2scan_static_job=partial(matpes_static_job, level="r2SCAN"),
+    )
 
-    pbe_results = pbe_static_job(atoms)
-    r2scan_results = r2scan_static_job(
+    pbe_results = jobs.pbe_static_job(atoms)
+    r2scan_results = jobs.r2scan_static_job(
         pbe_results["atoms"], prev_dir=pbe_results["dir_name"]
     )
 

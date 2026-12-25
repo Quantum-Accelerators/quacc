@@ -26,7 +26,7 @@ from pymatgen.io.vasp.sets import MPRelaxSet
 from quacc import flow, job
 from quacc.calculators.vasp.params import MPtoASEConverter
 from quacc.recipes.vasp._base import get_mp_kspacing_handlers, run_and_summarize
-from quacc.wflow_tools.customizers import customize_jobs
+from quacc.wflow_tools.customizers import build_jobs
 
 has_atomate2 = bool(find_spec("atomate2"))
 
@@ -372,22 +372,23 @@ def mp_gga_relax_flow(
     MPGGARelaxFlowSchema
         Dictionary of results. See the type-hint for the data structure.
     """
-    (mp_gga_relax_job_, mp_gga_static_job_) = customize_jobs(
-        {"mp_gga_relax_job": mp_gga_relax_job, "mp_gga_static_job": mp_gga_static_job},
-        param_swaps=job_params,
-        decorators=job_decorators,
-    ).values()
+    jobs = build_jobs(
+        job_params,
+        job_decorators,
+        mp_gga_relax_job=mp_gga_relax_job,
+        mp_gga_static_job=mp_gga_static_job,
+    )
 
     # Run the relax
-    relax_results = mp_gga_relax_job_(atoms)
+    relax_results = jobs.mp_gga_relax_job(atoms)
 
     # Run the second relax
-    double_relax_results = mp_gga_relax_job_(
+    double_relax_results = jobs.mp_gga_relax_job(
         relax_results["atoms"], prev_dir=relax_results["dir_name"]
     )
 
     # Run the static
-    static_results = mp_gga_static_job_(
+    static_results = jobs.mp_gga_static_job(
         double_relax_results["atoms"], prev_dir=double_relax_results["dir_name"]
     )
 
@@ -440,26 +441,24 @@ def mp_metagga_relax_flow(
     MPMetaGGARelaxFlowSchema
         Dictionary of results. See the type-hint for the data structure.
     """
-    (mp_prerelax_job_, mp_metagga_relax_job_, mp_metagga_static_job_) = customize_jobs(
-        {
-            "mp_prerelax_job": mp_prerelax_job,
-            "mp_metagga_relax_job": mp_metagga_relax_job,
-            "mp_metagga_static_job": mp_metagga_static_job,
-        },
-        param_swaps=job_params,
-        decorators=job_decorators,
-    ).values()
+    jobs = build_jobs(
+        job_params,
+        job_decorators,
+        mp_prerelax_job=mp_prerelax_job,
+        mp_metagga_relax_job=mp_metagga_relax_job,
+        mp_metagga_static_job=mp_metagga_static_job,
+    )
 
     # Run the PBEsol pre-relax
-    prerelax_results = mp_prerelax_job_(atoms)
+    prerelax_results = jobs.mp_prerelax_job(atoms)
 
     # Run the r2SCAN relax
-    relax_results = mp_metagga_relax_job_(
+    relax_results = jobs.mp_metagga_relax_job(
         prerelax_results["atoms"], prev_dir=prerelax_results["dir_name"]
     )
 
     # Run the r2SCAN static
-    static_results = mp_metagga_static_job_(
+    static_results = jobs.mp_metagga_static_job(
         relax_results["atoms"], prev_dir=relax_results["dir_name"]
     )
 

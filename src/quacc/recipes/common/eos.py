@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 from emmet.core.eos import EOSDoc
 
 from quacc import flow, job, subflow
 from quacc.atoms.deformation import make_volume_strains_from_bulk
-from quacc.wflow_tools.customizers import customize_jobs
+from quacc.wflow_tools.customizers import build_jobs
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -75,24 +76,24 @@ def eos_flow[Schema: RunSchema](
     EOSSchema
         See the return type-hint for the data structure.
     """
-    relax_job, static_job = customize_jobs(
-        {"relax_job": relax_job, "static_job": static_job},
-        param_defaults={"relax_job": {"relax_cell": True}},
-        param_swaps=job_params,
-        decorators=job_decorators,
-    ).values()
+    jobs = build_jobs(
+        job_params,
+        job_decorators,
+        relax_job=partial(relax_job, relax_cell=True),
+        static_job=static_job,
+    )
 
     if pre_relax:
-        undeformed_result = relax_job(atoms)
+        undeformed_result = jobs.relax_job(atoms)
         if run_static:
-            undeformed_result = static_job(undeformed_result["atoms"])
+            undeformed_result = jobs.static_job(undeformed_result["atoms"])
     else:
-        undeformed_result = static_job(atoms)
+        undeformed_result = jobs.static_job(atoms)
 
     return eos_subflow(
         undeformed_result,
-        relax_job=relax_job,
-        static_job=static_job if run_static else None,
+        relax_job=jobs.relax_job,
+        static_job=jobs.static_job if run_static else None,
         strain_kwargs=strain_kwargs,
         include_undeformed=include_undeformed,
     )

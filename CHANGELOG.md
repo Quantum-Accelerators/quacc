@@ -6,13 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
-### Fixed
+### Added
 
-- Parsl jobs and subflows now keep the name, module, docstring, and signature of the decorated function. Previously, same-named jobs from different modules could share a cache entry and return each other's results. Since the module is part of Parsl's cache key, existing Parsl checkpoints will not be reused
+- `quacc.wflow_tools.customizers.build_jobs`, which names, sets defaults for, and customizes the jobs of a flow in one call
 
 ### Changed
 
 - The common EOS and elastic tensor flows now relax the bulk cell during `pre_relax` by default. Use `job_params={"relax_job": {"relax_cell": False}}` to keep the bulk cell fixed. Both common flows support `job_params` and `job_decorators`, and the EMT and MLIP elastic wrappers delegate customization to the common flow. Strained structures remain fixed-cell relaxations.
+
+### Removed
+
+- `quacc.wflow_tools.customizers.customize_jobs`. Use `build_jobs`, passing recipe defaults as a `functools.partial`
+- The `decorator` argument of `quacc.wflow_tools.customizers.update_parameters`
+
+### Fixed
+
+- Parsl jobs and subflows now keep the name, module, docstring, and signature of the decorated function. Previously, same-named jobs from different modules could share a cache entry and return each other's results. Since the module is part of Parsl's cache key, existing Parsl checkpoints will not be reused
+- Under Dask and Ray, setting job parameters no longer discards a custom decorator's options or re-decorates a job whose decorator was set to `None`
+- `grid_phonon_flow` no longer raises a `KeyError` without `job_params["ph_job"]`, and its grid jobs keep the recipe's default input data
 
 ## [1.15.0]
 
