@@ -195,7 +195,8 @@ def _tracked_call[R](
             # If everything went okay, clean up temporary directory
             tmpdir_base = (settings.SCRATCH_DIR or settings.RESULTS_DIR).resolve()
             tmpdir = tmpdir_base / Path("tmp-" + name)
-            if tmpdir.exists():
+            # A flow can catch a failed job and carry on, so keep its files
+            if tmpdir.exists() and not any(tmpdir.rglob("failed-*")):
                 shutil.rmtree(tmpdir)
 
             return return_value
