@@ -475,6 +475,12 @@ class QuaccSettings(BaseSettings):
         "VASP_PRESET_DIR",
         "VASP_PP_PATH",
         "VASP_VDW",
+        "AIMS_BIN",
+        "AIMS_SPECIES_DEFAULTS",
+        "ESPRESSO_BIN_DIR",
+        "LOG_FILENAME",
+        "ONETEP_PP_PATH",
+        "QCHEM_NBO_EXE",
     )
     @classmethod
     def expand_paths(cls, v: Path | None) -> Path | None:

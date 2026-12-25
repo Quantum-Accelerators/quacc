@@ -90,3 +90,24 @@ def test_yaml(tmp_path, monkeypatch):
         f.write(f"SCRATCH_DIR: {p}")
     monkeypatch.setenv("QUACC_CONFIG_FILE", os.path.join(tmp_path, "quacc_test.yaml"))
     assert p.expanduser().resolve() == QuaccSettings().SCRATCH_DIR
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [
+        "AIMS_BIN",
+        "AIMS_SPECIES_DEFAULTS",
+        "ESPRESSO_BIN_DIR",
+        "LOG_FILENAME",
+        "ONETEP_PP_PATH",
+        "QCHEM_NBO_EXE",
+    ],
+)
+def test_path_settings_are_expanded(monkeypatch, tmp_path, setting):
+    monkeypatch.setenv("QUACC_TEST_DIR", str(tmp_path))
+
+    value = getattr(QuaccSettings(**{setting: "$QUACC_TEST_DIR/file"}), setting)
+    assert value == tmp_path / "file"
+
+    value = getattr(QuaccSettings(**{setting: "~/file"}), setting)
+    assert value == Path("~/file").expanduser()

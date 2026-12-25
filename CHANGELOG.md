@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Fixed
 
 - The `pp_version` parameter of the `Vasp` calculator is no longer converted to lowercase, so `pp_version="MP"` finds `potpaw_PBE.MP` on case-sensitive file systems. The legacy PBE(+U) Materials Project recipes need this for versions of `pymatgen-core` where `MPRelaxSet` uses the `PBE_MP` functional
+- `~` and environment variables are now expanded in `AIMS_BIN`, `AIMS_SPECIES_DEFAULTS`, `ESPRESSO_BIN_DIR`, `LOG_FILENAME`, `ONETEP_PP_PATH`, and `QCHEM_NBO_EXE`, as they already were for the other path settings
 
 ### Changed
 
