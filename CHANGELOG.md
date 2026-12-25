@@ -23,6 +23,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `quacc.utils.files.find_recent_logfile` no longer raises `FileNotFoundError` when given a relative directory
 - `quacc.calculators.espresso.utils.prepare_copy_files` now finds `plot_num` in the `inputpp` namelist, so the wavefunctions are listed for the `pp.x` plot types that need them
 - With `NESTED_RESULTS=True`, the `failed-` directory of a job is no longer deleted when the surrounding flow catches the failure and finishes
+- `double_relax_flow` no longer fails with a `TypeError` under the Jobflow and Dask workflow engines
+- `fastpes_static_job` and `mof_off_static_job` now run under Dask instead of returning an unexecuted `Delayed` object, and `fastpes_static_job` no longer raises a `TypeError` when you override one of its settings, such as `encut`
+- With `NESTED_RESULTS=True`, calculations no longer share one folder: later calculations in the same job get their own `-2`, `-3`, ... folder, and jobs run by a workflow engine (which are not nested) get unique folders as usual
 
 ### Changed
 
