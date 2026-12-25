@@ -2487,6 +2487,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../recipes/common/md.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  md
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../recipes/common/phonons.html" class="md-nav__link">
         
   
@@ -5769,33 +5796,6 @@
 
                 
               
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../wflow_tools/job_patterns.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  job_patterns
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
             </ul>
           </nav>
         
@@ -7449,7 +7449,7 @@ completed step at or beyond this limit.</p>
 </span><span id="quacc.runners.ase.Runner.run_md--source--__span-0-380"><a id="quacc.runners.ase.Runner.run_md--source--__codelineno-0-380" name="quacc.runners.ase.Runner.run_md--source--__codelineno-0-380"></a><span class="sd">    """</span>
 </span><span id="quacc.runners.ase.Runner.run_md--source--__span-0-381"><a id="quacc.runners.ase.Runner.run_md--source--__codelineno-0-381" name="quacc.runners.ase.Runner.run_md--source--__codelineno-0-381"></a>
 </span><span id="quacc.runners.ase.Runner.run_md--source--__span-0-382"><a id="quacc.runners.ase.Runner.run_md--source--__codelineno-0-382" name="quacc.runners.ase.Runner.run_md--source--__codelineno-0-382"></a>    <span class="c1"># Set defaults</span>
-</span><span id="quacc.runners.ase.Runner.run_md--source--__span-0-383"><a id="quacc.runners.ase.Runner.run_md--source--__codelineno-0-383" name="quacc.runners.ase.Runner.run_md--source--__codelineno-0-383"></a>    <span class="n">dynamics_kwargs</span> <span class="o">=</span> <span class="n">dynamics_kwargs</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span id="quacc.runners.ase.Runner.run_md--source--__span-0-383"><a id="quacc.runners.ase.Runner.run_md--source--__codelineno-0-383" name="quacc.runners.ase.Runner.run_md--source--__codelineno-0-383"></a>    <span class="n">dynamics_kwargs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">dynamics_kwargs</span> <span class="ow">or</span> <span class="p">{})</span>
 </span><span id="quacc.runners.ase.Runner.run_md--source--__span-0-384"><a id="quacc.runners.ase.Runner.run_md--source--__codelineno-0-384" name="quacc.runners.ase.Runner.run_md--source--__codelineno-0-384"></a>    <span class="n">maxwell_boltzmann_kwargs</span> <span class="o">=</span> <span class="n">maxwell_boltzmann_kwargs</span> <span class="ow">or</span> <span class="p">{}</span>
 </span><span id="quacc.runners.ase.Runner.run_md--source--__span-0-385"><a id="quacc.runners.ase.Runner.run_md--source--__codelineno-0-385" name="quacc.runners.ase.Runner.run_md--source--__codelineno-0-385"></a>    <span class="n">dynamics_kwargs</span><span class="p">[</span><span class="s2">"logfile"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tmpdir</span> <span class="o">/</span> <span class="s2">"md.log"</span>
 </span><span id="quacc.runners.ase.Runner.run_md--source--__span-0-386"><a id="quacc.runners.ase.Runner.run_md--source--__codelineno-0-386" name="quacc.runners.ase.Runner.run_md--source--__codelineno-0-386"></a>

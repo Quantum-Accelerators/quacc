@@ -2483,6 +2483,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../reference/quacc/recipes/common/md.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  md
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../reference/quacc/recipes/common/phonons.html" class="md-nav__link">
         
   
@@ -5581,33 +5608,6 @@
     
   
   decorators
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../reference/quacc/wflow_tools/job_patterns.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  job_patterns
 
     
   </span>
@@ -18643,11 +18643,18 @@
 </ul>
 <h3 id="removed">Removed<a class="headerlink" href="#removed" title="Permanent link">&para;</a></h3>
 <ul>
+<li>Functions that nothing in quacc called: <code>flip_atoms</code> (use <code>flip_structure</code>), <code>get_surface_energy</code>, <code>check_logfile</code>, <code>find_recent_logfile</code>, <code>prepare_copy_files</code>, <code>read_geom_mrccinp</code>, and the <code>quacc.wflow_tools.job_patterns</code> module (<code>partition</code>, <code>unpartition</code>, <code>map_partition</code>, <code>map_partitioned_lists</code>, <code>kwarg_map</code>)</li>
+<li>The unused <code>MRCCParamsInfo</code>, <code>NebSchema</code>, <code>NebTsSchema</code>, and <code>QchemQuasiIRCSchema</code> types</li>
 <li><code>quacc.wflow_tools.customizers.customize_jobs</code>. Use <code>build_jobs</code>, passing recipe defaults as a <code>functools.partial</code></li>
 <li>The <code>decorator</code> argument of <code>quacc.wflow_tools.customizers.update_parameters</code></li>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
+<li>MLIP recipes now accept list and nested dictionary calculator arguments, such as <code>overrides</code>, instead of raising <code>TypeError: unhashable type</code></li>
+<li>A failed <code>PhonopyRunner.run_phonopy</code> now moves its files to a <code>failed-</code> directory, like the other runners</li>
+<li><code>Runner.run_md</code> no longer adds <code>logfile</code> to the <code>dynamics_kwargs</code> dictionary passed in</li>
+<li><code>Summarize.opt</code> no longer crashes when no trajectory file was written (e.g. <code>opt_params={"write_files": False}</code>). In that case only the final structure is stored and <code>input_atoms</code> is left empty, including for the MLIP <code>relax_job</code>, which previously recorded the final structure as the input</li>
+<li>Under Jobflow, a job's <code>settings_swap</code> is now kept when the job is serialized, so it applies on remote workers</li>
 <li><code>quacc set</code> now accepts lists and dictionaries and stores numbers as numbers. CLI errors are short messages without tracebacks, and <code>quacc --help</code> and <code>quacc info</code> are easier to read</li>
 <li>An invalid configuration file, or a <code>WORKFLOW_ENGINE</code> that is not installed, no longer prevents <code>quacc unset</code> from repairing it. <code>quacc set</code> now warns about an engine that is not installed and suggests the closest name for a mistyped setting</li>
 <li>Parsl jobs and subflows now keep the name, module, docstring, and signature of the decorated function. Previously, same-named jobs from different modules could share a cache entry and return each other's results. Since the module is part of Parsl's cache key, existing Parsl checkpoints will not be reused</li>
