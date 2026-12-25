@@ -1,4 +1,4 @@
-"""Static API contracts checked by mypy; no calculations are executed."""
+"""Static API contracts checked by ty; no calculations are executed."""
 
 from __future__ import annotations
 
@@ -13,9 +13,11 @@ if TYPE_CHECKING:
     from ase.md.md import MolecularDynamics
     from ase.md.verlet import VelocityVerlet
     from ase.optimize.optimize import Optimizer
+    from emmet.core.eos import EOSDoc
     from pymatgen.core.structure import Structure
 
     from quacc.atoms.slabs import flip_atoms
+    from quacc.recipes.common.eos import eos_flow, eos_subflow
     from quacc.recipes.common.slabs import bulk_to_slabs_subflow, slab_to_ads_subflow
     from quacc.recipes.emt.slabs import bulk_to_slabs_flow
     from quacc.recipes.vasp.qmof import QMOFRelaxSchema
@@ -39,8 +41,11 @@ if TYPE_CHECKING:
         atoms: Atoms,
         adsorbate: Atoms,
         dynamics: DynSchema,
+        md_params: MDParams,
+        opt_params: OptParams,
         qmof: QMOFRelaxSchema,
         thermo: VibThermoSchema,
+        vasp_result: VaspSchema,
     ) -> None:
         assert_type(flip_atoms(atoms), Atoms)
         assert_type(flip_atoms(atoms, return_struct=True), Structure)
@@ -51,8 +56,8 @@ if TYPE_CHECKING:
         neb: NebResultSchema = Summarize().neb(Optimizer(atoms), n_images=2)
         assert_type(neb["ts_atoms"], Atoms)
 
-        md_params: MDParams = {"dynamics": VelocityVerlet}
-        opt_params: OptParams = {"optimizer": VelocityVerlet, "relax_cell": False}
+        _md_params: MDParams = {"dynamics": VelocityVerlet}
+        _opt_params: OptParams = {"optimizer": VelocityVerlet, "relax_cell": False}
         assert_type(md_params["dynamics"], type[MolecularDynamics])
         assert_type(opt_params["relax_cell"], bool)
 
@@ -69,3 +74,8 @@ if TYPE_CHECKING:
             slab_to_ads_subflow(atoms, adsorbate, relax_job, static_job),
             dict[str, list[VaspSchema]],
         )
+        eos = eos_subflow(vasp_result, relax_job, static_job)
+        assert_type(eos["deformed_results"], dict[str, list[VaspSchema]])
+        assert_type(eos["eos_doc"], EOSDoc)
+        eos = eos_flow(atoms, relax_job, static_job)
+        assert_type(eos["deformed_results"], dict[str, list[VaspSchema]])

@@ -61,6 +61,7 @@ def md_job(
     ensemble = cast("Literal['nve', 'nvt', 'npt']", ensemble.lower())
 
     calc_defaults: dict[str, Any] = {
+        "algo": "fast",
         "ibrion": 0,
         "isym": 0,
         "nsw": nsteps,

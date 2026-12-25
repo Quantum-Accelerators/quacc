@@ -17,7 +17,8 @@ from monty.dev import requires
 from quacc import flow, job
 from quacc.calculators.vasp.params import MPtoASEConverter
 from quacc.recipes.vasp._base import run_and_summarize
-from quacc.wflow_tools.customizers import customize_jobs
+from quacc.utils.dicts import recursive_dict_merge
+from quacc.wflow_tools.customizers import customize_jobs, strip_decorator
 
 has_atomate2 = bool(find_spec("atomate2"))
 
@@ -208,17 +209,18 @@ def fastpes_static_job(
         Dictionary of results from [quacc.schemas.vasp.VaspSummarize.run][].
         See the type-hint for the data structure.
     """
-    return matpes_static_job(
-        atoms,
-        level="PBE" if hf_exchange == 0.0 else "HSE06",
-        aexx=hf_exchange,
-        use_improvements=True,
-        encut=435,
-        kspacing=0.40,
-        setups={symbol: _fastpes_paw[symbol] for symbol in set(atoms.symbols)},
-        prev_dir=prev_dir,
-        **calc_kwargs,
-    )
+    calc_defaults = {
+        "level": "PBE" if hf_exchange == 0.0 else "HSE06",
+        "aexx": hf_exchange,
+        "use_improvements": True,
+        "encut": 435,
+        "kspacing": 0.40,
+        "setups": {symbol: _fastpes_paw[symbol] for symbol in set(atoms.symbols)},
+    }
+    calc_flags = recursive_dict_merge(calc_defaults, calc_kwargs)
+
+    # A job cannot call another job under every workflow engine
+    return strip_decorator(matpes_static_job)(atoms, prev_dir=prev_dir, **calc_flags)
 
 
 _fastpes_paw = {

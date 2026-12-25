@@ -15,7 +15,7 @@ Two ContextVars are used:
 
 from __future__ import annotations
 
-import asyncio
+import inspect
 import shutil
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -57,6 +57,7 @@ class ContextNode(MSONable):
     def __init__(self, name: str, node_type: NodeType) -> None:
         self.name = name
         self.node_type = node_type
+        self.n_calculations = 0
 
 
 # The node stack: tracks the current nesting of flow/subflow/job calls.
@@ -140,7 +141,7 @@ def tracked(node_type: NodeType) -> Callable[[Callable[P, R]], Callable[P, R]]:
         # strip_decorator() can fully unwrap back to the user's code.
         original = getattr(func, "original", func)
 
-        if asyncio.iscoroutinefunction(func):
+        if inspect.iscoroutinefunction(func):
 
             @wraps(func)
             async def async_wrapper(*args: P.args, **kwargs: P.kwargs) -> Any:
@@ -161,7 +162,7 @@ def tracked(node_type: NodeType) -> Callable[[Callable[P, R]], Callable[P, R]]:
     return decorator
 
 
-def _tracked_call(
+def _tracked_call[R](
     func: Callable[..., R],
     node_type: NodeType,
     args: tuple[Any, ...],
@@ -181,7 +182,7 @@ def _tracked_call(
         return func(*args, **kwargs)
 
     # Create a unique name we can use at this level.
-    name = make_unique_name(prefix=f"{func.__name__}-")
+    name = make_unique_name(prefix=f"{func.__name__}-")  # ty: ignore[missing-attribute]
 
     if is_top_level():
         # This is the outermost tracked call: create a unique root
@@ -195,7 +196,8 @@ def _tracked_call(
             # If everything went okay, clean up temporary directory
             tmpdir_base = (settings.SCRATCH_DIR or settings.RESULTS_DIR).resolve()
             tmpdir = tmpdir_base / Path("tmp-" + name)
-            if tmpdir.exists():
+            # A flow can catch a failed job and carry on, so keep its files
+            if tmpdir.exists() and not any(tmpdir.rglob("failed-*")):
                 shutil.rmtree(tmpdir)
 
             return return_value

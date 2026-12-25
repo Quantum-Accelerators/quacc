@@ -5,7 +5,8 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from ase.build import bulk, fcc100, molecule
+from ase import Atoms
+from ase.build import bulk, fcc100, fcc111, molecule
 from ase.io import read
 from pymatgen.core import Structure
 
@@ -174,6 +175,51 @@ def test_make_adsorbate_structures():
     assert new_atoms[0].info["adsorbates"][0]["adsorbate"] == h2o
 
 
+def test_make_adsorbate_structures_does_not_mutate_inputs():
+    atoms = fcc100("Cu", size=(2, 2, 2))
+    atoms.set_tags(None)
+    atoms.set_initial_magnetic_moments([1.0] * len(atoms))
+    atoms.center(vacuum=10, axis=2)
+    h2o = molecule("H2O")
+    find_ads_sites_kwargs = {"symm_reduce": 0.1}
+    ads_site_finder_kwargs = {"height": 0.9}
+
+    first = make_adsorbate_structures(
+        atoms,
+        h2o,
+        find_ads_sites_kwargs=find_ads_sites_kwargs,
+        ads_site_finder_kwargs=ads_site_finder_kwargs,
+    )
+    assert find_ads_sites_kwargs == {"symm_reduce": 0.1}
+    assert ads_site_finder_kwargs == {"height": 0.9}
+    assert not h2o.has("initial_magmoms")
+
+    # Reusing the same kwargs (e.g. in a loop over slabs) must work
+    second = make_adsorbate_structures(
+        atoms,
+        h2o,
+        find_ads_sites_kwargs=find_ads_sites_kwargs,
+        ads_site_finder_kwargs=ads_site_finder_kwargs,
+    )
+    assert len(second) == len(first)
+
+
+def test_make_adsorbate_structures_tags():
+    # ASE's surface builders tag each layer, but molecules have no tags
+    atoms = fcc111("Cu", size=(2, 2, 3), vacuum=8)
+    co = molecule("CO")
+    new_atoms = make_adsorbate_structures(atoms, co, modes=["ontop"])
+    assert new_atoms
+    assert new_atoms[0].get_tags().tolist() == [*atoms.get_tags(), 0, 0]
+    assert not co.has("tags")
+
+    # The reverse case: a tagged adsorbate on an untagged slab
+    atoms.set_tags(None)
+    co.set_tags(1)
+    new_atoms = make_adsorbate_structures(atoms, co, modes=["ontop"])
+    assert new_atoms[0].get_tags().tolist() == [0] * len(atoms) + [1, 1]
+
+
 def test_get_surface_energy():
     atoms = bulk("Cu")
     slab = fcc100("Cu", size=(2, 2, 2))
@@ -205,3 +251,24 @@ def test_errors():
         ValueError, match="All indices in allowed_surface_indices must be in atoms"
     ):
         make_adsorbate_structures(atoms, h2o, allowed_surface_indices=[100])
+
+
+def test_flip_atoms_oblique_cell():
+    atoms = Atoms(
+        "HHeLi",
+        cell=[[4.0, 0.0, 1.0], [1.5, 4.0, 0.5], [0.0, 0.0, 12.0]],
+        scaled_positions=[[0.1, 0.2, 0.4], [0.6, 0.3, 0.5], [0.3, 0.8, 0.65]],
+        pbc=True,
+    )
+
+    flipped = flip_atoms(atoms)
+
+    assert flipped.get_all_distances(mic=True) == pytest.approx(
+        atoms.get_all_distances(mic=True)
+    )
+    assert np.linalg.det(flipped.cell) > 0
+
+    # The surface normal is unchanged and the order of the layers is reversed
+    normal = np.cross(*atoms.cell[:2])
+    assert np.cross(*flipped.cell[:2]) == pytest.approx(normal)
+    assert list(np.argsort(flipped.positions @ normal)) == [2, 1, 0]

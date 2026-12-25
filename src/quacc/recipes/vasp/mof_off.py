@@ -13,7 +13,7 @@ from monty.dev import requires
 from quacc import flow, job
 from quacc.recipes.vasp.matpes import matpes_static_job
 from quacc.utils.dicts import recursive_dict_merge
-from quacc.wflow_tools.customizers import customize_jobs
+from quacc.wflow_tools.customizers import customize_jobs, strip_decorator
 
 has_atomate2 = bool(find_spec("atomate2"))
 
@@ -85,7 +85,8 @@ def mof_off_static_job(
             default_parameters["ivdw"] = 13
     calc_flags = recursive_dict_merge(default_parameters, calc_kwargs)
 
-    return matpes_static_job(
+    # A job cannot call another job under every workflow engine
+    return strip_decorator(matpes_static_job)(
         atoms, level=level, auto_ispin=True, prev_dir=prev_dir, **calc_flags
     )
 
@@ -94,7 +95,7 @@ def mof_off_static_job(
 @requires(has_atomate2, "atomate2 is not installed. Run `pip install quacc[atomate2]`")
 def mof_off_static_flow(
     atoms: Atoms,
-    dispersion: Literal["D3BJ", "D4"] | None = None,
+    use_dispersion: bool = True,
     job_params: dict[str, dict[str, Any]] | None = None,
     job_decorators: dict[str, Callable | None] | None = None,
 ) -> MOFOffStaticFlowSchema:
@@ -104,9 +105,9 @@ def mof_off_static_flow(
     ----------
     atoms
         Atoms object.
-    dispersion
-        Dispersion correction to apply to both static calculations: None,
-        "D3BJ", or "D4".
+    use_dispersion
+        Whether to apply dispersion corrections. If True, the PBE static
+        calculation uses D3(BJ) and the r2SCAN static calculation uses D4.
     job_params
         Custom parameters for the ``pbe_static_job`` and ``r2scan_static_job``
         steps. Use the ``all`` key to customize both steps.
@@ -122,8 +123,14 @@ def mof_off_static_flow(
     pbe_static_job, r2scan_static_job = customize_jobs(
         {"pbe_static_job": mof_off_static_job, "r2scan_static_job": mof_off_static_job},
         param_defaults={
-            "pbe_static_job": {"level": "PBE", "dispersion": dispersion},
-            "r2scan_static_job": {"level": "r2SCAN", "dispersion": dispersion},
+            "pbe_static_job": {
+                "level": "PBE",
+                "dispersion": "D3BJ" if use_dispersion else None,
+            },
+            "r2scan_static_job": {
+                "level": "r2SCAN",
+                "dispersion": "D4" if use_dispersion else None,
+            },
         },
         param_swaps=job_params,
         decorators=job_decorators,
