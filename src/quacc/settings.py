@@ -604,9 +604,9 @@ def change_settings(changes: dict[str, Any]) -> Generator[None]:
     settings = get_settings()
     original_values = {attr: getattr(settings, attr) for attr in changes}
 
-    _internally_set_settings(changes=changes)
-
     try:
+        # Inside the `try` so a rejected value does not leave earlier ones applied
+        _internally_set_settings(changes=changes)
         yield
     finally:
         _internally_set_settings(changes=original_values)
