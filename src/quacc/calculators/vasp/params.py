@@ -483,7 +483,10 @@ def remove_unused_flags(user_calc_params: dict[str, Any]) -> dict[str, Any]:
     new_user_calc_params = user_calc_params.copy()
     if new_user_calc_params.get("nsw", 0) == 0:
         # Turn off opt flags if NSW = 0
-        opt_flags = ("ediffg", "ibrion", "potim", "iopt")
+        opt_flags = ["ediffg", "iopt"]
+        # IBRION = 5-8 asks for force constants rather than ionic optimization
+        if new_user_calc_params.get("ibrion") not in (5, 6, 7, 8):
+            opt_flags += ["ibrion", "potim"]
         for opt_flag in opt_flags:
             new_user_calc_params.pop(opt_flag, None)
 

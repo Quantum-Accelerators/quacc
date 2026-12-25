@@ -2283,3 +2283,11 @@ def test_rosen_nov2026_kpts_and_overrides(caplog, preset):
 
     calc = Vasp(atoms, preset=preset, pmg_kpts={"kppvol": 100}, gamma=True)
     assert calc.parameters["gamma"] is True
+
+
+@pytest.mark.parametrize("ibrion", [5, 6, 7, 8])
+def test_force_constant_ibrion_kept_without_nsw(ibrion):
+    calc = Vasp(bulk("Cu"), ibrion=ibrion, potim=0.015)
+
+    assert calc.int_params["ibrion"] == ibrion
+    assert calc.float_params["potim"] == 0.015
