@@ -13,7 +13,7 @@ from monty.dev import requires
 from quacc import flow, job
 from quacc.recipes.vasp.matpes import matpes_static_job
 from quacc.utils.dicts import recursive_dict_merge
-from quacc.wflow_tools.customizers import customize_jobs
+from quacc.wflow_tools.customizers import customize_jobs, strip_decorator
 
 has_atomate2 = bool(find_spec("atomate2"))
 
@@ -85,7 +85,8 @@ def mof_off_static_job(
             default_parameters["ivdw"] = 13
     calc_flags = recursive_dict_merge(default_parameters, calc_kwargs)
 
-    return matpes_static_job(
+    # A job cannot call another job under every workflow engine
+    return strip_decorator(matpes_static_job)(
         atoms, level=level, auto_ispin=True, prev_dir=prev_dir, **calc_flags
     )
 
