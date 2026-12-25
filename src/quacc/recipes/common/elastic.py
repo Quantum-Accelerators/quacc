@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 from ase import units
@@ -12,8 +13,10 @@ from pymatgen.io.ase import AseAtomsAdaptor
 
 from quacc import flow, job, subflow
 from quacc.atoms.deformation import make_deformations_from_bulk
+from quacc.wflow_tools.customizers import build_jobs
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from typing import Any
 
     from ase.atoms import Atoms
@@ -31,6 +34,8 @@ def elastic_tensor_flow(
     pre_relax: bool = True,
     run_static: bool = False,
     deform_kwargs: dict[str, Any] | None = None,
+    job_params: dict[str, dict[str, Any]] | None = None,
+    job_decorators: dict[str, Callable | None] | None = None,
 ) -> ElasticSchema:
     """
     Common workflow for calculating elastic tensors.
@@ -45,28 +50,46 @@ def elastic_tensor_flow(
         The static function
     pre_relax
         Whether to run a relaxation on the bulk structure before deformation (true) or run a static
-        calculation (false)
+        calculation (false). The bulk cell is relaxed by default. Set
+        `job_params={"relax_job": {"relax_cell": False}}` to keep it fixed.
+        Deformed structures are always relaxed at fixed cell.
     run_static
         Whether to run static calculations after any relaxations on the undeformed or deformed structures
     deform_kwargs
         Additional keyword arguments to pass to [quacc.atoms.deformation.make_deformations_from_bulk][]
+    job_params
+        Custom parameters for `relax_job` and `static_job`, keyed by job name.
+        The key `"all"` applies parameters to both jobs before job-specific
+        parameters. The relaxation job defaults to `relax_cell=True`; deformed
+        structures always override this with `relax_cell=False`.
+    job_decorators
+        Custom decorators for `relax_job` and `static_job`, keyed by job name.
+        The key `"all"` applies a decorator to both jobs. A value of None strips
+        the existing decorator.
 
     Returns
     -------
     ElasticSchema
         See the return type-hint for the data structure.
     """
+    jobs = build_jobs(
+        job_params,
+        job_decorators,
+        relax_job=partial(relax_job, relax_cell=True),
+        static_job=static_job,
+    )
+
     if pre_relax:
-        undeformed_result = relax_job(atoms)
+        undeformed_result = jobs.relax_job(atoms)
         if run_static:
-            undeformed_result = static_job(undeformed_result["atoms"])
+            undeformed_result = jobs.static_job(undeformed_result["atoms"])
     else:
-        undeformed_result = static_job(atoms)
+        undeformed_result = jobs.static_job(atoms)
 
     return _elastic_tensor_subflow(
         undeformed_result=undeformed_result,
-        relax_job=relax_job,
-        static_job=static_job if run_static else None,
+        relax_job=jobs.relax_job,
+        static_job=jobs.static_job if run_static else None,
         deform_kwargs=deform_kwargs,
     )
 

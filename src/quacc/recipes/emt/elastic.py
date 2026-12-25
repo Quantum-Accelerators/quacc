@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-from functools import partial
 from typing import TYPE_CHECKING
 
 from quacc import flow
 from quacc.recipes.common.elastic import elastic_tensor_flow as elastic_tensor_flow_
 from quacc.recipes.emt.core import relax_job, static_job
-from quacc.wflow_tools.customizers import build_jobs
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -56,7 +54,10 @@ def elastic_tensor_flow(
     atoms
         Atoms object
     pre_relax
-        Whether to run a relaxation on the structure before deformation (true)
+        Whether to relax the bulk structure before deformation (true) or run a
+        static calculation (false). The bulk cell is relaxed by default. Set
+        `job_params={"relax_job": {"relax_cell": False}}` to keep it fixed.
+        Deformed structures are always relaxed at fixed cell.
     run_static
         Whether to run static calculations after any relaxations on the undeformed or deformed structures
     deform_kwargs
@@ -73,18 +74,13 @@ def elastic_tensor_flow(
     ElasticSchema
         See the return type-hint for the data structure.
     """
-    jobs = build_jobs(
-        job_params,
-        job_decorators,
-        relax_job=partial(relax_job, relax_cell=True),
-        static_job=static_job,
-    )
-
     return elastic_tensor_flow_(
         atoms=atoms,
-        relax_job=jobs.relax_job,
-        static_job=jobs.static_job,
+        relax_job=relax_job,
+        static_job=static_job,
         pre_relax=pre_relax,
         run_static=run_static,
         deform_kwargs=deform_kwargs,
+        job_params=job_params,
+        job_decorators=job_decorators,
     )
