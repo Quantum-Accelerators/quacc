@@ -1,0 +1,50 @@
+name: changelog
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  changelog:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    steps:
+      # main requires status checks, which the built-in GITHUB_TOKEN cannot bypass
+      - name: Check for the push token
+        env:
+          TOKEN: ${{ secrets.CHANGELOG_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Add the CHANGELOG_TOKEN secret described in changelog.d/README.md, then re-run this job"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.CHANGELOG_TOKEN }}
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install towncrier
+        run: pip install "towncrier>=24.8.0"
+
+      - name: Update CHANGELOG.md and push it to main
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python .github/scripts/build_changelog.py "$TAG"
+          git add CHANGELOG.md changelog.d
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update the changelog for ${TAG#v}"
+          git push origin HEAD:main

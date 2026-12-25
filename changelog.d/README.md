@@ -10,6 +10,8 @@ Name the file `<PR number>.<type>.md`, where `<type>` is `added`, `changed`, `de
 
 ## Releasing
 
-Run `towncrier build --version <version>`, which is installed by `pip install -e .[dev]`. It writes the fragments into `CHANGELOG.md` and deletes them.
+Publish a GitHub release as usual. The `changelog` workflow then writes the fragments that are part of the release into `CHANGELOG.md`, deletes them, and pushes that commit to `main`. If the version already has a section, the new entries are added to it. Pre-releases are skipped.
 
-The 1.15.0 section was started by hand, and `towncrier build` refuses to add a second section for the same version. For that release only, run `towncrier build --draft --version 1.15.0`, copy the printed entries into the existing section, and delete the fragment files.
+### One-time setup
+
+`main` requires status checks, so the workflow cannot push with its built-in token. It needs a repository secret named `CHANGELOG_TOKEN` holding a [fine-grained token](https://github.com/settings/personal-access-tokens/new) from a repository admin, limited to this repository, with **Contents: Read and write**. When the token expires the workflow fails; replace the secret and re-run the job.
