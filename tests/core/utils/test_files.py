@@ -293,3 +293,22 @@ def test_find_recent_logfile_skips_directories(tmp_path):
     logfile.touch()
 
     assert find_recent_logfile(tmp_path, ".log") == logfile.resolve()
+
+
+def test_load_yaml_calc_parent_inheritance(tmp_path, monkeypatch):
+    preset_dir = tmp_path / "presets"
+    preset_dir.mkdir()
+    (preset_dir / "parent.yaml").write_text(
+        "method: parent\nsettings:\n  system:\n    ecutwfc: 30\n    degauss: 0.01\n"
+    )
+    (preset_dir / "child.yaml").write_text(
+        "parent: parent.yaml\nmethod: child\nsettings:\n  system:\n    ecutwfc: 40\n"
+    )
+    monkeypatch.chdir(tmp_path)
+
+    config = load_yaml_calc(preset_dir / "child.yaml")
+
+    assert config == {
+        "method": "child",
+        "settings": {"system": {"ecutwfc": 40, "degauss": 0.01}},
+    }
