@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -105,7 +106,8 @@ def prep_calculator(
         if magmoms is not None and any(abs(m) > 1e-6 for m in magmoms):
             calc_flags["spin"] = "collinear"
 
-    aims_cmd = f"{settings.AIMS_PARALLEL_CMD} {settings.AIMS_BIN}"
+    parallel_cmd = os.environ.get("PARSL_MPI_PREFIX", settings.AIMS_PARALLEL_CMD)
+    aims_cmd = f"{parallel_cmd} {settings.AIMS_BIN}"
     species_path = settings.AIMS_SPECIES_DEFAULTS
     if species_dir:
         species_path = Path(species_path) / species_dir

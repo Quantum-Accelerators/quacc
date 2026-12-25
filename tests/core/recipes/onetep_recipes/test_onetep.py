@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ase.build import molecule
+from ase.calculators.onetep import OnetepTemplate
 from ase.optimize import LBFGS
 
 from quacc.recipes.onetep.core import ase_relax_job, static_job
@@ -74,3 +75,22 @@ def test_ase_relax_job(tmp_path, monkeypatch):
     }
     assert output["parameters_opt"]["max_steps"] == 2
     assert output["parameters_opt"]["optimizer"] == "LBFGS"
+
+
+def test_parsl_mpi_prefix(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PARSL_MPI_PREFIX", "srun -n 8")
+    commands = []
+    monkeypatch.setattr(
+        OnetepTemplate,
+        "execute",
+        lambda _self, _directory, profile: commands.append(profile.command),
+    )
+    copy_decompress_files(DATA_DIR, ["H.usp.gz"], tmp_path)
+    atoms = molecule("H2", cell=[10, 10, 10], pbc=True)
+
+    static_job(
+        atoms, keywords={"pseudo_path": str(tmp_path)}, pseudopotentials={"H": "H.usp"}
+    )
+
+    assert commands == ["srun -n 8 onetep.arch"]

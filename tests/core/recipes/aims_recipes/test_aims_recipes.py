@@ -242,3 +242,13 @@ def test_relax_job_agnostic_without_cell_relaxation(monkeypatch):
         "relax_geometry": "bfgs 1E-2",
     }
     assert "relax_unit_cell" not in defaults
+
+
+def test_prep_calculator_parsl_mpi_prefix(monkeypatch):
+    monkeypatch.setenv("PARSL_MPI_PREFIX", "srun -n 8")
+
+    with change_settings({"AIMS_PARALLEL_CMD": "mpirun -np 4"}):
+        calc = _base.prep_calculator(bulk("Cu"))
+
+    assert calc.profile.command.startswith("srun -n 8 ")
+    assert "mpirun" not in calc.profile.command

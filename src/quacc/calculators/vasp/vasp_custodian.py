@@ -95,7 +95,7 @@ def run_custodian(
 
     # Set defaults
     vasp_parallel_cmd = os.path.expandvars(
-        settings.VASP_PARALLEL_CMD
+        os.environ.get("PARSL_MPI_PREFIX", settings.VASP_PARALLEL_CMD)
         if isinstance(vasp_parallel_cmd, DefaultSetting)
         else vasp_parallel_cmd
     )

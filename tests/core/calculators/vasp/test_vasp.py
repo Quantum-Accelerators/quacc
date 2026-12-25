@@ -2291,3 +2291,14 @@ def test_force_constant_ibrion_kept_without_nsw(ibrion):
 
     assert calc.int_params["ibrion"] == ibrion
     assert calc.float_params["potim"] == 0.015
+
+
+def test_parsl_mpi_prefix(monkeypatch):
+    monkeypatch.setenv("PARSL_MPI_PREFIX", "srun -n 8")
+
+    with change_settings(
+        {"VASP_USE_CUSTODIAN": False, "VASP_PARALLEL_CMD": "mpirun -np 4"}
+    ):
+        calc = Vasp(bulk("Cu"), kpts=[2, 2, 2])
+
+    assert calc.command == "srun -n 8 vasp_std"

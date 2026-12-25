@@ -68,3 +68,15 @@ def test_vasp_error_exclude(monkeypatch):
 
     with pytest.raises(ValueError, match="Unknown VASP errors to exclude"):
         run_custodian(vasp_custodian_error_exclude=["not-a-vasp-error"])
+
+
+def test_run_vasp_custodian_parsl_mpi_prefix(monkeypatch):
+    monkeypatch.setenv("PARSL_MPI_PREFIX", "srun -n 8")
+    commands = []
+    monkeypatch.setattr(
+        Custodian, "run", lambda self: commands.extend(self.jobs[0].vasp_cmd)
+    )
+
+    run_custodian()
+
+    assert commands[:3] == ["srun", "-n", "8"]

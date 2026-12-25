@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING
 
 from ase.calculators.onetep import Onetep, OnetepProfile
@@ -123,7 +124,9 @@ def prep_calculator(
     calc_flags = recursive_dict_merge(calc_defaults, calc_swaps)
     settings = get_settings()
 
+    onetep_cmd = f"{os.environ.get('PARSL_MPI_PREFIX', '')} {settings.ONETEP_CMD}"
+
     return Onetep(
-        profile=OnetepProfile(f"{settings.ONETEP_CMD}", str(settings.ONETEP_PP_PATH)),
+        profile=OnetepProfile(onetep_cmd.strip(), str(settings.ONETEP_PP_PATH)),
         **calc_flags,
     )

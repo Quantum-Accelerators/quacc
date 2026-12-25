@@ -830,6 +830,10 @@ Once you have ensured that you can run VASP with quacc by following the [Calcula
     print(future1.result(), future2.result())
     ```
 
+    !!! tip "Setting the Resources for Each Job"
+
+        With Parsl's [`MPIExecutor`](https://parsl.readthedocs.io/en/stable/userguide/apps/mpi_apps.html), each job can request its own nodes and ranks via `#!Python @job(parsl_resource_specification={"num_nodes": 2, "ranks_per_node": 128})`. Parsl then sets the `PARSL_MPI_PREFIX` environment variable, which the VASP, Quantum ESPRESSO, FHI-aims, and ONETEP calculators use as the parallel command. It takes precedence over the corresponding quacc setting, so `ONETEP_CMD` should then contain only the executable and its arguments.
+
 === "Prefect"
 
     ```python

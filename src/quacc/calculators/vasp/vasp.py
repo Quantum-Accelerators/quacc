@@ -241,7 +241,10 @@ class Vasp(Vasp_):
         vasp_cmd = (
             self._settings.VASP_GAMMA_CMD if use_gamma else self._settings.VASP_CMD
         )
-        full_vasp_cmd = f"{self._settings.VASP_PARALLEL_CMD} {vasp_cmd}"
+        parallel_cmd = os.environ.get(
+            "PARSL_MPI_PREFIX", self._settings.VASP_PARALLEL_CMD
+        )
+        full_vasp_cmd = f"{parallel_cmd} {vasp_cmd}"
         LOGGER.info(f"VASP command = {full_vasp_cmd.strip()}")
 
         return full_vasp_cmd
