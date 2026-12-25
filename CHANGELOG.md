@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Removed
 
+- Functions that nothing in quacc called: `flip_atoms` (use `flip_structure`), `get_surface_energy`, `check_logfile`, `find_recent_logfile`, `prepare_copy_files`, `read_geom_mrccinp`, and the `quacc.wflow_tools.job_patterns` module (`partition`, `unpartition`, `map_partition`, `map_partitioned_lists`, `kwarg_map`)
+- The unused `MRCCParamsInfo`, `NebSchema`, `NebTsSchema`, and `QchemQuasiIRCSchema` types
 - `quacc.wflow_tools.customizers.customize_jobs`. Use `build_jobs`, passing recipe defaults as a `functools.partial`
 - The `decorator` argument of `quacc.wflow_tools.customizers.update_parameters`
 
