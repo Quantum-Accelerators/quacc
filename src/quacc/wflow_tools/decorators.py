@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from functools import partial, wraps
+from functools import partial, update_wrapper, wraps
 from typing import TYPE_CHECKING, Any, ParamSpec, TypeVar, overload
+
+from monty.json import MSONable
 
 from quacc.settings import change_settings_wrap
 from quacc.wflow_tools.context import NodeType, tracked
@@ -144,12 +146,7 @@ def job(_func: Callable[..., Any] | None = None, **kwargs: Any) -> Job:
     if _func is None:
         return partial(job, **kwargs)
 
-    changes = kwargs.pop("settings_swap", {})
-
-    if settings.WORKFLOW_ENGINE == "jobflow":
-        return _get_jobflow_wrapped_func(_func, settings_swap=changes, **kwargs)
-
-    if changes:
+    if changes := kwargs.pop("settings_swap", {}):
         _func = change_settings_wrap(_func, changes)
 
     if settings.WORKFLOW_ENGINE == "dask":
@@ -164,6 +161,10 @@ def job(_func: Callable[..., Any] | None = None, **kwargs: Any) -> Job:
 
         return Delayed_(delayed(wrapper, **kwargs))
 
+    elif settings.WORKFLOW_ENGINE == "jobflow":
+        if changes:
+            _func = _SettingsSwap(_func.__wrapped__, changes)  # ty: ignore[missing-attribute]
+        return _get_jobflow_wrapped_func(_func, **kwargs)
     elif settings.WORKFLOW_ENGINE == "parsl":
         from parsl import python_app
 
@@ -684,31 +685,32 @@ def _get_prefect_wrapped_flow(
             return prefect_flow(validate_parameters=False, **kwargs)(_func)
 
 
+class _SettingsSwap(MSONable):
+    """
+    A `settings_swap` that survives Jobflow serializing the job.
+
+    Jobflow saves a function by name, which would drop a closure holding the settings.
+    """
+
+    def __init__(self, func: Callable, changes: dict[str, Any]) -> None:
+        self.func = func
+        self.changes = changes
+        update_wrapper(self, func)
+
+    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+        from quacc.wflow_tools.customizers import strip_decorator
+
+        # After deserialization, `func` is looked up by name and is decorated
+        func = strip_decorator(self.func)
+        return change_settings_wrap(func, self.changes)(*args, **kwargs)
+
+
 def _get_jobflow_wrapped_func(
-    method: Callable | None = None, settings_swap=None, **job_kwargs: Any
+    method: Callable | None = None, **job_kwargs: Any
 ) -> Callable:
     from jobflow import job as jf_job
 
-    if settings_swap:
-        job_kwargs.setdefault("name", method.__name__)
-        wrapped = jf_job(_run_jobflow_with_settings, **job_kwargs)
-
-        @wraps(method)
-        def get_job(*args, **kwargs):
-            return wrapped(method, settings_swap, args, kwargs)
-
-        get_job.original = method
-        return get_job
-
     return jf_job(method, **job_kwargs)
-
-
-def _run_jobflow_with_settings(method, settings_swap, args, kwargs):
-    """Run a Jobflow function with settings stored in the job document."""
-    from quacc.wflow_tools.customizers import strip_decorator
-
-    method = strip_decorator(method)
-    return change_settings_wrap(method, settings_swap)(*args, **kwargs)
 
 
 def _get_jobflow_wrapped_subflow(method: Callable, **job_kwargs: Any) -> Callable:
