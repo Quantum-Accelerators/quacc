@@ -16,11 +16,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Removed
 
+- Functions that nothing in quacc called: `flip_atoms` (use `flip_structure`), `get_surface_energy`, `check_logfile`, `find_recent_logfile`, `prepare_copy_files`, `read_geom_mrccinp`, and the `quacc.wflow_tools.job_patterns` module (`partition`, `unpartition`, `map_partition`, `map_partitioned_lists`, `kwarg_map`)
+- The unused `MRCCParamsInfo`, `NebSchema`, `NebTsSchema`, and `QchemQuasiIRCSchema` types
 - `quacc.wflow_tools.customizers.customize_jobs`. Use `build_jobs`, passing recipe defaults as a `functools.partial`
 - The `decorator` argument of `quacc.wflow_tools.customizers.update_parameters`
 
 ### Fixed
 
+- MLIP recipes now accept list and nested dictionary calculator arguments, such as `overrides`, instead of raising `TypeError: unhashable type`
+- A failed `PhonopyRunner.run_phonopy` now moves its files to a `failed-` directory, like the other runners
+- `Runner.run_md` no longer adds `logfile` to the `dynamics_kwargs` dictionary passed in
+- `Summarize.opt` no longer crashes when no trajectory file was written (e.g. `opt_params={"write_files": False}`). In that case only the final structure is stored and `input_atoms` is left empty, including for the MLIP `relax_job`, which previously recorded the final structure as the input
+- Under Jobflow, a job's `settings_swap` is now kept when the job is serialized, so it applies on remote workers
 - `quacc set` now accepts lists and dictionaries and stores numbers as numbers. CLI errors are short messages without tracebacks, and `quacc --help` and `quacc info` are easier to read
 - An invalid configuration file, or a `WORKFLOW_ENGINE` that is not installed, no longer prevents `quacc unset` from repairing it. `quacc set` now warns about an engine that is not installed and suggests the closest name for a mistyped setting
 - Parsl jobs and subflows now keep the name, module, docstring, and signature of the decorated function. Previously, same-named jobs from different modules could share a cache entry and return each other's results. Since the module is part of Parsl's cache key, existing Parsl checkpoints will not be reused
