@@ -2461,6 +2461,14 @@ def test_mp_relax_set_job(patch_nonmetallic_taskdoc):
     assert output["name"] == "MP RelaxSet Static"
 
 
+@pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
+def test_matpes_fastpes_static_job_overrides(patch_metallic_taskdoc):
+    output = fastpes_static_job(bulk("Al"), encut=500, kspacing=0.3)
+
+    assert output["parameters"]["encut"] == 500
+    assert output["parameters"]["kspacing"] == 0.3
+
+
 def test_mp_relax_set_job_gamma_centered(patch_nonmetallic_taskdoc):
     from ase import Atoms
 
