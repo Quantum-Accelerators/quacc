@@ -6695,6 +6695,7 @@
 <h2 id="scenario-2-auto-generation-of-folder-structure">Scenario 2: Auto-generation of folder structure<a class="headerlink" href="#scenario-2-auto-generation-of-folder-structure" title="Permanent link">&para;</a></h2>
 <p>Quacc has a new feature for "auto-generation" of a sensible output folder structure during job execution. To enable this feature, set <code>NESTED_RESULTS</code> to <code>true</code>.</p>
 <p>Here, let us assume that <code>RESULTS_DIR</code> is set to <code>Path.cwd()</code> (i.e. the current working directory), though this can be modified just like any other setting.</p>
+<p>The folders only mirror your <code>@flow</code>, <code>@subflow</code>, and <code>@job</code> calls when no workflow engine is used. With a workflow engine, the results are laid out as in Scenario 1. If one job runs several calculations, the second and later ones are stored in sibling folders ending in <code>-2</code>, <code>-3</code>, and so on.</p>
 <h3 id="job-runtime_1">Job Runtime<a class="headerlink" href="#job-runtime_1" title="Permanent link">&para;</a></h3>
 <p>At job runtime, the file structure looks like:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>RESULTS_DIR
