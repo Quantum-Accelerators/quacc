@@ -436,7 +436,7 @@ def grid_phonon_flow(
 
     @subflow
     def _grid_phonon_subflow(
-        ph_input_data: UserDict | None,
+        ph_input_data: UserDict | dict[str, Any] | None,
         ph_init_job_results: RunSchema,
         ph_job: Job,
         nblocks: int = 1,
@@ -516,14 +516,19 @@ def grid_phonon_flow(
     # _ph_recover_subflow refers to this name
     ph_recover_job = jobs.ph_recover_job
 
+    # The subflow passes input_data when calling ph_job, which replaces the
+    # partial's value, so it must already include the defaults
+    ph_input_data = recursive_dict_merge(
+        default_job_params["ph_job"]["input_data"],
+        job_params.get("all", {}).get("input_data"),
+        job_params.get("ph_job", {}).get("input_data"),
+    )
+
     ph_init_job_results = jobs.ph_init_job(
         copy_files=copy_files, prev_outdir=prev_outdir
     )
     grid_results = _grid_phonon_subflow(
-        job_params["ph_job"]["input_data"],
-        ph_init_job_results,
-        jobs.ph_job,
-        nblocks=nblocks,
+        ph_input_data, ph_init_job_results, jobs.ph_job, nblocks=nblocks
     )
 
     return _ph_recover_subflow(grid_results)

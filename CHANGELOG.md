@@ -18,6 +18,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - `quacc.wflow_tools.customizers.customize_jobs`. Use `build_jobs`, passing recipe defaults as a `functools.partial`
 
+### Fixed
+
+- Under Dask and Ray, setting job parameters no longer discards a custom decorator's options or re-decorates a job whose decorator was set to `None`
+- `grid_phonon_flow` no longer raises a `KeyError` without `job_params["ph_job"]`, and its grid jobs keep the recipe's default input data
+
 ## [1.15.0]
 
 ### Fixed

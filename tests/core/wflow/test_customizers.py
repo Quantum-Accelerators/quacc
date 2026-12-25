@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from functools import partial
-from types import SimpleNamespace
 
 import pytest
 
@@ -76,7 +75,7 @@ def test_build_jobs_decorators():
     assert build_jobs(add=add).add(1) == 4
 
 
-def test_update_parameters_edge_cases(monkeypatch):
+def test_update_parameters_edge_cases():
     class CallableWithoutName:
         def __call__(self, value=1):
             return value
@@ -84,9 +83,3 @@ def test_update_parameters_edge_cases(monkeypatch):
     updated = update_parameters(CallableWithoutName(), {}, decorator=None)
     assert updated.__name__ == ""
     assert updated() == 1
-
-    monkeypatch.setattr(
-        "quacc.get_settings", lambda: SimpleNamespace(WORKFLOW_ENGINE="dask")
-    )
-    with pytest.raises(ValueError, match="Invalid decorator name: invalid"):
-        update_parameters(lambda: None, {}, decorator="invalid")

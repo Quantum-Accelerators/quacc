@@ -100,7 +100,7 @@ def redecorate(func: Callable, decorator: Callable | None) -> Callable:
 def update_parameters(
     func: Callable,
     params: dict[str, Any],
-    decorator: Literal["job", "flow", "subflow"] | None = "job",
+    decorator: Literal["job", "flow", "subflow"] | None = "job",  # noqa: ARG001
 ) -> Callable:
     """
     Update the parameters of a (potentially decorated) function.
@@ -112,31 +112,13 @@ def update_parameters(
     params
         The parameters and associated values to update.
     decorator
-        The decorator associated with `func`.
+        Unused; kept for backwards compatibility.
 
     Returns
     -------
     Callable
         The updated function.
     """
-    from quacc import flow, get_settings, job, subflow
-
-    settings = get_settings()
-
-    if decorator and settings.WORKFLOW_ENGINE in ("dask", "ray"):
-        if decorator == "job":
-            decorator_func = job
-        elif decorator == "flow":
-            decorator_func = flow
-        elif decorator == "subflow":
-            decorator_func = subflow
-        else:
-            raise ValueError(
-                f"Invalid decorator name: {decorator}. Valid names are: 'job', 'flow', 'subflow'"
-            )
-        func = strip_decorator(func)
-        return decorator_func(partial(func, **params))
-
     partial_fn = partial(func, **params)
     # Assigning a __name__ allows monty's jsanitize function to work correctly
     # with this partial function.

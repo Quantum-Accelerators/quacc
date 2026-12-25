@@ -133,3 +133,16 @@ def test_double_change_settings_redecorate_job(tmp_path_factory):
     client.compute(write_file_job()).result()
     assert not Path(tmp_dir1 / "job.txt").exists()
     assert Path(tmp_dir2 / "job.txt").exists()
+
+
+def test_build_jobs_keeps_decorator_with_params():
+    @job
+    def add(a, b=1):
+        return a + b
+
+    add_ = build_jobs({"add": {"b": 5}}, {"add": job(pure=True)}, add=add).add
+    assert add_(1).key == add_(1).key
+    assert client.compute(add_(1)).result() == 6
+
+    add_ = build_jobs({"add": {"b": 5}}, {"add": None}, add=add).add
+    assert add_(1) == 6
