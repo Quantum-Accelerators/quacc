@@ -5,6 +5,7 @@ import subprocess
 import sys
 
 import pytest
+from ruamel.yaml import YAML
 
 
 def _run(config_file, *args):
@@ -67,3 +68,38 @@ def test_missing_engine(tmp_path, monkeypatch):
     response = run("unset", "WORKFLOW_ENGINE")
     assert response.returncode == 0, response.stderr
     assert "WORKFLOW_ENGINE" not in config_file.read_text()
+
+
+@pytest.mark.parametrize(
+    ("parameter", "raw_value", "stored"),
+    [
+        ("VASP_CUSTODIAN_HANDLERS", '["VaspErrorHandler"]', ["VaspErrorHandler"]),
+        ("ESPRESSO_BINARIES", '{"pw": "pw.x"}', {"pw": "pw.x"}),
+        ("VASP_CUSTODIAN_MAX_ERRORS", "3", 3),
+        ("VASP_PP_VERSION", "54", "54"),
+        ("VASP_PARALLEL_CMD", "srun -N 2 # note", "srun -N 2 # note"),
+        ("GZIP_FILES", "False", False),
+    ],
+)
+def test_set_value_types(tmp_path, parameter, raw_value, stored):
+    config_file = tmp_path / "quacc.yaml"
+
+    response = _run(config_file, "set", parameter, raw_value)
+
+    assert response.returncode == 0, response.stderr
+    assert YAML(typ="safe").load(config_file) == {parameter: stored}
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (("set", "GZIP_FILE", "false"), "Did you mean GZIP_FILES?"),
+        (("set", "GZIP_FILES", "maybe"), "Invalid value for GZIP_FILES"),
+    ],
+)
+def test_errors_have_no_traceback(tmp_path, args, message):
+    response = _run(tmp_path / "quacc.yaml", *args)
+
+    assert response.returncode == 1
+    assert message in response.stderr
+    assert "Traceback" not in response.stderr
