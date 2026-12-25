@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from functools import partial, wraps
+from functools import partial, update_wrapper, wraps
 from typing import TYPE_CHECKING, Any, ParamSpec, TypeVar, overload
+
+from monty.json import MSONable
 
 from quacc.settings import change_settings_wrap
 from quacc.wflow_tools.context import NodeType, tracked
@@ -160,6 +162,8 @@ def job(_func: Callable[..., Any] | None = None, **kwargs: Any) -> Job:
         return Delayed_(delayed(wrapper, **kwargs))
 
     elif settings.WORKFLOW_ENGINE == "jobflow":
+        if changes:
+            _func = _SettingsSwap(_func.__wrapped__, changes)  # ty: ignore[missing-attribute]
         return _get_jobflow_wrapped_func(_func, **kwargs)
     elif settings.WORKFLOW_ENGINE == "parsl":
         from parsl import python_app
@@ -679,6 +683,26 @@ def _get_prefect_wrapped_flow(
             return prefect_flow(validate_parameters=False, **kwargs)(sync_wrapper)
         else:
             return prefect_flow(validate_parameters=False, **kwargs)(_func)
+
+
+class _SettingsSwap(MSONable):
+    """
+    A `settings_swap` that survives Jobflow serializing the job.
+
+    Jobflow saves a function by name, which would drop a closure holding the settings.
+    """
+
+    def __init__(self, func: Callable, changes: dict[str, Any]) -> None:
+        self.func = func
+        self.changes = changes
+        update_wrapper(self, func)
+
+    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+        from quacc.wflow_tools.customizers import strip_decorator
+
+        # After deserialization, `func` is looked up by name and is decorated
+        func = strip_decorator(self.func)
+        return change_settings_wrap(func, self.changes)(*args, **kwargs)
 
 
 def _get_jobflow_wrapped_func(
