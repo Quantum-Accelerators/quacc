@@ -5,10 +5,8 @@ from pathlib import Path
 
 import pytest
 from ase.build import bulk
-from ase.calculators.emt import EMT
 
 from quacc import change_settings, flow, get_settings, job, subflow
-from quacc.runners.ase import Runner
 from quacc.wflow_tools.context import get_context_path, get_directory_context
 
 
@@ -203,6 +201,40 @@ def test_no_symlinks_without_scratch_dir(tmp_path, nested_results):
         assert not any(x.is_symlink() for x in tmp_path.rglob("*"))
 
 
+def test_nested_results_two_calculations_in_one_job(tmp_path):
+    from ase.calculators.emt import EMT
+
+    from quacc.runners.ase import Runner
+
+    with change_settings({"NESTED_RESULTS": True, "RESULTS_DIR": tmp_path}):
+
+        @job
+        def two_calculations():
+            return [
+                Path(Runner(bulk("Cu"), EMT()).run_calc().calc.directory)
+                for _ in range(2)
+            ]
+
+        first, second = two_calculations()
+
+    assert second == first.with_name(f"{first.name}-2")
+
+
+def test_nested_results_without_tracked_context(tmp_path):
+    from ase.calculators.emt import EMT
+
+    from quacc.runners.ase import Runner
+
+    # Jobs run by a workflow engine have no tracked context
+    with change_settings({"NESTED_RESULTS": True, "RESULTS_DIR": tmp_path}):
+        first, second = (
+            Path(Runner(bulk("Cu"), EMT()).run_calc().calc.directory) for _ in range(2)
+        )
+
+    assert first != second
+    assert first.parent == second.parent == tmp_path.resolve()
+
+
 @pytest.mark.skipif(os.name == "nt", reason="Symlinks not supported on Windows")
 @pytest.mark.parametrize("nested_results", [False, True])
 def test_symlink_failed_after_job_failure(tmp_path, nested_results):
@@ -235,29 +267,3 @@ def test_symlink_failed_after_job_failure(tmp_path, nested_results):
         assert failed_symlinks[0].resolve().name.startswith("failed-")
         # Original tmp symlink should be gone
         assert not any(results_dir.glob("symlink-tmp-*"))
-
-
-def test_nested_results_two_calculations_in_one_job(tmp_path):
-    with change_settings({"NESTED_RESULTS": True, "RESULTS_DIR": tmp_path}):
-
-        @job
-        def two_calculations():
-            return [
-                Path(Runner(bulk("Cu"), EMT()).run_calc().calc.directory)
-                for _ in range(2)
-            ]
-
-        first, second = two_calculations()
-
-    assert second == first.with_name(f"{first.name}-2")
-
-
-def test_nested_results_without_tracked_context(tmp_path):
-    # Jobs run by a workflow engine have no tracked context
-    with change_settings({"NESTED_RESULTS": True, "RESULTS_DIR": tmp_path}):
-        first, second = (
-            Path(Runner(bulk("Cu"), EMT()).run_calc().calc.directory) for _ in range(2)
-        )
-
-    assert first != second
-    assert first.parent == second.parent == tmp_path.resolve()
