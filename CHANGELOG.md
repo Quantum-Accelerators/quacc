@@ -10,6 +10,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - The `pp_version` parameter of the `Vasp` calculator is no longer converted to lowercase, so `pp_version="MP"` finds `potpaw_PBE.MP` on case-sensitive file systems. The legacy PBE(+U) Materials Project recipes need this for versions of `pymatgen-core` where `MPRelaxSet` uses the `PBE_MP` functional
 - `qmof_relax_job` no longer ignores `copy_files`; the files are copied into the first step of the workflow
+- Flipping a slab (`flip_atoms`, `flip_structure`, and `make_slabs_from_bulk(flip_asymmetric=True)`) now rotates the cell together with the atoms. Previously only the positions were rotated, which distorted the structure for many non-orthogonal cells, including some default slabs of cubic crystals such as GaAs
+- `elastic_tensor_flow` with `run_static=True` now fits the elastic tensor to the stresses of the deformed statics rather than those of the deformed relaxations
+- `double_relax_flow` no longer fails with a `TypeError` under the Jobflow and Dask workflow engines
+- `fastpes_static_job` and `mof_off_static_job` now run under Dask instead of returning an unexecuted `Delayed` object, and `fastpes_static_job` no longer raises a `TypeError` when you override one of its settings, such as `encut`
+- A failed `Runner.run_neb` now moves its files to a `failed-` directory, like the other runs, instead of leaving them in a `tmp-` directory
+- With `CREATE_UNIQUE_DIR=False`, subfolders written by a calculation are now merged into existing ones in the results directory instead of being nested inside them
+- `change_settings` now restores the earlier settings when one of the new values fails validation
+- The `"npt"` MD preset now sets `pfactor` to `(75 fs)**2 * 100 GPa`, as ASE documents. It was `75**2 * fs`, about 16 times larger, which made the barostat much slower than intended. Pass `md_params={"dynamics_kwargs": {"pfactor": 75.0**2 * ase.units.fs}}` to reproduce old runs
+- Running NBO through Q-Chem without `QCHEM_NBO_EXE` set now raises Custodian's error about the missing executable, instead of looking for an executable named `None`
+- A failed `GenericRunner.run_cmd` now moves its files to a `failed-` directory, like the other runners
+- YAML presets with a `parent` now inherit nested settings at any depth rather than only one level, can override scalar values without raising an `AttributeError`, and resolve relative parent paths from their own directory rather than the working directory
+- The `Vasp` calculator no longer removes `ibrion` and `potim` when `nsw` is 0 or unset and `ibrion` is 5-8 (finite differences or DFPT)
+- `~` and environment variables are now expanded in `AIMS_BIN`, `AIMS_SPECIES_DEFAULTS`, `ESPRESSO_BIN_DIR`, `LOG_FILENAME`, `ONETEP_PP_PATH`, and `QCHEM_NBO_EXE`, as they already were for the other path settings
+- `quacc.utils.files.find_recent_logfile` no longer raises `FileNotFoundError` when given a relative directory
+- `quacc.calculators.espresso.utils.prepare_copy_files` now finds `plot_num` in the `inputpp` namelist, so the wavefunctions are listed for the `pp.x` plot types that need them
+- With `NESTED_RESULTS=True`, the `failed-` directory of a job is no longer deleted when the surrounding flow catches the failure and finishes
+- With `NESTED_RESULTS=True`, calculations no longer share one folder: later calculations in the same job get their own `-2`, `-3`, ... folder, and jobs run by a workflow engine (which are not nested) get unique folders as usual
+- `settings_swap` and `NESTED_RESULTS` now apply for the whole run of `async def` jobs and flows, not just until the coroutine is created
 
 ### Changed
 
