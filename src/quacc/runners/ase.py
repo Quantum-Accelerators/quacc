@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from contextlib import nullcontext
+from contextlib import nullcontext, suppress
 from copy import deepcopy
 from importlib.util import find_spec
 from logging import getLogger
@@ -31,6 +31,7 @@ from ase.vibrations import Vibrations
 from monty.dev import requires
 from monty.os.path import zpath
 
+from quacc import JobFailure
 from quacc.runners._base import AtomsT, BaseRunner
 from quacc.runners.prep import calc_cleanup, calc_setup, terminate
 from quacc.utils.dicts import recursive_dict_merge
@@ -503,10 +504,17 @@ class Runner(BaseRunner[AtomsT]):
         traj_file = neb_tmpdir / traj_filename
         traj = Trajectory(traj_file, "w", atoms=neb)
 
-        dyn = optimizer(cast("Atoms", neb), **optimizer_kwargs)
-        dyn.attach(traj.write)
-        dyn.run(**({"fmax": fmax, "steps": max_steps} | run_kwargs))
-        traj.close()
+        try:
+            with traj:
+                dyn = optimizer(cast("Atoms", neb), **optimizer_kwargs)
+                dyn.attach(traj.write)
+                dyn.run(**({"fmax": fmax, "steps": max_steps} | run_kwargs))
+        except Exception as exception:
+            # Move the files to a `failed-` directory, as the other runs do, but
+            # keep raising the original exception
+            with suppress(JobFailure):
+                terminate(neb_tmpdir, exception)
+            raise
 
         calc_cleanup(None, neb_tmpdir, neb_results_dir)
         traj.filename = zpath(str(neb_results_dir / traj_filename))
