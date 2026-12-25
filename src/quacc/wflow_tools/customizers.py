@@ -150,86 +150,6 @@ def update_parameters(
     return partial_fn
 
 
-def customize_jobs(
-    jobs: dict[str, Callable],
-    param_defaults: dict[str, dict[str, Any]] | None = None,
-    param_swaps: dict[str, dict[str, Any]] | None = None,
-    decorators: dict[str, Callable | None] | None = None,
-) -> dict[str, Callable]:
-    """
-    Customize a mapping of workflow jobs with decorators and common parameters.
-
-    Parameters
-    ----------
-    jobs
-        Mapping of job names to functions. The names are used as keys in
-        `param_defaults`, `param_swaps`, and `decorators`.
-    param_defaults
-        Default parameters to apply to each job. The keys of this dictionary
-        correspond to the keys in `jobs`. If the key `"all"` is present, its
-        parameters are applied to every job before job-specific parameters.
-        If the value is `None`, no default parameters are applied to that job.
-    param_swaps
-        User overrides of parameters to apply to each job. The keys of this
-        dictionary correspond to the keys in `jobs`. If the key `"all"` is
-        present, its parameters are applied to every job before job-specific
-        parameters. If the value is `None`, no parameters are applied to that job.
-        All swaps, including those under `"all"`, take priority over
-        `param_defaults`. Parameters are merged with
-        [quacc.utils.dicts.recursive_dict_merge][], so nested dictionaries are
-        merged rather than replaced.
-    decorators
-        Custom decorators to apply to each job. The keys of this dictionary
-        correspond to the keys in `jobs`. If the key `"all"` is present, its
-        decorator is applied to every job before job-specific decorators. A value
-        of `None` strips the existing decorator from that job.
-
-    Returns
-    -------
-    dict[str, Callable]
-        Mapping of customized jobs in the same order as `jobs`.
-    """
-    param_defaults = param_defaults or {}
-    param_swaps = param_swaps or {}
-    decorators = decorators or {}
-    names = list(jobs)
-
-    if "all" in jobs:
-        raise ValueError("Invalid function name: 'all' is a reserved name.")
-    if bad_decorator_keys := [k for k in decorators if k not in jobs and k != "all"]:
-        raise ValueError(
-            f"Invalid decorator keys: {bad_decorator_keys}. Valid keys are: {names}"
-        )
-    if bad_parameter_keys := [
-        k for k in {**param_defaults, **param_swaps} if k not in jobs and k != "all"
-    ]:
-        raise ValueError(
-            f"Invalid parameter keys: {bad_parameter_keys}. Valid keys are: {names}"
-        )
-
-    updated_jobs = {}
-    for name, func in jobs.items():
-        func_ = deepcopy(func)
-        if "all" in decorators:
-            func_ = redecorate(func_, decorators["all"])
-        if name in decorators:
-            func_ = redecorate(func_, decorators[name])
-
-        # User swaps always take priority over the recipe defaults, so a swap
-        # under "all" must also override a job-specific default.
-        params = recursive_dict_merge(
-            param_defaults.get("all"),
-            param_defaults.get(name),
-            param_swaps.get("all"),
-            param_swaps.get(name),
-        )
-        if params:
-            func_ = update_parameters(func_, params)
-        updated_jobs[name] = func_
-
-    return updated_jobs
-
-
 def build_jobs(
     job_params: dict[str, dict[str, Any]] | None = None,
     job_decorators: dict[str, Callable | None] | None = None,
@@ -242,9 +162,19 @@ def build_jobs(
     Parameters
     ----------
     job_params
-        User parameter overrides, passed to `customize_jobs` as `param_swaps`.
+        User overrides of parameters to apply to each job. The keys of this
+        dictionary correspond to the names in `jobs`. If the key `"all"` is
+        present, its parameters are applied to every job before job-specific
+        parameters. If the value is `None`, no parameters are applied to that job.
+        All overrides, including those under `"all"`, take priority over the
+        recipe defaults. Parameters are merged with
+        [quacc.utils.dicts.recursive_dict_merge][], so nested dictionaries are
+        merged rather than replaced.
     job_decorators
-        User decorator overrides, passed to `customize_jobs` as `decorators`.
+        Custom decorators to apply to each job. The keys of this dictionary
+        correspond to the names in `jobs`. If the key `"all"` is present, its
+        decorator is applied to every job before job-specific decorators. A value
+        of `None` strips the existing decorator from that job.
     **jobs
         Each step of the flow, keyed by its public name. Pass a job, or a
         `functools.partial` of a job with keyword arguments as recipe defaults.
@@ -254,14 +184,38 @@ def build_jobs(
     SimpleNamespace
         The customized jobs, accessible as attributes by name.
     """
-    funcs: dict[str, Callable] = {}
-    defaults: dict[str, dict[str, Any]] = {}
-    for name, func in jobs.items():
-        if isinstance(func, partial):
-            funcs[name], defaults[name] = func.func, func.keywords
-        else:
-            funcs[name] = func
+    job_params = job_params or {}
+    job_decorators = job_decorators or {}
+    names = list(jobs)
 
-    return SimpleNamespace(
-        **customize_jobs(funcs, defaults, job_params, job_decorators)
-    )
+    if "all" in jobs:
+        raise ValueError("Invalid function name: 'all' is a reserved name.")
+    if bad_keys := [k for k in job_decorators if k not in jobs and k != "all"]:
+        raise ValueError(f"Invalid decorator keys: {bad_keys}. Valid keys are: {names}")
+    if bad_keys := [k for k in job_params if k not in jobs and k != "all"]:
+        raise ValueError(f"Invalid parameter keys: {bad_keys}. Valid keys are: {names}")
+
+    built = {}
+    for name, job_ in jobs.items():
+        func, defaults = job_, {}
+        if isinstance(job_, partial):
+            if job_.args:
+                raise ValueError(f"Defaults for '{name}' must be keyword arguments.")
+            func, defaults = job_.func, job_.keywords
+
+        func_ = deepcopy(func)
+        if "all" in job_decorators:
+            func_ = redecorate(func_, job_decorators["all"])
+        if name in job_decorators:
+            func_ = redecorate(func_, job_decorators[name])
+
+        # User overrides always take priority over the recipe defaults, so one
+        # under "all" must also override a job-specific default.
+        params = recursive_dict_merge(
+            defaults, job_params.get("all"), job_params.get(name)
+        )
+        if params:
+            func_ = update_parameters(func_, params)
+        built[name] = func_
+
+    return SimpleNamespace(**built)

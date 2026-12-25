@@ -6,31 +6,31 @@ from types import SimpleNamespace
 import pytest
 
 from quacc import job
-from quacc.wflow_tools.customizers import build_jobs, customize_jobs, update_parameters
+from quacc.wflow_tools.customizers import build_jobs, update_parameters
 
 
-def test_customize_jobs():
+def test_build_jobs():
     def add(a, b=1):
         return a + b
 
     def mult(a, b=2):
         return a * b
 
-    jobs = customize_jobs(
-        {"add": add, "mult": mult}, param_swaps={"all": {"b": 3}, "add": {"b": 4}}
-    )
-    assert list(jobs) == ["add", "mult"]
-    assert jobs["add"](1) == 5
-    assert jobs["mult"](2) == 6
+    jobs = build_jobs({"all": {"b": 3}, "add": {"b": 4}}, add=add, mult=mult)
+    assert jobs.add(1) == 5
+    assert jobs.mult(2) == 6
 
     with pytest.raises(ValueError, match="Invalid parameter keys"):
-        customize_jobs({"add": add}, param_swaps={"bad": {"b": 2}})
+        build_jobs({"bad": {"b": 2}}, add=add)
 
     with pytest.raises(ValueError, match="reserved name"):
-        customize_jobs({"all": add})
+        build_jobs(all=add)
+
+    with pytest.raises(ValueError, match="must be keyword arguments"):
+        build_jobs(add=partial(add, 1))
 
 
-def test_customize_jobs_all_swaps_override_job_defaults():
+def test_build_jobs_all_params_override_job_defaults():
     def static_job(kspacing=None, input_data=None, relax_cell=False):
         return {
             "kspacing": kspacing,
@@ -38,91 +38,42 @@ def test_customize_jobs_all_swaps_override_job_defaults():
             "relax_cell": relax_cell,
         }
 
-    jobs = customize_jobs(
-        {"static_job": static_job, "other_job": static_job},
-        param_defaults={
-            "all": {"relax_cell": True},
-            "static_job": {
-                "kspacing": 0.2,
-                "input_data": {"system": {"occupations": "tetrahedra"}},
-            },
-        },
-        param_swaps={
+    jobs = build_jobs(
+        {
             "all": {"kspacing": 0.1, "input_data": {"system": {"ecutwfc": 60}}},
             "other_job": {"kspacing": 0.3},
         },
+        static_job=partial(
+            static_job,
+            kspacing=0.2,
+            input_data={"system": {"occupations": "tetrahedra"}},
+        ),
+        other_job=static_job,
     )
-    assert jobs["static_job"]() == {
+    assert jobs.static_job() == {
         "kspacing": 0.1,
         "input_data": {"system": {"occupations": "tetrahedra", "ecutwfc": 60}},
-        "relax_cell": True,
+        "relax_cell": False,
     }
-    assert jobs["other_job"]() == {
+    assert jobs.other_job() == {
         "kspacing": 0.3,
         "input_data": {"system": {"ecutwfc": 60}},
-        "relax_cell": True,
+        "relax_cell": False,
     }
 
-    with pytest.raises(ValueError, match="Invalid parameter keys"):
-        customize_jobs({"add": static_job}, param_defaults={"bad": {"b": 2}})
 
-
-def test_basic_customizers():
+def test_build_jobs_decorators():
     def add(a, b=1, c=2):
         return a + b + c
 
-    def mult(a, b=1, c=2, d=2):
-        return a * b * c * d
-
-    jobs = customize_jobs({"add": add, "mult": mult}, param_swaps={"add": {"b": 2}})
-    add_, mult_ = jobs.values()
-    assert add_(1) == 5
-    assert mult_(1) == 4
+    jobs = build_jobs({"add": {"b": 2}}, {"add": job()}, add=add)
+    assert jobs.add(1) == 5
     assert add(1) == 4
-    assert mult(1) == 4
-
-    jobs = customize_jobs(
-        {"add": add, "mult": mult}, param_swaps={"add": {"b": 2}, "mult": {"b": 2}}
-    )
-    add_, mult_ = jobs.values()
-    assert add_(1) == 5
-    assert mult_(1) == 8
-    assert add(1) == 4
-    assert mult(1) == 4
-
-    jobs = customize_jobs(
-        {"add": add, "mult": mult},
-        param_swaps={"add": {"b": 2}, "mult": {"b": 2}},
-        decorators={"add": job(), "mult": job()},
-    )
-    add_, mult_ = jobs.values()
-    assert add_(1) == 5
-    assert mult_(1) == 8
-    assert add(1) == 4
-    assert mult(1) == 4
-
-    jobs = customize_jobs({"add": add, "mult": mult}, param_swaps={"all": {"b": 2}})
-    add_, mult_ = jobs.values()
-    assert add_(1) == 5
-    assert mult_(1) == 8
-    assert add(1) == 4
-    assert mult(1) == 4
-
-    with pytest.raises(
-        ValueError,
-        match=r"Invalid parameter keys: \['bad'\]. Valid keys are: \['add', 'mult']",
-    ):
-        customize_jobs({"add": add, "mult": mult}, param_swaps={"bad": {"b": 2}})
-
-    with pytest.raises(
-        ValueError, match="Invalid function name: 'all' is a reserved name"
-    ):
-        customize_jobs({"all": add}, param_swaps={"all": {"b": 2}})
 
     with pytest.raises(ValueError, match="Invalid decorator keys"):
-        customize_jobs({"add": add}, decorators={"bad": job})
+        build_jobs(None, {"bad": job}, add=add)
 
-    assert customize_jobs({"add": add})["add"](1) == 4
+    assert build_jobs(add=add).add(1) == 4
 
 
 def test_update_parameters_edge_cases(monkeypatch):
@@ -139,15 +90,3 @@ def test_update_parameters_edge_cases(monkeypatch):
     )
     with pytest.raises(ValueError, match="Invalid decorator name: invalid"):
         update_parameters(lambda: None, {}, decorator="invalid")
-
-
-def test_build_jobs():
-    def add(a, b=1, c=0):
-        return a + b + c
-
-    jobs = build_jobs({"two": {"c": 10}}, {"one": None}, one=add, two=partial(add, b=2))
-    assert jobs.one(1) == 2
-    assert jobs.two(1) == 13
-
-    with pytest.raises(ValueError, match="Invalid parameter keys"):
-        build_jobs({"bad": {"b": 2}}, one=add)
