@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import os
+from difflib import get_close_matches
+from importlib.util import find_spec
+from pathlib import Path
 from typing import TYPE_CHECKING
 
+from pydantic import ValidationError
 from rich import print as rich_print
 from typer import Exit, Option, Typer
 
 from quacc import get_settings
-from quacc.settings import QuaccSettings, _type_handler
+from quacc.settings import _DEFAULT_CONFIG_FILE_PATH, QuaccSettings, _type_handler
 
 if TYPE_CHECKING:
-    from pathlib import Path
     from typing import Any
 
 app = Typer()
@@ -79,18 +83,19 @@ def set_(parameter: str, new_value: str) -> None:
     -------
     None
     """
-    from quacc.settings import _DEFAULT_CONFIG_FILE_PATH
-
-    settings = get_settings()
-
-    config_file = settings.CONFIG_FILE or _DEFAULT_CONFIG_FILE_PATH
+    config_file = _get_config_file()
     parameter = parameter.upper()
 
     new_value = _type_handler({parameter: new_value})[parameter]
-    _parameter_handler(parameter, settings.model_dump(), value=new_value)
+    _parameter_handler(parameter, value=new_value)
 
     rich_print(f"Setting `{parameter}` to `{new_value}` in {config_file}")
     _update_setting(parameter, new_value, config_file)
+    if parameter == "WORKFLOW_ENGINE" and new_value and not find_spec(new_value):
+        rich_print(
+            f"Warning: {new_value} is not installed. Install it with "
+            f"`pip install 'quacc\\[{new_value}]'`."
+        )
 
 
 @app.command()
@@ -108,15 +113,17 @@ def unset(parameter: str) -> None:
     -------
     None
     """
-    from quacc.settings import _DEFAULT_CONFIG_FILE_PATH
+    config_file = _get_config_file()
 
-    settings = get_settings()
-    CONFIG_FILE = settings.CONFIG_FILE or _DEFAULT_CONFIG_FILE_PATH
-    parameter = parameter.upper()
+    # A key that is not a setting can still be removed if it is in the file
+    keys = [k for k in _read_config(config_file) if k.upper() == parameter.upper()]
+    if not keys:
+        _parameter_handler(parameter.upper())
+        keys = [parameter.upper()]
 
-    _parameter_handler(parameter, settings.model_dump())
-    rich_print(f"Unsetting `{parameter}` in {CONFIG_FILE}")
-    _delete_setting(parameter, CONFIG_FILE)
+    rich_print(f"Unsetting `{parameter}` in {config_file}")
+    for key in keys:
+        _delete_setting(key, config_file)
 
 
 @app.command("info")
@@ -144,9 +151,45 @@ quacc settings: {settings}
     )
 
 
-def _parameter_handler(
-    parameter: str, settings_dict: dict, value: Any = object
-) -> None:
+def _get_config_file() -> Path:
+    """
+    Get the path to the configuration file, even if the settings in it are invalid.
+
+    Returns
+    -------
+    Path
+        The path to the configuration file.
+    """
+    try:
+        return get_settings().CONFIG_FILE
+    except ValidationError:
+        path = os.environ.get("QUACC_CONFIG_FILE", _DEFAULT_CONFIG_FILE_PATH)
+        return Path(path).expanduser().resolve()
+
+
+def _read_config(config_file: Path) -> dict[str, Any]:
+    """
+    Read the configuration file.
+
+    Parameters
+    ----------
+    config_file
+        The path to the configuration file.
+
+    Returns
+    -------
+    dict
+        The contents of the file, which is empty if the file does not exist.
+    """
+    from ruamel.yaml import YAML
+
+    if not config_file.exists():
+        return {}
+    with config_file.open() as yaml_file:
+        return YAML().load(yaml_file) or {}
+
+
+def _parameter_handler(parameter: str, value: Any = object) -> None:
     """
     Check if the parameter is a valid quacc configuration variable.
 
@@ -154,8 +197,6 @@ def _parameter_handler(
     ----------
     parameter
         The quacc parameter to check.
-    settings_dict
-        The quacc settings.
     value
         The value to set the parameter to.
 
@@ -163,14 +204,17 @@ def _parameter_handler(
     -------
     None
     """
-    if parameter not in settings_dict:
+    if parameter not in QuaccSettings.model_fields:
         msg = f"{parameter} is not a supported quacc configuration variable."
+        if matches := get_close_matches(parameter, QuaccSettings.model_fields, n=1):
+            msg += f" Did you mean {matches[0]}?"
         raise ValueError(msg)
     if parameter == "CONFIG_FILE":
         msg = "Cannot set the CONFIG_FILE parameter via the CLI."
         raise ValueError(msg)
     if value is not object:
-        QuaccSettings(**{f"{parameter}": value})
+        # Skip the existing file so that its other entries can't block this one
+        QuaccSettings(**{"CONFIG_FILE": os.devnull, parameter: value})
 
 
 def _delete_setting(key: str, config_file: Path) -> None:
