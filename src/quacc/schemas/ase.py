@@ -74,7 +74,7 @@ class Summarize:
         self.additional_fields = additional_fields or {}
         self._settings = get_settings()
 
-    def run(self, final_atoms: Atoms, input_atoms: Atoms) -> RunSchema:
+    def run(self, final_atoms: Atoms, input_atoms: Atoms | None) -> RunSchema:
         """
         Get tabulated results from a standard ASE run.
 
@@ -83,7 +83,7 @@ class Summarize:
         final_atoms
             ASE Atoms following a calculation. A calculator must be attached.
         input_atoms
-            Input ASE Atoms object to store.
+            Input ASE Atoms object to store, or None if it is not available.
 
         Returns
         -------
@@ -148,7 +148,7 @@ class Summarize:
             ASE Trajectory object or list[Atoms] from reading a trajectory file.
             If None, the trajectory is read from `dyn.trajectory`. If no
             trajectory file was written (e.g. `write_files=False`), only the
-            final structure is stored.
+            final structure is stored and `input_atoms` is left empty.
         check_convergence
             Whether to check the convergence of the calculation. Defaults to True in
             settings.
@@ -181,9 +181,13 @@ class Summarize:
             )
         trajectory_results = [atoms.calc.results for atoms in atoms_trajectory]
 
-        initial_atoms = getattr(dyn, "input_atoms", None)
-        if initial_atoms is None:
-            initial_atoms = atoms_trajectory[0]
+        # Without a trajectory, the input structure is unknown because the
+        # Atoms object is updated in place
+        initial_atoms = (
+            None
+            if trajectory is None and dyn.trajectory is None
+            else atoms_trajectory[0]
+        )
         directory = self.directory or final_atoms.calc.directory
 
         # Check convergence

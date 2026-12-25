@@ -129,7 +129,7 @@ def test_relax_job_without_files(tmp_path, monkeypatch, relax_cell):
     assert output["converged"]
     assert len(output["trajectory"]) == 1
     assert output["trajectory"][0] == output["atoms"]
-    assert output["input_atoms"]["atoms"] == atoms
+    assert not output["input_atoms"]
     assert output["atoms"] != atoms
     assert not list(tmp_path.rglob("opt.traj*"))
 
