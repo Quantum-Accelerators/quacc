@@ -57,6 +57,7 @@ class ContextNode(MSONable):
     def __init__(self, name: str, node_type: NodeType) -> None:
         self.name = name
         self.node_type = node_type
+        self.n_calculations = 0
 
 
 # The node stack: tracks the current nesting of flow/subflow/job calls.
