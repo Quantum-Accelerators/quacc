@@ -380,7 +380,7 @@ class Runner(BaseRunner[AtomsT]):
         """
 
         # Set defaults
-        dynamics_kwargs = dynamics_kwargs or {}
+        dynamics_kwargs = dict(dynamics_kwargs or {})
         maxwell_boltzmann_kwargs = maxwell_boltzmann_kwargs or {}
         dynamics_kwargs["logfile"] = self.tmpdir / "md.log"
 
