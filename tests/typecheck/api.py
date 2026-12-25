@@ -1,4 +1,4 @@
-"""Static API contracts checked by mypy; no calculations are executed."""
+"""Static API contracts checked by ty; no calculations are executed."""
 
 from __future__ import annotations
 
@@ -43,6 +43,8 @@ if TYPE_CHECKING:
         atoms: Atoms,
         adsorbate: Atoms,
         dynamics: DynSchema,
+        md_params: MDParams,
+        opt_params: OptParams,
         qmof: QMOFRelaxSchema,
         thermo: VibThermoSchema,
         vasp_result: VaspSchema,
@@ -60,8 +62,8 @@ if TYPE_CHECKING:
         neb: NebResultSchema = Summarize().neb(Optimizer(atoms), n_images=2)
         assert_type(neb["ts_atoms"], Atoms)
 
-        md_params: MDParams = {"dynamics": VelocityVerlet}
-        opt_params: OptParams = {"optimizer": VelocityVerlet, "relax_cell": False}
+        _md_params: MDParams = {"dynamics": VelocityVerlet}
+        _opt_params: OptParams = {"optimizer": VelocityVerlet, "relax_cell": False}
         assert_type(md_params["dynamics"], type[MolecularDynamics])
         assert_type(opt_params["relax_cell"], bool)
 

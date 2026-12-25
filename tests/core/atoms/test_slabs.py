@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from ase import Atoms
 from ase.build import bulk, fcc100, fcc111, molecule
 from ase.io import read
 from pymatgen.core import Structure
@@ -250,3 +251,24 @@ def test_errors():
         ValueError, match="All indices in allowed_surface_indices must be in atoms"
     ):
         make_adsorbate_structures(atoms, h2o, allowed_surface_indices=[100])
+
+
+def test_flip_atoms_oblique_cell():
+    atoms = Atoms(
+        "HHeLi",
+        cell=[[4.0, 0.0, 1.0], [1.5, 4.0, 0.5], [0.0, 0.0, 12.0]],
+        scaled_positions=[[0.1, 0.2, 0.4], [0.6, 0.3, 0.5], [0.3, 0.8, 0.65]],
+        pbc=True,
+    )
+
+    flipped = flip_atoms(atoms)
+
+    assert flipped.get_all_distances(mic=True) == pytest.approx(
+        atoms.get_all_distances(mic=True)
+    )
+    assert np.linalg.det(flipped.cell) > 0
+
+    # The surface normal is unchanged and the order of the layers is reversed
+    normal = np.cross(*atoms.cell[:2])
+    assert np.cross(*flipped.cell[:2]) == pytest.approx(normal)
+    assert list(np.argsort(flipped.positions @ normal)) == [2, 1, 0]

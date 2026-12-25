@@ -462,3 +462,23 @@ def test_run_neb_raises_value_error_for_trajectory_kwarg():
         Runner(images, EMT()).run_neb(
             optimizer=NEBOptimizer, optimizer_kwargs={"trajectory": "some_traj.traj"}
         )
+
+
+def test_run_neb_failure_moves_files(tmp_path, monkeypatch):
+    class BrokenEMT(EMT):
+        def calculate(self, *args, **kwargs):
+            raise RuntimeError("calculator crashed")
+
+    monkeypatch.chdir(tmp_path)
+    images = read(test_files_path / "neb_path.xyz", index=":")
+    results_dir = tmp_path / "results"
+
+    with (
+        change_settings({"RESULTS_DIR": results_dir, "SCRATCH_DIR": None}),
+        pytest.raises(RuntimeError, match="calculator crashed"),
+    ):
+        Runner(images, BrokenEMT()).run_neb()
+
+    names = [path.name for path in results_dir.iterdir()]
+    assert len(names) == 1
+    assert names[0].startswith("failed-")

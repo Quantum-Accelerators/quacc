@@ -13,8 +13,10 @@ from quacc.schemas.torchsim import PROPERTY_FN_REGISTRY, TSModelType
 has_torchsim = bool(find_spec("torch_sim"))
 
 if has_torchsim:
+    import torch
     import torch_sim as ts
     from torch_sim.autobatching import BinningAutoBatcher, InFlightAutoBatcher
+    from torch_sim.recording import every, frames, to_file
 
 
 if TYPE_CHECKING:
@@ -28,7 +30,7 @@ if TYPE_CHECKING:
         from torch_sim.integrators import Integrator
         from torch_sim.models.interface import ModelInterface
         from torch_sim.optimizers import Optimizer
-        from torch_sim.trajectory import TrajectoryReporter
+        from torch_sim.recording import Recording
 
     from quacc.runners._base import BaseRunner
     from quacc.schemas.torchsim import PropertyFn
@@ -125,10 +127,7 @@ class TorchSimStaticSchema(TorchSimSchema):
 
 @requires(has_torchsim, "torch_sim is required for this function")
 def process_in_flight_autobatcher_dict(
-    atoms: list[Atoms],
-    model: ModelInterface,
-    autobatcher_dict: AutobatcherDict | bool,
-    max_iterations: int,
+    atoms: list[Atoms], model: ModelInterface, autobatcher_dict: AutobatcherDict | bool
 ) -> tuple[InFlightAutoBatcher | bool, AutobatcherDetails | None]:
     """Process the input dict into a InFlightAutoBatcher and details dictionary."""
     if isinstance(autobatcher_dict, bool):
@@ -138,7 +137,7 @@ def process_in_flight_autobatcher_dict(
             return False, None
         # otherwise, configure the autobatcher, with the private runners method
         autobatcher = ts.runners._configure_in_flight_autobatcher(
-            state, model, autobatcher=autobatcher_dict, max_iterations=max_iterations
+            state, model, autobatcher=autobatcher_dict
         )
     else:
         autobatcher_dict.setdefault("memory_scales_with", model.memory_scales_with)
@@ -179,8 +178,8 @@ def _get_autobatcher_details(
 ) -> AutobatcherDetails:
     """Extract the metadata of an autobatcher."""
     return {
-        "autobatcher": type(autobatcher).__name__,  # type: ignore
-        "memory_scales_with": autobatcher.memory_scales_with,  # type: ignore
+        "autobatcher": type(autobatcher).__name__,
+        "memory_scales_with": autobatcher.memory_scales_with,
         "max_memory_scaler": autobatcher.max_memory_scaler,
         "max_atoms_to_try": autobatcher.max_atoms_to_try,
         "memory_scaling_factor": autobatcher.memory_scaling_factor,
@@ -198,8 +197,8 @@ def process_trajectory_reporter_dict(
     trajectory_reporter_dict: TrajectoryReporterDict | None,
     runner: BaseRunner,
     n_systems: int,
-) -> tuple[TrajectoryReporter, TrajectoryReporterDetails]:
-    """Process the input dict into a TrajectoryReporter and details dictionary."""
+) -> tuple[Recording, TrajectoryReporterDetails]:
+    """Process the input dict into a TorchSim Recording and details dictionary."""
     trajectory_reporter_dict = trajectory_reporter_dict or {}
     trajectory_reporter_dict = deepcopy(trajectory_reporter_dict)
     if "filenames" not in trajectory_reporter_dict:
@@ -211,27 +210,46 @@ def process_trajectory_reporter_dict(
             runner.tmpdir / filename
             for filename in trajectory_reporter_dict["filenames"]
         ]
-    prop_calculators = trajectory_reporter_dict.pop("prop_calculators", {})
-    prop_calculators_functions: dict[int, dict[str, Callable]] = {
-        i: {prop: PROPERTY_FN_REGISTRY[prop] for prop in props}
-        for i, props in prop_calculators.items()
+    prop_calculators = trajectory_reporter_dict.get("prop_calculators", {})
+    state_frequency = trajectory_reporter_dict.get("state_frequency", 100)
+    state_kwargs = trajectory_reporter_dict.get("state_kwargs") or {}
+    trajectory_kwargs = {
+        "mode": "w",
+        **(trajectory_reporter_dict.get("trajectory_kwargs") or {}),
     }
+    metadata = trajectory_reporter_dict.get("metadata")
 
-    # TODO: put in optional dependencies
-    trajectory_reporter = ts.TrajectoryReporter(
-        **cast("_TrajectoryReporterKwargs", trajectory_reporter_dict),
-        prop_calculators=prop_calculators_functions,
+    # A frequency of 0 disables the output
+    schedules = [
+        every(frequency, *(PROPERTY_FN_REGISTRY[prop] for prop in props))
+        for frequency, props in prop_calculators.items()
+        if frequency and props
+    ]
+    if state_frequency:
+        frame_kwargs = dict(state_kwargs)
+        save_velocities = frame_kwargs.pop("save_velocities", False)
+        if frame_kwargs.pop("save_forces", False):
+            schedules.append(every(state_frequency, PROPERTY_FN_REGISTRY["forces"]))
+        schedules.append(
+            frames(every=state_frequency, velocities=save_velocities, **frame_kwargs)
+        )
+
+    trajectory = to_file(
+        trajectory_reporter_dict["filenames"],
+        *schedules,
+        metadata=metadata,
+        **trajectory_kwargs,
     )
 
     reporter_details: TrajectoryReporterDetails = {
-        "state_frequency": trajectory_reporter.state_frequency,
-        "trajectory_kwargs": trajectory_reporter.trajectory_kwargs,
+        "state_frequency": state_frequency,
+        "trajectory_kwargs": trajectory_kwargs,
         "prop_calculators": prop_calculators,
-        "state_kwargs": trajectory_reporter.state_kwargs,
-        "metadata": trajectory_reporter.metadata,
-        "filenames": trajectory_reporter.filenames,
+        "state_kwargs": state_kwargs,
+        "metadata": metadata,
+        "filenames": list(trajectory.filenames),
     }
-    return trajectory_reporter, reporter_details
+    return trajectory, reporter_details
 
 
 @requires(has_torchsim, "torch_sim is required for this function")
@@ -292,7 +310,23 @@ def pick_model(
 
         return NequIPFrameworkModel(model=model, **model_kwargs)
     if model_type == TSModelType.ORB:
-        from torch_sim.models.orb import OrbModel
+        from orb_models.forcefield.inference.orb_torchsim import OrbTorchSimModel
+
+        class OrbModel(OrbTorchSimModel):
+            def forward(self, state: ts.SimState, **kwargs: Any) -> dict[str, Any]:
+                # ORB reads charge and spin, which states made from Atoms don't have
+                zeros = torch.zeros(state.n_systems, device=state.device)
+                missing = {
+                    key: zeros
+                    for key in ("charge", "spin")
+                    if getattr(state, key, None) is None
+                }
+                if missing:
+                    state = ts.SimState.from_state(state, **missing)
+                results = super().forward(state, **kwargs)
+                if "forces" in results:  # ORB squeezes single-atom forces to (3,)
+                    results["forces"] = results["forces"].reshape(-1, 3)
+                return results
 
         return OrbModel(model=model, **model_kwargs)
     if model_type == TSModelType.SEVENNET:

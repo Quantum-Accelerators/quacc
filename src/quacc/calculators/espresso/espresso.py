@@ -235,7 +235,7 @@ class EspressoTemplate(EspressoTemplate_):
         and records whether it contains the dielectric tensor and Born effective
         charges. ``phonon_dos`` retains the existing DOS table format.
         """
-        results = {}
+        results: dict[str, Any] = {}
         if self.binary == "pw":
             atoms = cast(
                 "Atoms", read(Path(directory) / self.outputname, format="espresso-out")

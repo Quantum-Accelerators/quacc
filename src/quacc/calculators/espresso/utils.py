@@ -463,7 +463,8 @@ def prepare_copy_files(parameters: dict[str, Any], binary: str = "pw") -> list[P
         to_copy.append(Path("pwscf.save", "wfc*.*"))
 
     elif binary == "pp":
-        plotnum = input_data.get("plot_num", 0)
+        # `plot_num` lives in the INPUTPP namelist once input_data is nested
+        plotnum = input_data.get("inputpp", input_data).get("plot_num", 0)
         wfc_needed = [3, 7, 10]
 
         to_copy.extend(pw_base)

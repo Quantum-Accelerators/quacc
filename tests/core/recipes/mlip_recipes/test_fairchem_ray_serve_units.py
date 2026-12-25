@@ -53,7 +53,9 @@ def test_falls_back_when_ray_not_initialized(monkeypatch, caplog):
         caplog.at_level("WARNING"),
     ):
         pick_calculator(library="fairchem", name_or_path="uma-s-1p1")
-    mock_local.assert_called_once()
+    mock_local.assert_called_once_with(
+        name_or_path="uma-s-1p1", inference_settings="single_point"
+    )
     assert "Ray is not initialized" in caplog.text
 
 
@@ -135,10 +137,11 @@ def test_serve_branch_uses_model_id(monkeypatch, stub_serve_unit):
     pick_calculator(
         library="fairchem",
         model_id="uma-s-2",
-        inference_settings="default",
+        inference_settings="md",
         task_name="omat",
     )
     assert stub_serve_unit["model_spec"].checkpoint == "uma-s-2"
+    assert stub_serve_unit["model_spec"].inference_settings.nitro
 
 
 @pytest.mark.usefixtures("enable_batching")
@@ -148,7 +151,9 @@ def test_serve_branch_default_checkpoint(monkeypatch, stub_serve_unit):
     monkeypatch.setattr(ray, "is_initialized", lambda: True)
     # Neither name_or_path, model_id, nor checkpoint provided → default
     pick_calculator(library="fairchem", task_name="omat")
-    assert stub_serve_unit["model_spec"].checkpoint == "uma-s-1p1"
+    model_spec = stub_serve_unit["model_spec"]
+    assert model_spec.checkpoint == "uma-s-1p1"
+    assert not model_spec.inference_settings.merge_mole
 
 
 @pytest.mark.usefixtures("enable_batching")

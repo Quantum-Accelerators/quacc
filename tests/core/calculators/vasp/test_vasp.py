@@ -1048,6 +1048,18 @@ def test_magmoms(atoms_mag, atoms_nomag, atoms_nospin):
     assert np.all(atoms.get_initial_magnetic_moments() == -5)
 
 
+def test_magmoms_unrun_calc():
+    # A calculator that is attached but has not been run (e.g. to look up
+    # NELECT) should not wipe the user's initial magmoms
+    atoms = bulk("Mg")
+    atoms.set_initial_magnetic_moments([3.14] * len(atoms))
+    Vasp_(atoms=atoms)
+    assert atoms.calc.results == {}
+    calc = Vasp(atoms, preset="DefaultSetGGA")
+    atoms.calc = calc
+    assert atoms.get_initial_magnetic_moments().tolist() == [3.14] * len(atoms)
+
+
 def test_prep_magmoms2(atoms_mag, atoms_nomag, atoms_nospin):
     atoms = deepcopy(atoms_mag)
     mags = atoms.get_magnetic_moments()
@@ -1284,6 +1296,12 @@ def test_kpar_explicit_kpts(mode):
         incar_copilot_mode=mode,
     )
     assert calc.parameters["kpar"] == 1
+
+
+def test_kpar_band_path_kpts():
+    # The number of k-points along a band path is unknown, so KPAR is left alone
+    calc = Vasp(bulk("Si"), kpts={"path": "GX", "npoints": 10}, kpar=4)
+    assert calc.parameters["kpar"] == 4
 
 
 def test_isym_aggressive():
@@ -1549,11 +1567,13 @@ def test_case_sensitive_params(tmp_path):
         atoms,
         setups=str(setups_dir / "MySetups.yaml"),
         pp="potpaw_PBE.64",
+        pp_version="MP",
         system="My Cu Structure",
         algo="Fast",
     )
     assert calc.parameters["setups"] == {"Cu": "_pv"}
     assert calc.parameters["pp"] == "potpaw_PBE.64"
+    assert calc.parameters["pp_version"] == "MP"
     assert calc.parameters["system"] == "My Cu Structure"
     assert calc.parameters["algo"] == "fast"
 
@@ -2269,3 +2289,11 @@ def test_rosen_nov2026_kpts_and_overrides(caplog, preset):
 
     calc = Vasp(atoms, preset=preset, pmg_kpts={"kppvol": 100}, gamma=True)
     assert calc.parameters["gamma"] is True
+
+
+@pytest.mark.parametrize("ibrion", [5, 6, 7, 8])
+def test_force_constant_ibrion_kept_without_nsw(ibrion):
+    calc = Vasp(bulk("Cu"), ibrion=ibrion, potim=0.015)
+
+    assert calc.int_params["ibrion"] == ibrion
+    assert calc.float_params["potim"] == 0.015

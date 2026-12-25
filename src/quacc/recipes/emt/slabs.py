@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from quacc import flow
 from quacc.recipes.common.slabs import bulk_to_slabs_subflow
 from quacc.recipes.emt.core import relax_job, static_job
-from quacc.wflow_tools.customizers import customize_jobs
+from quacc.wflow_tools.customizers import build_jobs
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -61,15 +61,13 @@ def bulk_to_slabs_flow(
         The "static" list is empty when run_static is False.
         See the return type-hint for the data structure.
     """
-    relax_job_, static_job_ = customize_jobs(
-        {"relax_job": relax_job, "static_job": static_job},
-        param_swaps=job_params,
-        decorators=job_decorators,
-    ).values()
+    jobs = build_jobs(
+        job_params, job_decorators, relax_job=relax_job, static_job=static_job
+    )
 
     return bulk_to_slabs_subflow(
         atoms,
-        relax_job_,
-        static_job=static_job_ if run_static else None,
+        jobs.relax_job,
+        static_job=jobs.static_job if run_static else None,
         make_slabs_kwargs=make_slabs_kwargs,
     )

@@ -356,3 +356,11 @@ def test_prepare_copy_files_ph_recovery():
 )
 def test_prepare_copy_files_postprocessing(binary, expected):
     assert expected in prepare_copy_files({}, binary=binary)
+
+
+def test_prepare_copy_files_pp_wavefunctions_nested_input_data():
+    parameters = {"input_data": {"inputpp": {"plot_num": 7}}}
+
+    to_copy = prepare_copy_files(parameters, binary="pp")
+
+    assert Path("pwscf.save", "wfc*.*") in to_copy

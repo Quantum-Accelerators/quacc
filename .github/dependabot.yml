@@ -10,6 +10,10 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 15
+    ignore:
+      # mace-torch pins e3nn==0.4.4, which needs torch.jit.script (removed in 2.16)
+      - dependency-name: "torch"
+        versions: [">=2.16"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

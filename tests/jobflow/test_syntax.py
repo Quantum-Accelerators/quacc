@@ -120,3 +120,13 @@ def test_jobflow_dict_output(tmp_path, monkeypatch, jobflow_output):
     workflow_flow = workflow()
     responses = jf.run_locally(workflow_flow, ensure_success=True)
     assert jobflow_output(responses, workflow_flow.output["sum"]) == 3
+
+
+def test_double_relax_flow_can_be_built(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    from ase.build import bulk
+
+    from quacc.recipes.vasp.core import double_relax_flow
+
+    # The first relaxation has not run yet, so the flow cannot read its results
+    assert isinstance(double_relax_flow(bulk("Al")), jf.Flow)
