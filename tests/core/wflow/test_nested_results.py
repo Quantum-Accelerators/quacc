@@ -5,8 +5,10 @@ from pathlib import Path
 
 import pytest
 from ase.build import bulk
+from ase.calculators.emt import EMT
 
-from quacc import change_settings, flow, get_settings, job, subflow
+from quacc import JobFailure, change_settings, flow, get_settings, job, subflow
+from quacc.runners.ase import Runner
 from quacc.wflow_tools.context import get_context_path, get_directory_context
 
 
@@ -233,3 +235,26 @@ def test_symlink_failed_after_job_failure(tmp_path, nested_results):
         assert failed_symlinks[0].resolve().name.startswith("failed-")
         # Original tmp symlink should be gone
         assert not any(results_dir.glob("symlink-tmp-*"))
+
+
+def test_nested_results_keeps_files_of_caught_failure(tmp_path):
+    class BrokenEMT(EMT):
+        def calculate(self, *args, **kwargs):
+            raise RuntimeError("calculator crashed")
+
+    with change_settings(
+        {"NESTED_RESULTS": True, "RESULTS_DIR": tmp_path, "SCRATCH_DIR": None}
+    ):
+
+        @job
+        def failing_job():
+            Runner(bulk("Cu"), BrokenEMT()).run_calc()
+
+        @flow
+        def flow_that_catches():
+            with pytest.raises(JobFailure):
+                failing_job()
+
+        flow_that_catches()
+
+    assert list(tmp_path.rglob("failed-*"))
