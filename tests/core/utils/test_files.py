@@ -283,3 +283,13 @@ def test_find_recent_logfile_skips_directories(tmp_path):
     logfile.touch()
 
     assert find_recent_logfile(tmp_path, ".log") == logfile.resolve()
+
+
+def test_find_recent_logfile_in_relative_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Path("logs").mkdir()
+    Path("logs", "run.log").touch()
+
+    actual = find_recent_logfile("logs", logfile_extensions=".log")
+
+    assert actual == (tmp_path / "logs" / "run.log").resolve()
