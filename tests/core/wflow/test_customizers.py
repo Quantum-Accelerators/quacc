@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+from functools import partial
 from types import SimpleNamespace
 
 import pytest
 
 from quacc import job
-from quacc.wflow_tools.customizers import customize_jobs, update_parameters
+from quacc.wflow_tools.customizers import build_jobs, customize_jobs, update_parameters
 
 
 def test_customize_jobs():
@@ -138,3 +139,15 @@ def test_update_parameters_edge_cases(monkeypatch):
     )
     with pytest.raises(ValueError, match="Invalid decorator name: invalid"):
         update_parameters(lambda: None, {}, decorator="invalid")
+
+
+def test_build_jobs():
+    def add(a, b=1, c=0):
+        return a + b + c
+
+    jobs = build_jobs({"two": {"c": 10}}, {"one": None}, one=add, two=partial(add, b=2))
+    assert jobs.one(1) == 2
+    assert jobs.two(1) == 13
+
+    with pytest.raises(ValueError, match="Invalid parameter keys"):
+        build_jobs({"bad": {"b": 2}}, one=add)

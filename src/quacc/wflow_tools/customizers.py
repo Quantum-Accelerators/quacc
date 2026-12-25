@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from functools import partial
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Literal
 
 from quacc.utils.dicts import recursive_dict_merge
@@ -227,3 +228,40 @@ def customize_jobs(
         updated_jobs[name] = func_
 
     return updated_jobs
+
+
+def build_jobs(
+    job_params: dict[str, dict[str, Any]] | None = None,
+    job_decorators: dict[str, Callable | None] | None = None,
+    /,
+    **jobs: Callable,
+) -> SimpleNamespace:
+    """
+    Name, set defaults for, and customize the jobs of a flow in one place.
+
+    Parameters
+    ----------
+    job_params
+        User parameter overrides, passed to `customize_jobs` as `param_swaps`.
+    job_decorators
+        User decorator overrides, passed to `customize_jobs` as `decorators`.
+    **jobs
+        Each step of the flow, keyed by its public name. Pass a job, or a
+        `functools.partial` of a job with keyword arguments as recipe defaults.
+
+    Returns
+    -------
+    SimpleNamespace
+        The customized jobs, accessible as attributes by name.
+    """
+    funcs: dict[str, Callable] = {}
+    defaults: dict[str, dict[str, Any]] = {}
+    for name, func in jobs.items():
+        if isinstance(func, partial):
+            funcs[name], defaults[name] = func.func, func.keywords
+        else:
+            funcs[name] = func
+
+    return SimpleNamespace(
+        **customize_jobs(funcs, defaults, job_params, job_decorators)
+    )
