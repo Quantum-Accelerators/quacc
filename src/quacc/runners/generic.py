@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import os
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from pathlib import Path
 from shlex import split
 from subprocess import PIPE, CompletedProcess, run
 from typing import TYPE_CHECKING, ClassVar, Final
 
+from quacc import JobFailure
 from quacc.runners._base import BaseRunner
+from quacc.runners.prep import terminate
 
 if TYPE_CHECKING:
     from quacc.types import CopyFiles, SourceDirectory
@@ -63,23 +65,32 @@ class GenericRunner(BaseRunner):
         CompletedProcess
             The result of the subprocess execution.
         """
-        with ExitStack() as stack:
-            files = {
-                name: stack.enter_context(Path(self.tmpdir, path).open("w"))
-                for name, path in self.filepaths.items()
-                if path is not None
-            }
+        try:
+            with ExitStack() as stack:
+                files = {
+                    name: stack.enter_context(Path(self.tmpdir, path).open("w"))
+                    for name, path in self.filepaths.items()
+                    if path is not None
+                }
 
-            cmd_results = run(
-                self.command,
-                cwd=self.tmpdir,
-                shell=False,
-                check=True,
-                env=self.environment if self.environment is not None else os.environ,
-                stdout=files.get("fd_out", PIPE),
-                stderr=files.get("fd_err", PIPE),
-                text=True,
-            )
+                cmd_results = run(
+                    self.command,
+                    cwd=self.tmpdir,
+                    shell=False,
+                    check=True,
+                    env=self.environment
+                    if self.environment is not None
+                    else os.environ,
+                    stdout=files.get("fd_out", PIPE),
+                    stderr=files.get("fd_err", PIPE),
+                    text=True,
+                )
+        except Exception as exception:
+            # Move the files to a `failed-` directory, as the other runners do,
+            # but keep raising the original exception
+            with suppress(JobFailure):
+                terminate(self.tmpdir, exception)
+            raise
 
         self.cleanup()
         return cmd_results

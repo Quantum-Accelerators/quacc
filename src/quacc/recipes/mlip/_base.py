@@ -61,6 +61,17 @@ def pick_calculator(
     """
     Instantiate an ASE calculator from one of the supported MLIP libraries.
 
+    !!! Warning "Calculators are cached and shared within a process"
+
+        Calculators are cached so that each model is only loaded once per
+        Python process. Every MLIP job in the same process that requests the
+        same library and kwargs therefore uses the *same* calculator object,
+        including its `results` and `directory`. ASE calculators are not
+        thread-safe, so do not run these MLIP jobs concurrently in multiple
+        threads of one process (e.g. a Dask worker with several threads, or
+        Parsl's `ThreadPoolExecutor` with more than one worker). Use one
+        thread per worker process instead.
+
     Parameters
     ----------
     library
@@ -79,7 +90,8 @@ def pick_calculator(
               checkpoint file, e.g. `name_or_path="uma-s-1p1"`.
             - `task_name` (required for UMA checkpoints): one of `"omol"`,
               `"omat"`, `"oc20"`, `"oc22"`, `"oc25"`, `"odac"`, or `"omc"`.
-            - Optional: `inference_settings`, `overrides`, `device`, and
+            - Optional: `inference_settings` (default: `"single_point"`,
+              which handles any structure), `overrides`, `device`, and
               `workers`; see `FAIRChemCalculator.from_model_checkpoint` for
               details.
             - Downloading gated checkpoints requires Hugging Face
@@ -179,7 +191,7 @@ def pick_calculator(
                     "checkpoint", "uma-s-1p1"
                 )
 
-            inference_settings = calc_kwargs.pop("inference_settings", "default")
+            inference_settings = calc_kwargs.pop("inference_settings", "single_point")
             task_name = calc_kwargs.pop("task_name")
 
             device = calc_kwargs.pop("device", None)
@@ -203,7 +215,9 @@ def pick_calculator(
                 predict_unit=cast("MLIPPredictUnit", mlip_unit), task_name=task_name
             )
         else:
-            # Use local inference
+            # Use local inference. FairChem has no default inference mode, and
+            # the cached calculator must handle any structure.
+            calc_kwargs.setdefault("inference_settings", "single_point")
             calc = FAIRChemCalculator.from_model_checkpoint(**calc_kwargs)
 
     else:

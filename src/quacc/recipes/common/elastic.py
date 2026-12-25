@@ -147,7 +147,7 @@ def _elastic_tensor_subflow(
     elasticity_doc = _deformations_to_elastic_tensor(
         undeformed_result=undeformed_result,
         deformed_structure_set=deformed_structure_set,
-        results=results["relax"],
+        results=results["static"] if static_job is not None else results["relax"],
     )
 
     return {

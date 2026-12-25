@@ -126,11 +126,9 @@ def relax_job(
         "ediffg": -0.02,
         "isif": 3 if relax_cell else 2,
         "ibrion": 2,
-        "isym": 0,
         "lcharg": False,
         "lwave": False,
         "nsw": 200,
-        "symprec": 1e-6,
     }
     return run_and_summarize(
         atoms,
@@ -171,7 +169,11 @@ def double_relax_flow(
         True if a volume relaxation (ISIF = 3) should be performed. False if
         only the positions (ISIF = 2) should be updated.
     relax1_kwargs
-        Dictionary of custom kwargs for the first relaxation.
+        Dictionary of custom kwargs for the first relaxation. By default, the
+        first relaxation writes CHGCAR (`lcharg=True`) and WAVECAR
+        (`lwave=True`) for the second relaxation. Set either flag to False
+        here to skip writing the corresponding file. If the first relaxation
+        sets `metagga`, its TAUCAR is also copied when available.
     relax2_kwargs
         Dictionary of custom kwargs for the second relaxation.
 
@@ -180,7 +182,7 @@ def double_relax_flow(
     DoubleRelaxSchema
         Dictionary of results from each step.
     """
-    relax1_kwargs = relax1_kwargs or {}
+    relax1_kwargs = {"lcharg": True, "lwave": True} | (relax1_kwargs or {})
     relax2_kwargs = relax2_kwargs or {}
 
     # Run first relaxation
@@ -191,7 +193,12 @@ def double_relax_flow(
         summary1["atoms"],
         preset=preset,
         relax_cell=relax_cell,
-        copy_files=[{"source": summary1["dir_name"], "filenames": ["WAVECAR*"]}],
+        copy_files=[
+            {
+                "source": summary1["dir_name"],
+                "filenames": ["CHGCAR*", "TAUCAR*", "WAVECAR*"],
+            }
+        ],
         **relax2_kwargs,
     )
 
@@ -341,7 +348,7 @@ def non_scf_job(
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
         additional_fields={"name": "VASP Non-SCF"} | (additional_fields or {}),
-        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "WAVECAR*"]}]
+        copy_files=[{"source": prev_dir, "filenames": ["CHGCAR*", "TAUCAR*"]}]
         if prev_dir
         else None,
     )
@@ -441,6 +448,7 @@ def freq_job(
     thermo_method: Literal["harmonic", "ideal_gas"] = "harmonic",
     vib_kwargs: VibKwargs | None = None,
     copy_files: CopyFiles | None = None,
+    additional_fields: dict[str, Any] | None = None,
     **calc_kwargs: Any,
 ) -> VibThermoSchema:
     """
@@ -464,6 +472,8 @@ def freq_job(
         Dictionary of kwargs for the [ase.vibrations.Vibrations][] class.
     copy_files
         Files to copy (and decompress) from source to the runtime directory.
+    additional_fields
+        Additional fields to add to the results dictionary.
     **calc_kwargs
         Custom kwargs for the Vasp calculator. Set a value to
         `None` to remove a pre-existing key entirely. For a list of available
@@ -489,5 +499,6 @@ def freq_job(
         calc_swaps=calc_kwargs,
         vib_kwargs=vib_kwargs,
         copy_files=copy_files,
-        additional_fields={"name": "VASP Frequency and Thermo"},
+        additional_fields={"name": "VASP Frequency and Thermo"}
+        | (additional_fields or {}),
     )

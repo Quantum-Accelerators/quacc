@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from functools import partial, wraps
+from functools import partial, update_wrapper, wraps
 from typing import TYPE_CHECKING, Any, ParamSpec, TypeVar, overload
+
+from monty.json import MSONable
 
 from quacc.settings import change_settings_wrap
 from quacc.wflow_tools.context import NodeType, tracked
@@ -20,7 +22,7 @@ R = TypeVar("R")
 
 
 @overload
-def job(_func: Callable[P, R], **kwargs: Any) -> Callable[P, R]: ...
+def job[**P, R](_func: Callable[P, R], **kwargs: Any) -> Callable[P, R]: ...
 
 
 @overload
@@ -160,6 +162,8 @@ def job(_func: Callable[..., Any] | None = None, **kwargs: Any) -> Job:
         return Delayed_(delayed(wrapper, **kwargs))
 
     elif settings.WORKFLOW_ENGINE == "jobflow":
+        if changes:
+            _func = _SettingsSwap(_func.__wrapped__, changes)  # ty: ignore[missing-attribute]
         return _get_jobflow_wrapped_func(_func, **kwargs)
     elif settings.WORKFLOW_ENGINE == "parsl":
         from parsl import python_app
@@ -207,7 +211,7 @@ def job(_func: Callable[..., Any] | None = None, **kwargs: Any) -> Job:
 
 
 @overload
-def flow(_func: Callable[P, R], **kwargs: Any) -> Callable[P, R]: ...
+def flow[**P, R](_func: Callable[P, R], **kwargs: Any) -> Callable[P, R]: ...
 
 
 @overload
@@ -359,7 +363,7 @@ def flow(_func: Callable[..., Any] | None = None, **kwargs: Any) -> Flow:
 
 
 @overload
-def subflow(_func: Callable[P, R], **kwargs: Any) -> Callable[P, R]: ...
+def subflow[**P, R](_func: Callable[P, R], **kwargs: Any) -> Callable[P, R]: ...
 
 
 @overload
@@ -569,7 +573,7 @@ def subflow(_func: Callable[..., Any] | None = None, **kwargs: Any) -> Subflow:
                 return collect_app(keys, *value_futures)
             return result
 
-        dict_aware_wrapper.__name__ = _func.__name__
+        dict_aware_wrapper.__name__ = _func.__name__  # ty: ignore[missing-attribute]
         wrapped_fn = _get_parsl_wrapped_func(dict_aware_wrapper, kwargs)
 
         return join_app(wrapped_fn, **kwargs)
@@ -643,9 +647,9 @@ def _get_parsl_wrapped_func(
         return func(*f_args, **f_kwargs)
 
     if getattr(func, "_changed", False):
-        wrapper._changed = func._changed  # type: ignore[attr-defined]
-        wrapper._original_func = func._original_func  # type: ignore[attr-defined]
-    wrapper.__name__ = func.__name__
+        wrapper._changed = func._changed  # ty: ignore[missing-attribute]
+        wrapper._original_func = func._original_func  # ty: ignore[missing-attribute]
+    wrapper.__name__ = func.__name__  # ty: ignore[missing-attribute]
     return wrapper
 
 
@@ -679,6 +683,26 @@ def _get_prefect_wrapped_flow(
             return prefect_flow(validate_parameters=False, **kwargs)(sync_wrapper)
         else:
             return prefect_flow(validate_parameters=False, **kwargs)(_func)
+
+
+class _SettingsSwap(MSONable):
+    """
+    A `settings_swap` that survives Jobflow serializing the job.
+
+    Jobflow saves a function by name, which would drop a closure holding the settings.
+    """
+
+    def __init__(self, func: Callable, changes: dict[str, Any]) -> None:
+        self.func = func
+        self.changes = changes
+        update_wrapper(self, func)
+
+    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+        from quacc.wflow_tools.customizers import strip_decorator
+
+        # After deserialization, `func` is looked up by name and is decorated
+        func = strip_decorator(self.func)
+        return change_settings_wrap(func, self.changes)(*args, **kwargs)
 
 
 def _get_jobflow_wrapped_func(

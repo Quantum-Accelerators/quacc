@@ -10,11 +10,13 @@ from typing import TYPE_CHECKING, cast
 import numpy as np
 import psutil
 from ase.calculators.vasp import Vasp as Vasp_
+from ase.calculators.vasp import setups as ase_setups
 from monty.dev import requires
 from pymatgen.io.ase import AseAtomsAdaptor
 
 from quacc.atoms.core import check_is_metal
-from quacc.utils.kpts import convert_pmg_kpts
+from quacc.calculators.vasp.io import get_setup_suffix
+from quacc.utils.kpts import convert_pmg_kpts, kspacing_to_kpts
 
 has_atomate2 = bool(find_spec("atomate2"))
 
@@ -117,8 +119,15 @@ def get_param_swaps(
         The updated user-provided calculator parameters.
     """
     report = CopilotReport()
+    if incar_copilot_mode.lower() not in {"off", "critical"} and user_calc_params.get(
+        "kspacing"
+    ):
+        # `remove_unused_flags` will drop these when KSPACING is set, so don't
+        # report them as recommended changes that were left unapplied.
+        user_calc_params = user_calc_params | {"gamma": None, "kpts": None}
     is_metal = check_is_metal(input_atoms)
     calc = Vasp_(**remove_unused_flags(user_calc_params))
+    assert calc.parameters is not None
     change_reasons: dict[str, str] = {}
 
     def recommend(reason: str, **parameters: Any) -> None:
@@ -148,11 +157,13 @@ def get_param_swaps(
                 lasph=True,
             )
 
-        if calc.parameters.get("metagga", "") and (
-            calc.parameters.get("algo", "normal").lower() != "all"
-        ):
+        if (
+            calc.parameters.get("ldau", False)
+            or calc.parameters.get("ldau_luj", {})
+            or calc.parameters.get("metagga", "")
+        ) and calc.parameters.get("algo", "normal").lower() not in {"all", "conjugate"}:
             recommend(
-                "ALGO=All is recommended for meta-GGA calculations.",
+                "ALGO=All is recommended for DFT+U and meta-GGA calculations.",
                 algo="all",
                 isearch=1,
             )
@@ -184,6 +195,25 @@ def get_param_swaps(
         ):
             recommend("SIGMA should be <=0.05 when ISMEAR=0.", sigma=0.05)
 
+        # A Monkhorst-Pack mesh only differs from a Gamma-centered one when a
+        # subdivision is even. Meshes with fewer than 4 k-points are skipped
+        # because tetrahedron smearing is switched off for them below.
+        mesh = _get_kpt_mesh(calc, input_atoms)
+        if (
+            calc.parameters.get("ismear", 1) in (-4, -5, -14, -15)
+            and mesh is not None
+            and np.prod(mesh) >= 4
+            and np.any(mesh % 2 == 0)
+        ):
+            gamma_reason = (
+                "A Gamma-centered k-point mesh is recommended for tetrahedron smearing."
+            )
+            if not calc.parameters.get("kspacing"):
+                if not calc.parameters.get("gamma"):
+                    recommend(gamma_reason, gamma=True)
+            elif calc.parameters.get("kgamma", True) is False:
+                recommend(gamma_reason, kgamma=True)
+
         if calc.parameters.get("nsw", 0) > 0 and calc.parameters.get("laechg", False):
             recommend("LAECHG is not compatible with NSW>0.", laechg=False)
 
@@ -198,10 +228,11 @@ def get_param_swaps(
                 lreal=False,
             )
 
-        if (
-            calc.parameters.get("lhfcalc", False) is True
-            and calc.parameters.get("isym", 3) < 3
-        ):
+        # ISYM = 0 (e.g. for MD) and ISYM = -1 turn symmetry off and are left
+        # as-is. Only the charge-density symmetrization methods are replaced.
+        if calc.parameters.get("lhfcalc", False) is True and calc.parameters.get(
+            "isym", 3
+        ) in (1, 2):
             recommend("ISYM=3 is recommended for hybrid calculations.", isym=3)
 
         if calc.parameters.get("lsorbit", False):
@@ -233,18 +264,14 @@ def get_param_swaps(
                 "LORBIT=11 is recommended for spin-polarized calculations.", lorbit=11
             )
 
-        if (
-            calc.parameters.get("ismear", 1) == -5
-            and (calc.kpts is not None and np.prod(calc.kpts) < 4)
-            and calc.parameters.get("kspacing", None) is None
-        ):
-            recommend("There are too few k-points for tetrahedron smearing.", ismear=0)
+        n_kpts = _get_n_kpts(calc, input_atoms)
 
-        if (
-            calc.parameters.get("kspacing", 0.5) > 0.5
-            and calc.parameters.get("ismear", 1) == -5
-        ):
-            recommend("KSPACING is too large for tetrahedron smearing.", ismear=0)
+        if calc.parameters.get("ismear", 1) == -5 and n_kpts is not None and n_kpts < 4:
+            recommend("There are too few k-points for tetrahedron smearing.", ismear=0)
+            # The general SIGMA rule has already run, so apply it here too.
+            # Otherwise, an unset SIGMA falls back to VASP's default of 0.2 eV.
+            if (sigma := calc.parameters.get("sigma")) is None or sigma > 0.05:
+                recommend("SIGMA should be <=0.05 when ISMEAR=0.", sigma=0.05)
 
         if calc.parameters.get("ismear", 1) == -5 and calc.parameters.get(
             "algo", "normal"
@@ -253,22 +280,15 @@ def get_param_swaps(
                 "The selected ALGO is incompatible with ISMEAR=-5.", algo="normal"
             )
 
+        # Only the self-consistency algorithms built on RMM-DIIS are unsupported.
+        # Other ALGOs (e.g. None, Eigenval, Exact, or GW/RPA) are valid with
+        # LHFCALC = .TRUE. and must not be turned into a full hybrid SCF.
         if calc.parameters.get("lhfcalc", False) and (
-            calc.parameters.get("algo", "normal").lower() != "normal"
-        ):
-            recommend("ALGO=Normal is required for hybrid calculations.", algo="normal")
-
-        if (
-            calc.parameters.get("ncore", 1) > 1
-            or (calc.parameters.get("npar") and calc.parameters.get("npar", 1) > 1)
-        ) and (
-            calc.parameters.get("lhfcalc", False) is True
-            or calc.parameters.get("lrpa", False) is True
-            or calc.parameters.get("lepsilon", False) is True
-            or calc.parameters.get("ibrion", 0) in [5, 6, 7, 8]
+            calc.parameters.get("algo", "normal").lower() in {"fast", "veryfast"}
         ):
             recommend(
-                "NCORE/NPAR is incompatible with this job type.", ncore=1, npar=None
+                "The selected ALGO is not supported for hybrid calculations.",
+                algo="normal",
             )
 
         if not calc.parameters.get("npar") and not calc.parameters.get("ncore"):
@@ -284,11 +304,8 @@ def get_param_swaps(
 
         if (
             calc.parameters.get("kpar")
-            and (
-                calc.kpts is not None
-                and calc.parameters.get("kpar", 1) > np.prod(calc.kpts)
-            )
-            and calc.float_params.get("kspacing") is None
+            and n_kpts is not None
+            and calc.parameters.get("kpar", 1) > n_kpts
         ):
             recommend(
                 "There are too few k-points to parallelize over k-points.", kpar=1
@@ -365,23 +382,6 @@ def get_param_swaps(
                 vdw_a2=5.685,
             )
 
-        if (
-            calc.parameters.get("lhfcalc", False)
-            and calc.parameters.get("hfscreen", 0) == 0.2
-            and calc.parameters.get("ivdw", 0) == 13
-            and all(
-                calc.parameters.get(key) is None
-                for key in ("vdw_s6", "vdw_s8", "vdw_a1", "vdw_a2")
-            )
-        ):
-            recommend(
-                "These are the recommended HSE06-D4 damping parameters.",
-                vdw_s6=1.0,
-                vdw_s8=1.19528249,
-                vdw_a1=0.38663183,
-                vdw_a2=5.19133469,
-            )
-
         if input_atoms.get_chemical_formula() == "O2" and all(
             input_atoms.get_initial_magnetic_moments() == 0
         ):
@@ -406,6 +406,19 @@ def get_param_swaps(
     else:
         new_parameters = (calc.parameters | user_calc_params) | critical_swap_changes
 
+    # ISEARCH only affects the direct optimizer (ALGO = All or its synonym
+    # Conjugate). Drop ISEARCH = 1 if ALGO ended up as anything else, e.g. if a
+    # user-set ALGO was kept or a critical swap changed ALGO. Setting it to None
+    # (rather than popping it) lets the report below log the removal.
+    if (
+        incar_copilot_mode.lower() not in {"off", "critical"}
+        and new_parameters.get("isearch") == 1
+        and (new_parameters.get("algo") or "normal").lower() not in {"all", "conjugate"}
+    ):
+        change_reasons["isearch"] = "ISEARCH only applies when ALGO=All."
+        new_parameters["isearch"] = None
+        recommended_params["isearch"] = None
+
     report.changes = [
         CopilotChange(
             k,
@@ -414,7 +427,8 @@ def get_param_swaps(
             change_reasons.get(k, "General INCAR compatibility rule was applied."),
         )
         for k in sorted(new_parameters)
-        if _params_differ(user_calc_params.get(k), new_parameters[k])
+        if k in change_reasons
+        and _params_differ(user_calc_params.get(k), new_parameters[k])
     ]
 
     overridden_user_params = {
@@ -469,7 +483,10 @@ def remove_unused_flags(user_calc_params: dict[str, Any]) -> dict[str, Any]:
     new_user_calc_params = user_calc_params.copy()
     if new_user_calc_params.get("nsw", 0) == 0:
         # Turn off opt flags if NSW = 0
-        opt_flags = ("ediffg", "ibrion", "potim", "iopt")
+        opt_flags = ["ediffg", "iopt"]
+        # IBRION = 5-8 asks for force constants rather than ionic optimization
+        if new_user_calc_params.get("ibrion") not in (5, 6, 7, 8):
+            opt_flags += ["ibrion", "potim"]
         for opt_flag in opt_flags:
             new_user_calc_params.pop(opt_flag, None)
 
@@ -522,12 +539,45 @@ def normalize_params(user_calc_params: dict[str, Any]) -> dict[str, Any]:
     dict
         The updated user-provided calculator parameters.
     """
-    return {
-        (k.lower() if isinstance(k, str) else k): (
-            v.lower() if isinstance(v, str) else v
-        )
-        for k, v in user_calc_params.items()
-    }
+    normalized_params = {}
+    for k, v in user_calc_params.items():
+        key = k.lower() if isinstance(k, str) else k
+        normalized_params[key] = _normalize_value(key, v)
+    return normalized_params
+
+
+def _normalize_value(key: Any, value: Any) -> Any:
+    """
+    Lowercase a string parameter value, unless it can be case-sensitive.
+
+    Parameters
+    ----------
+    key
+        The (lowercase) parameter name.
+    value
+        The parameter value.
+
+    Returns
+    -------
+    Any
+        The normalized value.
+    """
+    if not isinstance(value, str):
+        return value
+
+    # `pp` is either an ASE alias or the name of a pseudopotential folder
+    if key == "pp":
+        return value.lower() if value.lower() in ("lda", "pbe") else value
+
+    # `setups` is either a named ASE setup or the path to a YAML file
+    if key == "setups":
+        return value.lower() if value.lower() in ase_setups.setups_defaults else value
+
+    # Free text, file paths, and folder suffixes (e.g. "MP" for `potpaw_PBE.MP`)
+    if key in ("system", "txt", "pp_version"):
+        return value
+
+    return value.lower()
 
 
 def set_auto_dipole(
@@ -710,15 +760,23 @@ class MPtoASEConverter:
             The ASE VASP parameters.
         """
         self.incar_dict = {k.lower(): v for k, v in self.incar_dict.items()}
+
+        # The input set was generated for the ASE-sorted structure, so MAGMOM is
+        # in ASE's POSCAR order. ASE expects `magmom` in the original Atoms order
+        # and re-applies its own sort when writing the INCAR, so undo the sort here.
+        if self.atoms is not None and self.incar_dict.get("magmom") is not None:
+            magmom = list(self.incar_dict["magmom"])
+            self.incar_dict["magmom"] = [magmom[i] for i in self.ase_resort]
+
         assert self.potcar_functional is not None
         parts = self.potcar_functional.split("_")
         pp = parts[0]
         pp_version = parts[1] if len(parts) > 1 else "original"
         assert pp.lower() in ["lda", "pbe"]
-        potcar_setups = {symbol.split("_")[0]: symbol for symbol in self.potcar_symbols}
-        for k, v in potcar_setups.items():
-            if k in v:
-                potcar_setups[k] = v.split(k)[-1]
+        potcar_setups = {}
+        for symbol in self.potcar_symbols:
+            element = symbol.split("_")[0]
+            potcar_setups[element] = get_setup_suffix(element, symbol)
 
         full_input_params = self.incar_dict | {
             "setups": potcar_setups,
@@ -734,6 +792,59 @@ class MPtoASEConverter:
             }
 
         return full_input_params
+
+
+def _get_kpt_mesh(calc: Vasp_, input_atoms: Atoms) -> np.ndarray | None:
+    """
+    Get the subdivisions of a regular k-point mesh, including the one VASP will
+    generate from KSPACING.
+
+    Parameters
+    ----------
+    calc
+        The ASE Vasp calculator.
+    input_atoms
+        The input atoms.
+
+    Returns
+    -------
+    np.ndarray | None
+        The number of subdivisions along each reciprocal lattice vector, or None
+        if the k-points are not a regular mesh (e.g. an explicit list).
+    """
+    assert calc.parameters is not None
+    if kspacing := calc.parameters.get("kspacing"):
+        return np.asarray(kspacing_to_kpts(kspacing, input_atoms))
+    kpts = calc.kpts
+    if kpts is None or isinstance(kpts, dict) or np.ndim(kpts) != 1:
+        return None
+    return np.asarray(kpts)
+
+
+def _get_n_kpts(calc: Vasp_, input_atoms: Atoms) -> int | None:
+    """
+    Get the number of k-points.
+
+    Parameters
+    ----------
+    calc
+        The ASE Vasp calculator.
+    input_atoms
+        The input atoms.
+
+    Returns
+    -------
+    int | None
+        The number of k-points in a regular mesh (including the one VASP will
+        generate from KSPACING) or in an explicit list (e.g. line mode). None if
+        it cannot be determined.
+    """
+    if (mesh := _get_kpt_mesh(calc, input_atoms)) is not None:
+        return int(np.prod(mesh))
+    kpts = calc.kpts
+    if kpts is not None and not isinstance(kpts, dict) and np.ndim(kpts) == 2:
+        return len(kpts)
+    return None
 
 
 def _params_differ(a: object, b: object) -> bool:

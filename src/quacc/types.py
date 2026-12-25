@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
     from pathlib import Path
-    from typing import Any, Generic, Literal, NotRequired, TypeVar
+    from typing import Any, Literal, NotRequired, TypeVar
 
     from ase.atoms import Atoms
     from ase.md.md import MolecularDynamics
@@ -35,7 +35,6 @@ if TYPE_CHECKING:
     from numpy.random import Generator
     from numpy.typing import ArrayLike, NDArray
     from pymatgen.analysis.elasticity.strain import DeformedStructureSet
-    from pymatgen.command_line.chargemol_caller import ChargemolAnalysis
     from pymatgen.core.composition import Composition
     from pymatgen.core.lattice import Lattice
     from pymatgen.core.periodic_table import Element
@@ -574,7 +573,7 @@ if TYPE_CHECKING:
 
     EOSResultT = TypeVar("EOSResultT", bound=RunSchema)
 
-    class EOSSchema(TypedDict, Generic[EOSResultT]):
+    class EOSSchema[EOSResultT: RunSchema](TypedDict):
         """Equation of state fitting schema"""
 
         undeformed_result: RunSchema
@@ -676,7 +675,7 @@ if TYPE_CHECKING:
         """Type hint associated with [quacc.schemas.vasp.VaspSummarize.run][]"""
 
         bader: NotRequired[BaderSchema]
-        chargemol: NotRequired[ChargemolAnalysis]
+        chargemol: NotRequired[ChargemolSchema]
         steps: NotRequired[dict[int, TaskDoc]]  # when store_intermediate_results=True
 
     # ----------- Recipe (VASP) type hints -----------

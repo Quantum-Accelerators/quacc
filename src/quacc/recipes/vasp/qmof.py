@@ -81,11 +81,9 @@ def qmof_relax_job(
     QMOFRelaxSchema
         Dictionary of results. See the type-hint for the data structure.
     """
-    copy_files = None
-
     # 1. Pre-relaxation
     if run_prerelax:
-        summary1 = _prerelax(atoms, **calc_kwargs)
+        summary1 = _prerelax(atoms, copy_files=copy_files, **calc_kwargs)
         atoms = summary1["atoms"]
         copy_files = [{"source": summary1["dir_name"], "filenames": ["WAVECAR*"]}]
 

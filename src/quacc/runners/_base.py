@@ -5,7 +5,7 @@ Base class for runners.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Generic, TypeVar
+from typing import TYPE_CHECKING, TypeVar
 
 from quacc.runners.prep import calc_cleanup, calc_setup
 
@@ -19,7 +19,7 @@ AtomsT = TypeVar("AtomsT", "Atoms", "list[Atoms]")
 
 
 @dataclass
-class BaseRunner(Generic[AtomsT]):
+class BaseRunner[AtomsT: ("Atoms", "list[Atoms]")]:
     """
     A base class for runners that sets up the calculation and cleans up the scratch directory.
 
