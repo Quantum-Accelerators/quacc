@@ -4,8 +4,8 @@ import asyncio
 import sys
 from types import ModuleType, SimpleNamespace
 
-from quacc import flow, job, subflow
-from quacc.wflow_tools.context import NodeType, tracked
+from quacc import change_settings, flow, get_settings, job, subflow
+from quacc.wflow_tools.context import NodeType, get_context_path, tracked
 
 
 def test_decorators(tmp_path, monkeypatch):
@@ -113,6 +113,33 @@ def test_tracked_async_function():
         return a + b
 
     assert asyncio.run(add(1, 2)) == 3
+
+
+def test_tracked_async_function_keeps_context(tmp_path):
+    @tracked(NodeType.JOB)
+    async def get_path():
+        await asyncio.sleep(0)
+        return get_context_path()
+
+    with change_settings({"NESTED_RESULTS": True, "RESULTS_DIR": tmp_path}):
+        assert asyncio.run(get_path()).startswith("get_path-")
+        assert get_context_path() == ""
+
+
+def test_async_job_settings_swap():
+    async def read_gzip(n_waits):
+        for _ in range(n_waits):
+            await asyncio.sleep(0)
+        return get_settings().GZIP_FILES
+
+    async def main():
+        swapped = job(read_gzip, settings_swap={"GZIP_FILES": False})
+        # The unswapped job reads the setting while the swapped one is suspended
+        return await asyncio.gather(swapped(2), job(read_gzip)(1))
+
+    # The swap applies to the decorated job only, even while the two interleave
+    assert asyncio.run(main()) == [False, True]
+    assert get_settings().GZIP_FILES is True
 
 
 def test_ray_subflow_target_resolves_result(monkeypatch):

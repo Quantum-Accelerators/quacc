@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import inspect
 import os
+import types
 from contextlib import contextmanager
-from functools import wraps
+from functools import partial, wraps
 from pathlib import Path
 from shutil import which
-from typing import TYPE_CHECKING, Literal, ParamSpec, TypeVar, Union
+from typing import TYPE_CHECKING, Literal, ParamSpec, TypeVar, Union, cast
 
 import psutil
 from pydantic import Field, field_validator, model_validator
@@ -15,7 +17,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from ruamel.yaml import YAML
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator
+    from collections.abc import Callable, Coroutine, Generator
     from typing import Any
 
 _DEFAULT_CONFIG_FILE_PATH = Path("~", ".quacc.yaml").expanduser().resolve()
@@ -612,6 +614,31 @@ def change_settings(changes: dict[str, Any]) -> Generator[None]:
         _internally_set_settings(changes=original_values)
 
 
+@types.coroutine
+def _run_with_settings[R](
+    coro: Coroutine[Any, Any, R], changes: dict[str, Any]
+) -> Generator[Any, Any, R]:
+    """
+    Await a coroutine with the settings changes applied only while it is running.
+
+    The settings are shared by every asyncio task on a thread, so they have to be
+    restored each time the coroutine hands control back to the event loop.
+    """
+    step = partial(coro.send, None)
+    while True:
+        try:
+            with change_settings(changes):
+                future = step()
+        except StopIteration as stop:
+            return stop.value
+        try:
+            value = yield future
+        except BaseException as error:
+            step = partial(coro.throw, error)
+        else:
+            step = partial(coro.send, value)
+
+
 def change_settings_wrap[**P, R](
     func: Callable[P, R], changes: dict[str, Any]
 ) -> Callable[P, R]:
@@ -636,10 +663,21 @@ def change_settings_wrap[**P, R](
         else func
     )
 
-    @wraps(original_func)
-    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-        with change_settings(changes):
-            return original_func(*args, **kwargs)
+    if inspect.iscoroutinefunction(original_func):
+
+        @wraps(original_func)
+        async def async_wrapper(*args: P.args, **kwargs: P.kwargs) -> Any:
+            coro = original_func(*args, **kwargs)
+            return await _run_with_settings(coro, changes)
+
+        wrapper = cast("Callable[P, R]", async_wrapper)
+
+    else:
+
+        @wraps(original_func)
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+            with change_settings(changes):
+                return original_func(*args, **kwargs)
 
     vars(wrapper)["_changed"] = True
     vars(wrapper)["_original_func"] = original_func

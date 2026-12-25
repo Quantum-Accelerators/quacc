@@ -144,7 +144,9 @@ def tracked(node_type: NodeType) -> Callable[[Callable[P, R]], Callable[P, R]]:
 
             @wraps(func)
             async def async_wrapper(*args: P.args, **kwargs: P.kwargs) -> Any:
-                return await _tracked_call(func, node_type, args, kwargs)
+                # The context has to stay in place until the coroutine is done
+                with _tracked_context(func, node_type):
+                    return await func(*args, **kwargs)
 
             wrapper = cast("Callable[P, R]", async_wrapper)
 
@@ -152,7 +154,8 @@ def tracked(node_type: NodeType) -> Callable[[Callable[P, R]], Callable[P, R]]:
 
             @wraps(func)
             def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-                return _tracked_call(func, node_type, args, kwargs)
+                with _tracked_context(func, node_type):
+                    return func(*args, **kwargs)
 
         # Attach the original unwrapped function so it can be recovered later.
         vars(wrapper)["original"] = original
@@ -161,24 +164,17 @@ def tracked(node_type: NodeType) -> Callable[[Callable[P, R]], Callable[P, R]]:
     return decorator
 
 
-def _tracked_call[R](
-    func: Callable[..., R],
-    node_type: NodeType,
-    args: tuple[Any, ...],
-    kwargs: dict[str, Any],
-) -> R:
-    """Shared tracking logic for both sync and async tracked wrappers.
-
-    For async functions, the caller must ``await`` the return value.
-    """
+@contextmanager
+def _tracked_context(func: Callable[..., Any], node_type: NodeType) -> Generator[None]:
+    """Shared tracking logic for both sync and async tracked wrappers."""
     from quacc import get_settings
 
     settings = get_settings()
 
-    # When NESTED_RESULTS is off, skip all context tracking and just
-    # delegate to the original function directly.
+    # When NESTED_RESULTS is off, skip all context tracking
     if not settings.NESTED_RESULTS:
-        return func(*args, **kwargs)
+        yield
+        return
 
     # Create a unique name we can use at this level.
     name = make_unique_name(prefix=f"{func.__name__}-")  # ty: ignore[missing-attribute]
@@ -190,17 +186,15 @@ def _tracked_call[R](
         job_results_dir = settings.RESULTS_DIR.resolve()
 
         with directory_context(str(job_results_dir)), _push_context(name, node_type):
-            return_value = func(*args, **kwargs)
+            yield
 
             # If everything went okay, clean up temporary directory
             tmpdir_base = (settings.SCRATCH_DIR or settings.RESULTS_DIR).resolve()
             tmpdir = tmpdir_base / Path("tmp-" + name)
             if tmpdir.exists():
                 shutil.rmtree(tmpdir)
-
-            return return_value
     else:
         # We are inside an already-tracked invocation; just push another
         # node onto the existing stack.
         with _push_context(name, node_type):
-            return func(*args, **kwargs)
+            yield
