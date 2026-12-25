@@ -148,7 +148,7 @@ def calc_cleanup(
     # Move files from tmpdir to job_results_dir.
     job_results_dir.mkdir(parents=True, exist_ok=True)
     for file_name in os.listdir(tmpdir):
-        move(tmpdir / file_name, job_results_dir / file_name)
+        _move_and_merge(tmpdir / file_name, job_results_dir / file_name)
 
     if not any(tmpdir.iterdir()):
         tmpdir.rmdir()
@@ -159,6 +159,30 @@ def calc_cleanup(
     if os.name != "nt" and settings.SCRATCH_DIR:
         symlink_path = settings.RESULTS_DIR / f"symlink-{tmpdir.name}"
         symlink_path.unlink(missing_ok=True)
+
+
+def _move_and_merge(source: Path, destination: Path) -> None:
+    """
+    Move a file or directory, merging into the destination if it is a directory.
+
+    Parameters
+    ----------
+    source
+        The file or directory to move.
+    destination
+        The path to move it to.
+
+    Returns
+    -------
+    None
+    """
+    # A plain `move` would nest `source` inside an existing destination directory
+    if source.is_dir() and not source.is_symlink() and destination.is_dir():
+        for child in source.iterdir():
+            _move_and_merge(child, destination / child.name)
+        source.rmdir()
+    else:
+        move(source, destination)
 
 
 def terminate(tmpdir: Path | str, exception: Exception) -> None:
