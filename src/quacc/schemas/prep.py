@@ -35,11 +35,9 @@ def prep_next_run(atoms: Atoms, move_magmoms: bool = False) -> Atoms:
     """
     atoms = copy_atoms(atoms)
 
-    if (
-        move_magmoms
-        and hasattr(atoms, "calc")
-        and getattr(atoms.calc, "results", None) is not None
-    ):
+    # A calculator that is attached but has not been run has an empty results
+    # dict, so it does not count as a prior job.
+    if move_magmoms and getattr(getattr(atoms, "calc", None), "results", None):
         atoms.set_initial_magnetic_moments(
             atoms.calc.results.get("magmoms", [0.0] * len(atoms))
         )
@@ -108,9 +106,10 @@ def set_magmoms(
     Atoms
         Atoms object
     """
-    # Handle the magnetic moments Check if a prior job was run and pull the
-    # prior magmoms
-    if hasattr(atoms, "calc") and getattr(atoms.calc, "results", None) is not None:
+    # Handle the magnetic moments. Check if a prior job was run and pull the
+    # prior magmoms. A calculator that is attached but has not been run has an
+    # empty results dict, so it does not count as a prior job.
+    if getattr(getattr(atoms, "calc", None), "results", None):
         mags = atoms.calc.results.get("magmoms", [0.0] * len(atoms))
         # Note: It is important that we set mags to 0.0 here rather than None if
         # the calculator has no magmoms because: 1) ispin=1 might be set, and 2)

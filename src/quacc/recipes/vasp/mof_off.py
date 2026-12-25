@@ -13,9 +13,13 @@ from monty.dev import requires
 from quacc import flow, job
 from quacc.recipes.vasp.matpes import matpes_static_job
 from quacc.utils.dicts import recursive_dict_merge
-from quacc.wflow_tools.customizers import customize_jobs
+from quacc.wflow_tools.customizers import customize_jobs, strip_decorator
 
 has_atomate2 = bool(find_spec("atomate2"))
+DISPERSION_PARAMS = {
+    "d3bj": {"ivdw": 15, "sdftd3_damping": "rational", "vdw_radius": 95 * Bohr},
+    "d4": {"ivdw": 13},
+}
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -74,18 +78,11 @@ def mof_off_static_job(
         "write_extra_files": True,
     }
     if dispersion:
-        disp = dispersion.lower()
-        if disp == "d3bj":
-            default_parameters |= {
-                "ivdw": 15,
-                "sdftd3_damping": "rational",
-                "vdw_radius": 95 * Bohr,
-            }
-        elif disp == "d4":
-            default_parameters["ivdw"] = 13
+        default_parameters |= DISPERSION_PARAMS[dispersion.lower()]
     calc_flags = recursive_dict_merge(default_parameters, calc_kwargs)
 
-    return matpes_static_job(
+    # A job cannot call another job under every workflow engine
+    return strip_decorator(matpes_static_job)(
         atoms, level=level, auto_ispin=True, prev_dir=prev_dir, **calc_flags
     )
 

@@ -261,7 +261,8 @@ def test_doublerelax_flow_copies_restart_files(
             Path(self.directory, "WAVECAR").write_text("wavecar")
         if self.bool_params.get("lcharg"):
             Path(self.directory, "CHGCAR").write_text("chgcar")
-            Path(self.directory, "TAUCAR").write_text("taucar")
+            if self.string_params.get("metagga"):
+                Path(self.directory, "TAUCAR").write_text("taucar")
         return None, None
 
     monkeypatch.setattr(Vasp, "_run", mock_run_with_restart_files)
@@ -1809,6 +1810,12 @@ def test_mof_off(patch_metallic_taskdoc):
 
 
 @pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
+def test_mof_off_bad_dispersion():
+    with pytest.raises(KeyError):
+        mof_off_static_job(bulk("Al"), level="PBE", dispersion="D3")
+
+
+@pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
 def test_mof_off_static_flow(tmp_path, patch_metallic_taskdoc):
     with change_settings({"CREATE_UNIQUE_DIR": False, "RESULTS_DIR": tmp_path}):
         copy_r(MOCKED_DIR / "metallic", tmp_path)
@@ -2460,6 +2467,14 @@ def test_mp_relax_set_job(patch_nonmetallic_taskdoc):
     assert output["name"] == "MP RelaxSet Static"
 
 
+@pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
+def test_matpes_fastpes_static_job_overrides(patch_metallic_taskdoc):
+    output = fastpes_static_job(bulk("Al"), encut=500, kspacing=0.3)
+
+    assert output["parameters"]["encut"] == 500
+    assert output["parameters"]["kspacing"] == 0.3
+
+
 def test_mp_relax_set_job_gamma_centered(patch_nonmetallic_taskdoc):
     from ase import Atoms
 
@@ -2472,3 +2487,29 @@ def test_mp_relax_set_job_gamma_centered(patch_nonmetallic_taskdoc):
     output = mp_relax_set_job(atoms, ncore=1)
     assert output["parameters"]["kpts"] == (8, 8, 8)
     assert output["parameters"]["gamma"] is True
+
+
+@pytest.mark.parametrize("run_prerelax", [True, False])
+def test_qmof_copy_files(
+    patch_nonmetallic_taskdoc, monkeypatch, tmp_path, run_prerelax
+):
+    from quacc.calculators.vasp import Vasp
+
+    (tmp_path / "my_input").write_text("data")
+    mocked_run = Vasp._run
+    has_file = []
+
+    def record_run(self, *args, **kwargs):
+        has_file.append(Path(self.directory, "my_input").exists())
+        return mocked_run(self, *args, **kwargs)
+
+    monkeypatch.setattr(Vasp, "_run", record_run)
+
+    qmof_relax_job(
+        bulk("Si"),
+        run_prerelax=run_prerelax,
+        copy_files=[{"source": tmp_path, "filenames": "my_input"}],
+    )
+
+    # The user's files go to whichever step runs first
+    assert has_file[0]

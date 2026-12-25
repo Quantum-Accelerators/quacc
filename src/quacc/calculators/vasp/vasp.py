@@ -361,6 +361,7 @@ class Vasp(Vasp_):
         """
         if command is None:
             command = self.command
+        assert command is not None
         if directory is None:
             directory = self.directory
 
