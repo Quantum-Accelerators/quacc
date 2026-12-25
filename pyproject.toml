@@ -19,7 +19,6 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
-    "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: Unix",
@@ -78,10 +77,6 @@ quacc = ["py.typed"]
 "quacc.calculators.vasp.presets" = ["*.yaml"]
 "quacc.calculators.espresso.presets" = ["*.yaml"]
 
-[tool.pyright]
-include = ["src/quacc"]
-exclude = ["**/__pycache__"]
-
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 minversion = "6.0"
@@ -90,19 +85,6 @@ xfail_strict = true
 log_cli_level = "warn"
 pythonpath = "src"
 testpaths = ["tests/core"]
-
-[tool.black]
-exclude = '''
-/(
-    \.git
-  | \.tox
-)/
-'''
-skip-magic-trailing-comma = true
-
-[tool.isort]
-profile = 'black'
-skip_gitignore = true
 
 [tool.coverage.run]
 source = ["src"]
@@ -185,10 +167,6 @@ skip-magic-trailing-comma = true
 "__init__.py" = ["F401"]
 "tests/**" = ["ANN", "ARG", "D", "E402", "PTH", "S101"]
 "src/quacc/settings.py" = ["FBT003", "TCH002", "UP007"]
-
-[tool.docformatter]
-pre-summary-newline = true
-black = true
 
 [tool.ty.src]
 include = ["src/quacc", "tests/typecheck"]
