@@ -558,17 +558,18 @@ def phonon_dispersion_flow(
     path = job(prepare_phonon_path)(
         atoms, make_bandpath, line_density, qpts, qpoint_labels, segment_starts
     )
-    ph_job, fc_job, interpolate_job = customize_jobs(
-        {"phonon_job": phonon_job, "q2r_job": q2r_job, "matdyn_job": matdyn_job},
-        param_defaults=defaults,
-        param_swaps=job_params,
-        decorators=job_decorators,
-    ).values()
-    phonon_results = ph_job(copy_files=copy_files, prev_outdir=prev_outdir)
-    q2r_results = fc_job(
+    jobs = build_jobs(
+        job_params,
+        job_decorators,
+        phonon_job=partial(phonon_job, **defaults["phonon_job"]),
+        q2r_job=partial(q2r_job, **defaults["q2r_job"]),
+        matdyn_job=partial(matdyn_job, **defaults["matdyn_job"]),
+    )
+    phonon_results = jobs.phonon_job(copy_files=copy_files, prev_outdir=prev_outdir)
+    q2r_results = jobs.q2r_job(
         [{"source": phonon_results["dir_name"], "filenames": "matdyn*"}]
     )
-    matdyn_results = interpolate_job(
+    matdyn_results = jobs.matdyn_job(
         [{"source": q2r_results["dir_name"], "filenames": "q2r.fc*"}],
         qpts=path["matdyn_qpts"],
     )

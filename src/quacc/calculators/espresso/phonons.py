@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from itertools import pairwise
 from numbers import Integral
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 import numpy as np
 from ase.io.espresso import Namelist
@@ -20,7 +20,6 @@ if TYPE_CHECKING:
 
     from ase.atoms import Atoms
     from numpy.typing import ArrayLike, NDArray
-    from pymatgen.core.structure import Structure
 
     from quacc.types import EspressoPhononDispersionSchema, RunSchema
 
@@ -127,7 +126,7 @@ def _latimer_munro_endpoints(
         )
     if not np.isfinite(line_density) or line_density <= 0:
         raise ValueError("line_density must be finite and positive.")
-    structure = cast("Structure", AseAtomsAdaptor.get_structure(atoms))
+    structure = AseAtomsAdaptor.get_structure(atoms)
     # LLL only changes the basis of this cell. It avoids Latimer-Munro's
     # warning about unreduced lattices without converting to a primitive cell.
     reduced = structure.get_reduced_structure(reduction_algo="LLL")
