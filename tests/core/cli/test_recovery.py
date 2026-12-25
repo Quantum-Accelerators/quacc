@@ -38,6 +38,26 @@ def test_unset_recovers_from_invalid_file(tmp_path, contents, key):
     assert key not in config_file.read_text()
 
 
+def test_unset_without_config_file(tmp_path):
+    config_file = tmp_path / "quacc.yaml"
+
+    response = _run(config_file, "unset", "gzip_files")
+
+    assert response.returncode == 0, response.stderr
+    assert not config_file.exists()
+
+
+def test_info_with_invalid_file(tmp_path):
+    config_file = tmp_path / "quacc.yaml"
+    config_file.write_text("GZIP_FILES: maybe\n")
+
+    response = _run(config_file, "info")
+
+    assert response.returncode == 1
+    assert "GZIP_FILES" in response.stderr
+    assert "Traceback" not in response.stderr
+
+
 def test_missing_engine(tmp_path, monkeypatch):
     # A stand-in for an engine that is configured but not installed
     config_file = tmp_path / "quacc.yaml"
@@ -78,6 +98,7 @@ def test_missing_engine(tmp_path, monkeypatch):
         ("VASP_CUSTODIAN_MAX_ERRORS", "3", 3),
         ("VASP_PP_VERSION", "54", "54"),
         ("VASP_PARALLEL_CMD", "srun -N 2 # note", "srun -N 2 # note"),
+        ("VASP_PARALLEL_CMD", "@hostfile", "@hostfile"),  # not valid YAML
         ("GZIP_FILES", "False", False),
     ],
 )
