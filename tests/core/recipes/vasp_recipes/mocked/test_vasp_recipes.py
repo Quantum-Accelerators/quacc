@@ -261,7 +261,8 @@ def test_doublerelax_flow_copies_restart_files(
             Path(self.directory, "WAVECAR").write_text("wavecar")
         if self.bool_params.get("lcharg"):
             Path(self.directory, "CHGCAR").write_text("chgcar")
-            Path(self.directory, "TAUCAR").write_text("taucar")
+            if self.string_params.get("metagga"):
+                Path(self.directory, "TAUCAR").write_text("taucar")
         return None, None
 
     monkeypatch.setattr(Vasp, "_run", mock_run_with_restart_files)
