@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- `quacc set` now accepts lists and dictionaries and stores numbers as numbers. CLI errors are short messages without tracebacks, and `quacc --help` and `quacc info` are easier to read
 - An invalid configuration file, or a `WORKFLOW_ENGINE` that is not installed, no longer prevents `quacc unset` from repairing it. `quacc set` now warns about an engine that is not installed and suggests the closest name for a mistyped setting
 - Parsl jobs and subflows now keep the name, module, docstring, and signature of the decorated function. Previously, same-named jobs from different modules could share a cache entry and return each other's results. Since the module is part of Parsl's cache key, existing Parsl checkpoints will not be reused
 - Under Dask and Ray, setting job parameters no longer discards a custom decorator's options or re-decorates a job whose decorator was set to `None`

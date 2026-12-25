@@ -10,13 +10,13 @@ from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 from rich import print as rich_print
-from typer import Exit, Option, Typer
+from typer import Exit, Option, Typer, echo
 
 from quacc import get_settings
 from quacc.settings import _DEFAULT_CONFIG_FILE_PATH, QuaccSettings, _type_handler
 
 if TYPE_CHECKING:
-    from typing import Any
+    from typing import Any, NoReturn
 
 app = Typer()
 
@@ -41,7 +41,7 @@ def callback(value: bool) -> None:
         raise Exit
 
 
-@app.callback()
+@app.callback(help="Manage the quacc configuration.")
 def main(
     version: bool | None = Option(
         None,
@@ -66,7 +66,7 @@ def main(
     """
 
 
-@app.command("set")
+@app.command("set", help="Set a setting in the quacc configuration file.")
 def set_(parameter: str, new_value: str) -> None:
     """
     Set the specified quacc parameter in the quacc configuration file. This command will
@@ -86,8 +86,10 @@ def set_(parameter: str, new_value: str) -> None:
     config_file = _get_config_file()
     parameter = parameter.upper()
 
-    new_value = _type_handler({parameter: new_value})[parameter]
-    _parameter_handler(parameter, value=new_value)
+    try:
+        new_value = _parse_value(parameter, new_value)
+    except ValidationError as err:
+        _fail(f"Invalid value for {parameter}: {err.errors()[0]['msg']}")
 
     rich_print(f"Setting `{parameter}` to `{new_value}` in {config_file}")
     _update_setting(parameter, new_value, config_file)
@@ -98,7 +100,7 @@ def set_(parameter: str, new_value: str) -> None:
         )
 
 
-@app.command()
+@app.command(help="Remove a setting from the quacc configuration file.")
 def unset(parameter: str) -> None:
     """
     Unset the specified quacc parameter in the quacc configuration file. This command
@@ -126,7 +128,7 @@ def unset(parameter: str) -> None:
         _delete_setting(key, config_file)
 
 
-@app.command("info")
+@app.command("info", help="Show the quacc version and current settings.")
 def info() -> None:
     """
     Print out some basic information about the quacc environment.
@@ -139,16 +141,16 @@ def info() -> None:
 
     from quacc import __version__
 
-    settings = get_settings().model_dump()
-    rich_print(
-        f"""
-quacc version: {__version__}
+    try:
+        settings = get_settings()
+    except ValidationError as err:
+        _fail(str(err))
 
-Python version: {platform.python_version()}
-
-quacc settings: {settings}
-"""
-    )
+    echo(f"quacc version: {__version__}")
+    echo(f"Python version: {platform.python_version()}")
+    echo("quacc settings:")
+    for name, value in settings.model_dump(mode="json").items():
+        echo(f"  {name}: {value}")
 
 
 def _get_config_file() -> Path:
@@ -189,6 +191,67 @@ def _read_config(config_file: Path) -> dict[str, Any]:
         return YAML().load(yaml_file) or {}
 
 
+def _fail(message: str) -> NoReturn:
+    """
+    Print an error message without a traceback and exit.
+
+    Parameters
+    ----------
+    message
+        The message to print.
+
+    Returns
+    -------
+    NoReturn
+    """
+    echo(f"Error: {message}", err=True)
+    raise Exit(code=1)
+
+
+def _parse_value(parameter: str, raw_value: str) -> Any:
+    """
+    Convert a value given on the command line to the type the setting expects.
+
+    Parameters
+    ----------
+    parameter
+        The quacc parameter to set.
+    raw_value
+        The value, as typed.
+
+    Returns
+    -------
+    Any
+        The value to store in the configuration file.
+
+    Raises
+    ------
+    ValidationError
+        If the value is not valid for the parameter.
+    """
+    from ruamel.yaml import YAML, YAMLError
+
+    _parameter_handler(parameter)
+
+    # Read lists, dictionaries, and numbers as YAML, but keep the text as typed
+    # if the setting does not accept the parsed value (e.g. a version like "54")
+    try:
+        parsed = YAML(typ="safe").load(raw_value)
+    except YAMLError:
+        parsed = None
+    if parsed is not None and not isinstance(parsed, str):
+        try:
+            _parameter_handler(parameter, value=parsed)
+        except ValidationError:
+            pass
+        else:
+            return parsed
+
+    value = _type_handler({parameter: raw_value})[parameter]
+    _parameter_handler(parameter, value=value)
+    return value
+
+
 def _parameter_handler(parameter: str, value: Any = object) -> None:
     """
     Check if the parameter is a valid quacc configuration variable.
@@ -208,10 +271,9 @@ def _parameter_handler(parameter: str, value: Any = object) -> None:
         msg = f"{parameter} is not a supported quacc configuration variable."
         if matches := get_close_matches(parameter, QuaccSettings.model_fields, n=1):
             msg += f" Did you mean {matches[0]}?"
-        raise ValueError(msg)
+        _fail(msg)
     if parameter == "CONFIG_FILE":
-        msg = "Cannot set the CONFIG_FILE parameter via the CLI."
-        raise ValueError(msg)
+        _fail("Cannot set the CONFIG_FILE parameter via the CLI.")
     if value is not object:
         # Skip the existing file so that its other entries can't block this one
         changes: dict[str, Any] = {"CONFIG_FILE": os.devnull, parameter: value}
