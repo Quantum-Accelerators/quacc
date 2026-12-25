@@ -18648,6 +18648,8 @@
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
+<li><code>quacc set</code> now accepts lists and dictionaries and stores numbers as numbers. CLI errors are short messages without tracebacks, and <code>quacc --help</code> and <code>quacc info</code> are easier to read</li>
+<li>An invalid configuration file, or a <code>WORKFLOW_ENGINE</code> that is not installed, no longer prevents <code>quacc unset</code> from repairing it. <code>quacc set</code> now warns about an engine that is not installed and suggests the closest name for a mistyped setting</li>
 <li>Parsl jobs and subflows now keep the name, module, docstring, and signature of the decorated function. Previously, same-named jobs from different modules could share a cache entry and return each other's results. Since the module is part of Parsl's cache key, existing Parsl checkpoints will not be reused</li>
 <li>Under Dask and Ray, setting job parameters no longer discards a custom decorator's options or re-decorates a job whose decorator was set to <code>None</code></li>
 <li><code>grid_phonon_flow</code> no longer raises a <code>KeyError</code> without <code>job_params["ph_job"]</code>, and its grid jobs keep the recipe's default input data</li>
