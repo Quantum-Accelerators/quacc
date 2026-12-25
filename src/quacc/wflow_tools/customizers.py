@@ -45,7 +45,7 @@ def strip_decorator(func: Callable) -> Callable:
                 func = func.__wrapped__
         elif hasattr(func, "original"):
             # `@flow` is only wrapped by `tracked`
-            func = func.original  # ty: ignore[invalid-assignment]
+            func = func.original
 
     elif settings.WORKFLOW_ENGINE == "jobflow":
         if hasattr(func, "original"):
