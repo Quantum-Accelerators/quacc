@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Fixed
 
 - The `pp_version` parameter of the `Vasp` calculator is no longer converted to lowercase, so `pp_version="MP"` finds `potpaw_PBE.MP` on case-sensitive file systems. The legacy PBE(+U) Materials Project recipes need this for versions of `pymatgen-core` where `MPRelaxSet` uses the `PBE_MP` functional
+- `qmof_relax_job` no longer ignores `copy_files`; the files are copied into the first step of the workflow
 
 ### Changed
 

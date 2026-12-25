@@ -2472,3 +2472,29 @@ def test_mp_relax_set_job_gamma_centered(patch_nonmetallic_taskdoc):
     output = mp_relax_set_job(atoms, ncore=1)
     assert output["parameters"]["kpts"] == (8, 8, 8)
     assert output["parameters"]["gamma"] is True
+
+
+@pytest.mark.parametrize("run_prerelax", [True, False])
+def test_qmof_copy_files(
+    patch_nonmetallic_taskdoc, monkeypatch, tmp_path, run_prerelax
+):
+    from quacc.calculators.vasp import Vasp
+
+    (tmp_path / "my_input").write_text("data")
+    mocked_run = Vasp._run
+    has_file = []
+
+    def record_run(self, *args, **kwargs):
+        has_file.append(Path(self.directory, "my_input").exists())
+        return mocked_run(self, *args, **kwargs)
+
+    monkeypatch.setattr(Vasp, "_run", record_run)
+
+    qmof_relax_job(
+        bulk("Si"),
+        run_prerelax=run_prerelax,
+        copy_files=[{"source": tmp_path, "filenames": "my_input"}],
+    )
+
+    # The user's files go to whichever step runs first
+    assert has_file[0]
