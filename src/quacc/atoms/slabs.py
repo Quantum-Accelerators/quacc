@@ -60,8 +60,7 @@ def flip_atoms(
     new_atoms = (
         atoms.to_ase_atoms() if isinstance(atoms, IStructure) else copy_atoms(atoms)
     )
-    new_atoms.rotate(180, "x")
-    new_atoms.wrap()
+    _flip_in_place(new_atoms)
 
     if return_struct:
         return AseAtomsAdaptor.get_structure(new_atoms)
@@ -84,10 +83,31 @@ def flip_structure(struct: IStructure) -> Structure:
         Inverted slab
     """
     new_atoms = struct.to_ase_atoms()
-    new_atoms.rotate(180, "x")
-    new_atoms.wrap()
+    _flip_in_place(new_atoms)
 
     return AseAtomsAdaptor.get_structure(new_atoms)
+
+
+def _flip_in_place(atoms: Atoms) -> None:
+    """
+    Turn a slab upside down without distorting it.
+
+    Parameters
+    ----------
+    atoms
+        Atoms to flip, with the surface spanned by the first two cell vectors
+
+    Returns
+    -------
+    None
+    """
+    # The cell must rotate with the positions. `a` lies in the surface plane.
+    axis = atoms.cell[0] if atoms.cell.rank else "x"
+    atoms.rotate(180, axis, rotate_cell=True)
+
+    # Negating `b` and `c` keeps the lattice and handedness, with `c` pointing up again
+    atoms.set_cell(atoms.cell.array * [[1], [-1], [-1]])
+    atoms.wrap()
 
 
 def make_slabs_from_bulk(
