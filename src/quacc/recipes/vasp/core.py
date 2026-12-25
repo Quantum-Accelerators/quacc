@@ -140,6 +140,29 @@ def relax_job(
     )
 
 
+@job
+def _restart_copy_files(summary: VaspSchema) -> CopyFiles:
+    """
+    Select restart files from a prior relaxation using its resolved inputs.
+
+    This is a job because a flow cannot inspect results that are not yet known.
+
+    Parameters
+    ----------
+    summary
+        Results of the prior relaxation
+
+    Returns
+    -------
+    CopyFiles
+        Files to copy into the next calculation
+    """
+    filenames: list[str | Path] = ["CHGCAR*", "WAVECAR*"]
+    if summary["parameters"].get("metagga"):
+        filenames.append("TAUCAR*")
+    return [{"source": summary["dir_name"], "filenames": filenames}]
+
+
 @flow
 def double_relax_flow(
     atoms: Atoms,
@@ -188,17 +211,12 @@ def double_relax_flow(
     # Run first relaxation
     summary1 = relax_job(atoms, preset=preset, relax_cell=relax_cell, **relax1_kwargs)
 
-    # Select restart files from the first relaxation using its resolved inputs.
-    filenames: list[str | Path] = ["CHGCAR*", "WAVECAR*"]
-    if summary1["parameters"].get("metagga"):
-        filenames.append("TAUCAR*")
-
     # Run second relaxation
     summary2 = relax_job(
         summary1["atoms"],
         preset=preset,
         relax_cell=relax_cell,
-        copy_files=[{"source": summary1["dir_name"], "filenames": filenames}],
+        copy_files=_restart_copy_files(summary1),
         **relax2_kwargs,
     )
 
