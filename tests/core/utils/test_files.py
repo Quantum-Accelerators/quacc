@@ -277,6 +277,16 @@ def test_safe_decompress_dir_skips_disappearing_files(tmp_path, monkeypatch, cap
     assert f"Cannot find {disappearing_file.name}" in caplog.text
 
 
+def test_find_recent_logfile_in_relative_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Path("logs").mkdir()
+    Path("logs", "run.log").touch()
+
+    actual = find_recent_logfile("logs", logfile_extensions=".log")
+
+    assert actual == (tmp_path / "logs" / "run.log").resolve()
+
+
 def test_find_recent_logfile_skips_directories(tmp_path):
     (tmp_path / "directory.log").mkdir()
     logfile = tmp_path / "actual.log"
