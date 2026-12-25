@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Fixed
 
 - The `pp_version` parameter of the `Vasp` calculator is no longer converted to lowercase, so `pp_version="MP"` finds `potpaw_PBE.MP` on case-sensitive file systems. The legacy PBE(+U) Materials Project recipes need this for versions of `pymatgen-core` where `MPRelaxSet` uses the `PBE_MP` functional
+- The `"npt"` MD preset now sets `pfactor` to `(75 fs)**2 * 100 GPa`, as ASE documents. It was `75**2 * fs`, about 16 times larger, which made the barostat much slower than intended. Pass `md_params={"dynamics_kwargs": {"pfactor": 75.0**2 * ase.units.fs}}` to reproduce old runs
 
 ### Changed
 
