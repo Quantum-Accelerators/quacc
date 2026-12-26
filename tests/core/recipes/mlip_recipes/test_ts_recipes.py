@@ -220,21 +220,30 @@ def test_fairchem_hessian_function():
             "fairchem",
             FakeFAIRChemCalculator("omat"),
             name_or_path="uma-s-1p1",
-            inference_settings="batch",
+            inference_settings="single_point_fp64",
+            overrides={"backbone": {"layers": [1, 2]}},
         )(make_nh3())
         assert mock_load.call_count == 2
 
     kwargs = mock_load.call_args_list[0].kwargs
     check_settings(
-        kwargs.pop("inference_settings"), guess_inference_settings("default"), "omol"
+        kwargs.pop("inference_settings"),
+        guess_inference_settings("single_point"),
+        "omol",
     )
     assert kwargs == UMA_KWARGS | {"device": "cpu"}
 
     kwargs = mock_load.call_args_list[1].kwargs
     check_settings(
-        kwargs.pop("inference_settings"), guess_inference_settings("batch"), "omat"
+        kwargs.pop("inference_settings"),
+        guess_inference_settings("single_point_fp64"),
+        "omat",
     )
-    assert kwargs == {"name_or_path": "uma-s-1p1", "task_name": "omat"}
+    assert kwargs == {
+        "name_or_path": "uma-s-1p1",
+        "task_name": "omat",
+        "overrides": {"backbone": {"layers": [1, 2]}},
+    }
 
 
 @needs_sella
