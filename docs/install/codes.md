@@ -90,6 +90,16 @@ To use quacc with ORCA, you will need to define the `ORCA_CMD` setting to be the
 export QUACC_ORCA_CMD="/path/to/orca/orca"
 ```
 
+## Popcornn
+
+If you plan to find reaction paths and transition states with [Popcornn](https://khegazy.github.io/popcornn/) via [quacc.recipes.popcornn.core.popcornn_job][], you will need to install it as follows:
+
+```bash
+pip install quacc[popcornn]
+```
+
+Popcornn builds the potential of each optimization stage itself from the stage's `potential_params`. The UMA models are loaded through `fairchem-core`, which is installed with Popcornn, and require a Hugging Face account with access to [facebook/UMA](https://huggingface.co/facebook/UMA). Other MLIPs need their own packages, as described in the [Popcornn documentation](https://khegazy.github.io/popcornn/).
+
 ## Psi4
 
 If you plan to use Psi4 with quacc, you will need to install it prior to use. This can be done as follows:

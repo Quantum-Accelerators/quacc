@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Added `quacc.recipes.popcornn.core.popcornn_job`, which finds a reaction path and its transition state with [Popcornn](https://khegazy.github.io/popcornn/) ([arXiv:2611.22272](https://arxiv.org/abs/2611.22272)). It requires `quacc[popcornn]`
+
 ### Changed
 
 - VASP looks up bare preset and setup names among the bundled YAML files first, with or without a `.yaml` or `.yml` suffix. To select your own file when the names match, give its full path, such as `"/path/to/my/set.yaml"`
