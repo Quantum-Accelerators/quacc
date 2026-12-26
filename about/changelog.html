@@ -18665,6 +18665,7 @@
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
+<li>Setting a <code>pmg_kpts</code> scheme to <code>null</code> in a VASP preset now turns it off instead of raising a <code>TypeError</code>. Use this when a preset switches away from the scheme in its <code>parent</code>, e.g. <code>kppvol: null</code> with <code>kppa: 1000</code> on top of <code>DefaultSetGGA</code>. Otherwise both schemes are inherited and the denser grid is used</li>
 <li>YAML presets with a <code>parent</code> now inherit nested settings at any depth rather than only one level, can override scalar values without raising an <code>AttributeError</code>, and resolve relative parent paths from their own directory rather than the working directory</li>
 </ul>
 <h2 id="1150">[1.15.0]<a class="headerlink" href="#1150" title="Permanent link">&para;</a></h2>
