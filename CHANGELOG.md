@@ -6,9 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Added `quacc.recipes.mlip.neb.neb_job`, a climbing-image nudged elastic band (NEB) recipe for the `fairchem`, `matcalc`, and `rootstock` MLIPs. It relaxes the reactant and product with `quacc.recipes.mlip.core.relax_job`, interpolates the band between them (`"linear"` or `"idpp"`), optimizes it with FIRE while all images share one calculator, and returns a `NebSchema` whose `neb_results["ts_atoms"]` is the highest-energy image of the final band
+
 ### Changed
 
 - VASP looks up bare preset and setup names among the bundled YAML files first, with or without a `.yaml` or `.yml` suffix. To select your own file when the names match, give its full path, such as `"/path/to/my/set.yaml"`
+- `quacc.runners.ase.Runner.run_neb` now honors `neb_kwargs={"allow_shared_calculator": True}`: every image uses the calculator itself, which runs in the NEB directory and ends up at the results directory like the calculator of any other job. Previously, each image always got its own deep copy of the calculator and its own `image_<N>` directory, even with that flag. Deep copies fail for some calculators, e.g. a matcalc calculator that has already run, so this is the only way to run an NEB with them. Without the flag, the behavior is unchanged
 
 ### Removed
 
