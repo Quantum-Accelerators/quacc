@@ -1,17 +1,13 @@
 from __future__ import annotations
 
-import gzip
 import os
-import time
 from logging import DEBUG, WARNING, getLogger
 from pathlib import Path
 
 import pytest
 
 from quacc.utils.files import (
-    check_logfile,
     copy_decompress_files,
-    find_recent_logfile,
     load_yaml_calc,
     make_unique_dir,
     safe_decompress_dir,
@@ -177,80 +173,6 @@ def test_copy_decompress_tree_v2(tmp_path):
     assert not (dst / "dir2" / "dir3" / "file2").exists()
 
 
-def test_check_logfile(tmp_path):
-    with open(tmp_path / "logs.out", "w") as f:
-        f.write("trigger")
-    assert check_logfile(str(tmp_path / "logs.out"), "trigger") is True
-    assert check_logfile(str(tmp_path / "logs.out"), "test") is False
-
-    with gzip.open(tmp_path / "logs2.out.gz", "wb") as gf:
-        gf.write(b"trigger")
-    assert check_logfile(str(tmp_path / "logs2.out"), "trigger") is True
-    assert check_logfile(str(tmp_path / "logs2.out"), "test") is False
-
-
-def test_find_recent_logfile_for_one_extension_retrieves_most_recent_log_of_that_extension_when_only_that_extension_exists(
-    tmp_path,
-):
-    with open(tmp_path / "first.out", "w"):
-        time.sleep(0.01)
-
-    with open(tmp_path / "second.out", "w"):
-        ...
-
-    actual = find_recent_logfile(tmp_path, logfile_extensions=".out")
-    assert actual.name == "second.out"
-
-
-def test_find_recent_logfile_for_one_extension_retrieves_most_recent_log_of_that_extension_when_more_extensions_exist(
-    tmp_path,
-):
-    with open(tmp_path / "first.out", "w"):
-        time.sleep(0.01)
-
-    with open(tmp_path / "second.log", "w"):
-        ...
-
-    actual = find_recent_logfile(tmp_path, logfile_extensions=".out")
-    assert actual.name == "first.out"
-
-
-def test_find_recent_logfile_for_multiple_extensions_retrieves_most_recent_log_of_any_extension(
-    tmp_path,
-):
-    with open(tmp_path / "first.out", "w"):
-        time.sleep(0.01)
-
-    with open(tmp_path / "second.log", "w"):
-        ...
-
-    actual = find_recent_logfile(tmp_path, logfile_extensions=[".out", ".log"])
-    assert actual.name == "second.log"
-
-
-def test_find_recent_logfile_can_handle_multiple_suffixes_in_logfile_extensions(
-    tmp_path,
-):
-    with open(tmp_path / "first.my.log", "w"):
-        time.sleep(0.01)
-
-    with open(tmp_path / "second.log", "w"):
-        ...
-
-    actual = find_recent_logfile(tmp_path, logfile_extensions=".my.log")
-    assert actual.name == "first.my.log"
-
-
-def test_find_recent_logfile_only_checks_files_matching_the_extension_when_file_has_one_suffix(
-    tmp_path,
-):
-    with open(tmp_path / "first_log.out", "w"):
-        ...
-
-    actual = find_recent_logfile(tmp_path, logfile_extensions=".log")
-    assert actual is None
-
-
 def test_load_yaml_calc_with_explicit_parent_path(tmp_path):
     parent = tmp_path / "parent.yaml"
     parent.write_text("settings:\n  inherited: true\n")
@@ -277,19 +199,25 @@ def test_safe_decompress_dir_skips_disappearing_files(tmp_path, monkeypatch, cap
     assert f"Cannot find {disappearing_file.name}" in caplog.text
 
 
-def test_find_recent_logfile_in_relative_directory(tmp_path, monkeypatch):
+def test_load_yaml_calc_parent_inheritance(tmp_path, monkeypatch):
+    preset_dir = tmp_path / "presets"
+    preset_dir.mkdir()
+    (preset_dir / "parent.yaml").write_text(
+        "method: parent\nsettings:\n  system:\n    ecutwfc: 30\n    degauss: 0.01\n"
+    )
+    (preset_dir / "child.yaml").write_text(
+        "parent: parent.yaml\nmethod: child\nsettings:\n  system:\n    ecutwfc: 40\n"
+    )
     monkeypatch.chdir(tmp_path)
-    Path("logs").mkdir()
-    Path("logs", "run.log").touch()
 
-    actual = find_recent_logfile("logs", logfile_extensions=".log")
+    config = load_yaml_calc(preset_dir / "child.yaml")
 
-    assert actual == (tmp_path / "logs" / "run.log").resolve()
+    assert config == {
+        "method": "child",
+        "settings": {"system": {"ecutwfc": 40, "degauss": 0.01}},
+    }
 
 
-def test_find_recent_logfile_skips_directories(tmp_path):
-    (tmp_path / "directory.log").mkdir()
-    logfile = tmp_path / "actual.log"
-    logfile.touch()
-
-    assert find_recent_logfile(tmp_path, ".log") == logfile.resolve()
+def test_load_yaml_calc_missing_file(tmp_path):
+    with pytest.raises(FileNotFoundError, match="Cannot find"):
+        load_yaml_calc(tmp_path / "missing.yaml")

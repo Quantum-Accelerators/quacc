@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- VASP looks up bare preset and setup names among the bundled YAML files first, with or without a `.yaml` or `.yml` suffix. To select your own file when the names match, give its full path, such as `"/path/to/my/set.yaml"`
+
+### Removed
+
+- Removed the `VASP_PRESET_DIR` setting. If you used a custom preset directory, remove this key from your quacc configuration and pass the path to your YAML file as `preset` or `setups`
+
+### Fixed
+
+- YAML presets with a `parent` now inherit nested settings at any depth rather than only one level, can override scalar values without raising an `AttributeError`, and resolve relative parent paths from their own directory rather than the working directory
+
+## [1.15.0]
+
 ### Added
 
 - `quacc.wflow_tools.customizers.build_jobs`, which names, sets defaults for, and customizes the jobs of a flow in one call
@@ -13,22 +27,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Changed
 
 - The common EOS and elastic tensor flows now relax the bulk cell during `pre_relax` by default. Use `job_params={"relax_job": {"relax_cell": False}}` to keep the bulk cell fixed. Both common flows support `job_params` and `job_decorators`, and the EMT and MLIP elastic wrappers delegate customization to the common flow. Strained structures remain fixed-cell relaxations.
+- `mof_off_static_job` now raises a `KeyError` for an unrecognized `dispersion` value instead of silently running without a dispersion correction
+- The minimum `fairchem-core` version is now 2.27.0
+- MLIP recipes using `fairchem` now default to `inference_settings="single_point"`, as `fairchem-core` 2.27.0 removed its default inference mode. For faster fixed-system MD, pass e.g. `inference_settings="md"`
+- The TorchSim recipes now require `torch-sim-atomistic>=0.8.0`. Custom entries in `quacc.schemas.torchsim.PROPERTY_FN_REGISTRY` must be wrapped with `per_atom` or `per_system` from `torch_sim.recording`, each property can only be listed under one frequency in `prop_calculators`, and `TSModelType.ORB` now needs `orb-models` to be installed separately
+- `mof_off_static_job` now raises a `KeyError` for an unrecognized `dispersion` value instead of silently running without a dispersion correction
+- The minimum `fairchem-core` version is now 2.27.0
+- MLIP recipes using `fairchem` now default to `inference_settings="single_point"`, as `fairchem-core` 2.27.0 removed its default inference mode. For faster fixed-system MD, pass e.g. `inference_settings="md"`
+- The TorchSim recipes now require `torch-sim-atomistic>=0.8.0`. Custom entries in `quacc.schemas.torchsim.PROPERTY_FN_REGISTRY` must be wrapped with `per_atom` or `per_system` from `torch_sim.recording`, each property can only be listed under one frequency in `prop_calculators`, and `TSModelType.ORB` now needs `orb-models` to be installed separately
 
 ### Removed
 
+- Functions that nothing in quacc called: `flip_atoms` (use `flip_structure`), `get_surface_energy`, `check_logfile`, `find_recent_logfile`, `prepare_copy_files`, `read_geom_mrccinp`, and the `quacc.wflow_tools.job_patterns` module (`partition`, `unpartition`, `map_partition`, `map_partitioned_lists`, `kwarg_map`)
+- The unused `MRCCParamsInfo`, `NebSchema`, `NebTsSchema`, and `QchemQuasiIRCSchema` types
 - `quacc.wflow_tools.customizers.customize_jobs`. Use `build_jobs`, passing recipe defaults as a `functools.partial`
 - The `decorator` argument of `quacc.wflow_tools.customizers.update_parameters`
 
 ### Fixed
 
+- MLIP recipes now accept list and nested dictionary calculator arguments, such as `overrides`, instead of raising `TypeError: unhashable type`
+- A failed `PhonopyRunner.run_phonopy` now moves its files to a `failed-` directory, like the other runners
+- `Runner.run_md` no longer adds `logfile` to the `dynamics_kwargs` dictionary passed in
+- `Summarize.opt` no longer crashes when no trajectory file was written (e.g. `opt_params={"write_files": False}`). In that case only the final structure is stored and `input_atoms` is left empty, including for the MLIP `relax_job`, which previously recorded the final structure as the input
+- Under Jobflow, a job's `settings_swap` is now kept when the job is serialized, so it applies on remote workers
+- `quacc set` now accepts lists and dictionaries and stores numbers as numbers. CLI errors are short messages without tracebacks, and `quacc --help` and `quacc info` are easier to read
+- An invalid configuration file, or a `WORKFLOW_ENGINE` that is not installed, no longer prevents `quacc unset` from repairing it. `quacc set` now warns about an engine that is not installed and suggests the closest name for a mistyped setting
 - Parsl jobs and subflows now keep the name, module, docstring, and signature of the decorated function. Previously, same-named jobs from different modules could share a cache entry and return each other's results. Since the module is part of Parsl's cache key, existing Parsl checkpoints will not be reused
 - Under Dask and Ray, setting job parameters no longer discards a custom decorator's options or re-decorates a job whose decorator was set to `None`
 - `grid_phonon_flow` no longer raises a `KeyError` without `job_params["ph_job"]`, and its grid jobs keep the recipe's default input data
-
-## [1.15.0]
-
-### Fixed
-
 - The `pp_version` parameter of the `Vasp` calculator is no longer converted to lowercase, so `pp_version="MP"` finds `potpaw_PBE.MP` on case-sensitive file systems. The legacy PBE(+U) Materials Project recipes need this for versions of `pymatgen-core` where `MPRelaxSet` uses the `PBE_MP` functional
 - `qmof_relax_job` no longer ignores `copy_files`; the files are copied into the first step of the workflow
 - Flipping a slab (`flip_atoms`, `flip_structure`, and `make_slabs_from_bulk(flip_asymmetric=True)`) now rotates the cell together with the atoms. Previously only the positions were rotated, which distorted the structure for many non-orthogonal cells, including some default slabs of cubic crystals such as GaAs
@@ -47,13 +73,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `double_relax_flow` no longer fails with a `TypeError` under the Jobflow and Dask workflow engines
 - `fastpes_static_job` and `mof_off_static_job` now run under Dask instead of returning an unexecuted `Delayed` object, and `fastpes_static_job` no longer raises a `TypeError` when you override one of its settings, such as `encut`
 - With `NESTED_RESULTS=True`, calculations no longer share one folder: later calculations in the same job get their own `-2`, `-3`, ... folder, and jobs run by a workflow engine (which are not nested) get unique folders as usual
-
-### Changed
-
-- `mof_off_static_job` now raises a `KeyError` for an unrecognized `dispersion` value instead of silently running without a dispersion correction
-- The minimum `fairchem-core` version is now 2.27.0
-- MLIP recipes using `fairchem` now default to `inference_settings="single_point"`, as `fairchem-core` 2.27.0 removed its default inference mode. For faster fixed-system MD, pass e.g. `inference_settings="md"`
-- The TorchSim recipes now require `torch-sim-atomistic>=0.8.0`. Custom entries in `quacc.schemas.torchsim.PROPERTY_FN_REGISTRY` must be wrapped with `per_atom` or `per_system` from `torch_sim.recording`, each property can only be listed under one frequency in `prop_calculators`, and `TSModelType.ORB` now needs `orb-models` to be installed separately
 
 ## [1.14.0]
 
