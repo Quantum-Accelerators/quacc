@@ -81,6 +81,7 @@ def test_optional_grid_uses_standard_binary(opt_kwargs):
     "preset",
     [
         "DefaultSetGGA",
+        "DefaultSetGGA.yaml",
         Path(presets.__file__).parent / "DefaultSetGGA.yaml",
         str(Path(presets.__file__).parent / "DefaultSetGGA.yaml"),
     ],
@@ -95,6 +96,32 @@ def test_presets_basic(preset):
     assert calc.parameters["algo"] == "fast"
     assert calc.parameters["ediff"] == 1e-5
     assert calc.parameters["encut"] == 520
+
+
+def test_preset_yaml_lookup(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    Path("DefaultSetGGA.yaml").write_text("inputs:\n  encut: 400\n")
+
+    atoms = bulk("Cu")
+    for preset in ("DefaultSetGGA", "DefaultSetGGA.yaml"):
+        assert Vasp(atoms, preset=preset).parameters["encut"] == 520
+    for preset in (str(tmp_path / "DefaultSetGGA.yaml"), Path("DefaultSetGGA.yaml")):
+        assert Vasp(atoms, preset=preset).parameters["encut"] == 400
+    with pytest.raises(FileNotFoundError, match=r"Available presets: .*DefaultSetGGA"):
+        Vasp(atoms, preset="defaultsetgga")
+    with pytest.raises(FileNotFoundError, match=r"missing\.yaml"):
+        Vasp(atoms, preset=tmp_path / "missing.yaml")
+
+
+def test_local_preset_with_named_setups(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    Path("MySetups.yml").write_text("inputs:\n  setups:\n    Cu: Cu_sv\n")
+    Path("local").write_text("inputs:\n  setups: MySetups.yml\n")
+
+    atoms = bulk("Cu")
+    assert Vasp(atoms, preset="local").parameters["setups"] == {"Cu": "_sv"}
+    calc = Vasp(atoms, preset="local", setups="setups_vasp_recommended_oct2026")
+    assert calc.parameters["setups"]["Cu"] == "_pv"
 
 
 def test_presets2():
@@ -1656,7 +1683,7 @@ def test_setups_yaml_full_names_and_suffixes(tmp_path):
 
 def test_setups_yaml_string(tmp_path):
     (tmp_path / "preset.yaml").write_text(
-        "inputs:\n  xc: pbe\n  setups: materialsproject\n"
+        "inputs:\n  xc: pbe\n  setups: MaterialsProject\n"
     )
     assert (
         load_vasp_yaml_calc(tmp_path / "preset.yaml")["inputs"]["setups"]
@@ -1762,8 +1789,11 @@ def test_bad():
     with pytest.raises(ValueError, match="Unsupported k-point generation scheme"):
         Vasp(atoms, pmg_kpts={"test": [100]})
 
-    with pytest.raises(FileNotFoundError):
+    with pytest.raises(FileNotFoundError, match=r"Available presets: .*DefaultSetGGA"):
         Vasp(atoms, preset="BadRelaxSet")
+
+    with pytest.raises(FileNotFoundError, match=r"bad_setups\.yaml"):
+        Vasp(atoms, setups="bad_setups.yaml")
 
 
 def test_preset_override():

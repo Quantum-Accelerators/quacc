@@ -16,6 +16,8 @@ from typing import TYPE_CHECKING
 from monty.shutil import decompress_dir, decompress_file
 from ruamel.yaml import YAML
 
+from quacc.utils.dicts import recursive_dict_merge
+
 if TYPE_CHECKING:
     from typing import Any
 
@@ -209,22 +211,14 @@ def load_yaml_calc(yaml_path: str | Path) -> dict[str, Any]:
     # the child file.
     for config_arg in deepcopy(config):
         if "parent" in config_arg.lower():
-            if Path(config[config_arg]).suffix in (".yml", ".yaml"):
-                yaml_parent_path = config[config_arg]
-            else:
-                yaml_parent_path = yaml_path.parent / f"{config[config_arg]}.yaml"
-            parent_config = load_yaml_calc(yaml_parent_path)
-
-            for k, v in parent_config.items():
-                if k not in config:
-                    config[k] = v
-                else:
-                    v_new = parent_config.get(k, {})
-                    for kk, vv in v_new.items():
-                        if kk not in config[k]:
-                            config[k][kk] = vv
+            yaml_parent_path = Path(config[config_arg]).expanduser()
+            if yaml_parent_path.suffix not in (".yml", ".yaml"):
+                yaml_parent_path = Path(f"{yaml_parent_path}.yaml")
+            # Relative paths start from the child file, not the working directory
+            parent_config = load_yaml_calc(yaml_path.parent / yaml_parent_path)
 
             del config[config_arg]
+            config = recursive_dict_merge(parent_config, config)
 
     return config
 

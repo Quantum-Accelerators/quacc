@@ -197,3 +197,27 @@ def test_safe_decompress_dir_skips_disappearing_files(tmp_path, monkeypatch, cap
         safe_decompress_dir(tmp_path)
 
     assert f"Cannot find {disappearing_file.name}" in caplog.text
+
+
+def test_load_yaml_calc_parent_inheritance(tmp_path, monkeypatch):
+    preset_dir = tmp_path / "presets"
+    preset_dir.mkdir()
+    (preset_dir / "parent.yaml").write_text(
+        "method: parent\nsettings:\n  system:\n    ecutwfc: 30\n    degauss: 0.01\n"
+    )
+    (preset_dir / "child.yaml").write_text(
+        "parent: parent.yaml\nmethod: child\nsettings:\n  system:\n    ecutwfc: 40\n"
+    )
+    monkeypatch.chdir(tmp_path)
+
+    config = load_yaml_calc(preset_dir / "child.yaml")
+
+    assert config == {
+        "method": "child",
+        "settings": {"system": {"ecutwfc": 40, "degauss": 0.01}},
+    }
+
+
+def test_load_yaml_calc_missing_file(tmp_path):
+    with pytest.raises(FileNotFoundError, match="Cannot find"):
+        load_yaml_calc(tmp_path / "missing.yaml")

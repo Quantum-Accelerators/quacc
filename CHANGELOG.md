@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project generally adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- VASP looks up bare preset and setup names among the bundled YAML files first, with or without a `.yaml` or `.yml` suffix. To select your own file when the names match, give its full path, such as `"/path/to/my/set.yaml"`
+
+### Removed
+
+- Removed the `VASP_PRESET_DIR` setting. If you used a custom preset directory, remove this key from your quacc configuration and pass the path to your YAML file as `preset` or `setups`
+
+### Fixed
+
+- YAML presets with a `parent` now inherit nested settings at any depth rather than only one level, can override scalar values without raising an `AttributeError`, and resolve relative parent paths from their own directory rather than the working directory
+
 ## [1.15.0]
 
 ### Added
