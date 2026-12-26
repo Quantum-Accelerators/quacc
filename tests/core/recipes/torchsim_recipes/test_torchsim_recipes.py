@@ -63,12 +63,10 @@ def test_autobatcher_helpers(monkeypatch, ar_atoms):
     monkeypatch.setattr(
         _base.ts.runners,
         "_configure_in_flight_autobatcher",
-        lambda *args, **kwargs: FakeAutoBatcher(),
+        lambda state, model, *, autobatcher: FakeAutoBatcher(),
     )
 
-    autobatcher, details = process_in_flight_autobatcher_dict(
-        [ar_atoms], model, True, 4
-    )
+    autobatcher, details = process_in_flight_autobatcher_dict([ar_atoms], model, True)
     assert isinstance(autobatcher, FakeAutoBatcher)
     assert details["max_iterations"] == 4
 
@@ -100,23 +98,41 @@ def test_autobatcher_helpers(monkeypatch, ar_atoms):
     assert "max_iterations" not in autobatcher_dict
 
 
-def test_custom_trajectory_filenames(monkeypatch, tmp_path):
-    class FakeReporter:
-        def __init__(self, **kwargs):
-            self.state_frequency = kwargs.get("state_frequency", 1)
-            self.trajectory_kwargs = {}
-            self.state_kwargs = {}
-            self.metadata = None
-            self.filenames = kwargs["filenames"]
-
-    monkeypatch.setattr(_base.ts, "TrajectoryReporter", FakeReporter)
+def test_custom_trajectory_filenames(tmp_path):
     runner = SimpleNamespace(tmpdir=tmp_path)
 
     _, details = process_trajectory_reporter_dict(
         {"filenames": ["custom.h5md"]}, runner, 1
     )
 
-    assert details["filenames"] == [tmp_path / "custom.h5md"]
+    assert details["filenames"] == [str(tmp_path / "custom.h5md")]
+
+
+def test_trajectory_contents(tmp_path, ar_atoms):
+    trajectory, _ = process_trajectory_reporter_dict(
+        {
+            "state_frequency": 2,
+            "state_kwargs": {"save_velocities": True, "save_forces": True},
+            "prop_calculators": {3: ["temperature"], 0: ["stress"]},
+        },
+        SimpleNamespace(tmpdir=tmp_path),
+        1,
+    )
+    ts.integrate(
+        system=[ar_atoms],
+        model=pick_model(TSModelType.LENNARD_JONES, None, sigma=3.405, epsilon=0.0104),
+        integrator=ts.Integrator.nve,
+        n_steps=5,
+        temperature=300.0,
+        timestep=0.001,
+        trajectory=trajectory,
+    )
+
+    with ts.TorchSimTrajectory(tmp_path / "trajectory_0.h5md") as traj:
+        assert "stress" not in traj.array_registry
+        for name in ("positions", "velocities", "forces"):
+            assert traj.get_steps(name).tolist() == [0, 2, 4, 5]
+        assert traj.get_steps("temperature").tolist() == [0, 3, 5]
 
 
 @pytest.mark.parametrize(
@@ -129,7 +145,11 @@ def test_custom_trajectory_filenames(monkeypatch, tmp_path):
         (TSModelType.MATTERSIM, "mattersim", "MatterSimModel"),
         (TSModelType.METATOMIC, "metatomic", "MetatomicModel"),
         (TSModelType.NEQUIPFRAMEWORK, "nequip_framework", "NequIPFrameworkModel"),
-        (TSModelType.ORB, "orb", "OrbModel"),
+        (
+            TSModelType.ORB,
+            "orb_models.forcefield.inference.orb_torchsim",
+            "OrbTorchSimModel",
+        ),
         (TSModelType.SEVENNET, "sevennet", "SevenNetModel"),
         (TSModelType.LENNARD_JONES, "lennard_jones", "LennardJonesModel"),
     ],
@@ -139,7 +159,9 @@ def test_pick_model(monkeypatch, model_type, module_name, class_name):
         def __init__(self, **kwargs):
             self.kwargs = kwargs
 
-    module = ModuleType(f"torch_sim.models.{module_name}")
+    if model_type != TSModelType.ORB:
+        module_name = f"torch_sim.models.{module_name}"
+    module = ModuleType(module_name)
     setattr(module, class_name, FakeModel)
     monkeypatch.setitem(sys.modules, module.__name__, module)
 
@@ -148,6 +170,34 @@ def test_pick_model(monkeypatch, model_type, module_name, class_name):
     assert model.kwargs["device"] == "cpu"
     if model_type != TSModelType.LENNARD_JONES:
         assert model.kwargs["model"] == "model.pt"
+
+
+def test_orb_adapter(monkeypatch, ar_atoms):
+    class FakeOrb:
+        def __init__(self, **kwargs):
+            pass
+
+        def forward(self, state):
+            return {
+                "charge": state.charge,
+                "spin": state.spin,
+                "forces": torch.zeros(3),
+            }
+
+    module = ModuleType("orb_models.forcefield.inference.orb_torchsim")
+    module.OrbTorchSimModel = FakeOrb
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    model = pick_model(TSModelType.ORB, "model.pt")
+
+    state = ts.initialize_state([ar_atoms], "cpu", torch.float64)
+    results = model.forward(state)
+    assert results["charge"] == results["spin"] == 0
+    assert results["forces"].shape == (1, 3)
+
+    state = ts.SimState.from_state(state, charge=torch.ones(1))
+    results = model.forward(state)
+    assert results["charge"] == 1
+    assert results["spin"] == 0
 
 
 def test_pick_model_invalid():

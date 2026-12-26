@@ -111,3 +111,20 @@ def test_dask_decorators_args(tmp_path, monkeypatch):
     assert client.compute(workflow(1, 2, 3)).result() == 9
     assert client.compute(dynamic_workflow(1, 2, 3)).result() == [6, 6, 6]
     assert client.compute(dynamic_workflow2(1, 2, 3)).result() == [6, 6, 6]
+
+
+@pytest.mark.parametrize("name", ["fastpes_static_job", "mof_off_static_job"])
+def test_job_built_on_matpes_static_job_runs(monkeypatch, name):
+    pytest.importorskip("atomate2")
+    from ase.build import bulk
+
+    from quacc.recipes.vasp import matpes, mof_off
+
+    monkeypatch.setattr(matpes, "run_and_summarize", lambda *a, **k: k)
+    recipe = getattr(matpes if name.startswith("fastpes") else mof_off, name)
+    kwargs = {} if name.startswith("fastpes") else {"level": "pbe"}
+
+    result = client.compute(recipe(bulk("Al"), **kwargs)).result()
+
+    # A nested job would give back an unexecuted `Delayed` object instead
+    assert result["additional_fields"]["name"].startswith("MatPES")

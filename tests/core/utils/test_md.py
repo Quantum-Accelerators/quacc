@@ -11,7 +11,7 @@ from ase.md.npt import NPT
 from ase.md.nptberendsen import Inhomogeneous_NPTBerendsen, NPTBerendsen
 from ase.md.nvtberendsen import NVTBerendsen
 from ase.md.verlet import VelocityVerlet
-from ase.units import bar, fs
+from ase.units import GPa, bar, fs
 
 from quacc import Remove
 from quacc.utils.md import resolve_md_ensemble, upper_triangular_cell
@@ -119,3 +119,9 @@ def test_upper_triangular_cell_rotates_momenta():
     assert transformed.get_momenta() @ np.linalg.inv(transformed.cell) == pytest.approx(
         atoms.get_momenta() @ np.linalg.inv(atoms.cell)
     )
+
+
+def test_resolve_md_ensemble_npt_pfactor():
+    # ASE documents pfactor = ptime**2 * B, with 75 fs as a good ptime
+    _, kwargs = resolve_md_ensemble("npt", 1.0, 300, None)
+    assert kwargs["pfactor"] == pytest.approx((75 * fs) ** 2 * 100 * GPa)

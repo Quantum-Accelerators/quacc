@@ -7,14 +7,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ase.calculators.emt import EMT
-from ase.md.npt import NPT
-from ase.units import bar, fs
 
-from quacc import Remove, job
-from quacc.runners.ase import Runner
+from quacc import job
+from quacc.recipes.common.md import run_md
 from quacc.schemas.ase import Summarize
-from quacc.utils.dicts import recursive_dict_merge
-from quacc.utils.md import resolve_md_ensemble, upper_triangular_cell
 
 if TYPE_CHECKING:
     from typing import Any
@@ -92,31 +88,16 @@ def md_job(
         Dictionary of results, specified in [quacc.schemas.ase.Summarize.md][].
         See the type-hint for the data structure.
     """
-    if isinstance(dynamics, str):
-        dynamics, dynamics_defaults = resolve_md_ensemble(
-            dynamics,
-            timestep_fs=timestep_fs,
-            temperature_K=temperature_K,
-            pressure_bar=pressure_bar,
-        )
-    else:
-        dynamics_defaults = {
-            "temperature_K": temperature_K if temperature_K is not None else Remove,
-            "pressure_au": pressure_bar * bar if pressure_bar is not None else Remove,
-        }
-    dynamics_defaults["timestep"] = timestep_fs * fs
-
-    if dynamics is NPT:
-        atoms = upper_triangular_cell(atoms)
-
-    md_defaults = {"steps": steps, "dynamics_kwargs": dynamics_defaults}
-    if temperature_K is not None and not atoms.get_momenta().any():
-        md_defaults["maxwell_boltzmann_kwargs"] = {"temperature_K": temperature_K}
-    merged_md_params = recursive_dict_merge(md_defaults, md_params)
-
-    calc = EMT(**calc_kwargs)
-    dyn = Runner(atoms, calc, copy_files=copy_files).run_md(
-        dynamics, **merged_md_params
+    dyn = run_md(
+        atoms,
+        EMT(**calc_kwargs),
+        dynamics,
+        steps=steps,
+        timestep_fs=timestep_fs,
+        temperature_K=temperature_K,
+        pressure_bar=pressure_bar,
+        md_params=md_params,
+        copy_files=copy_files,
     )
 
     return Summarize(

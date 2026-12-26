@@ -102,7 +102,7 @@ def run_custodian(
             qchem_command=qchem_cmd,
             max_cores=qchem_cores,
             calc_loc=str(qchem_local_scratch),
-            nboexe=str(qchem_nbo_exe),
+            nboexe=str(qchem_nbo_exe) if qchem_nbo_exe else None,
         )
     ]
 

@@ -30,7 +30,7 @@ jobs:
         run: python -m pip install ".[dev]"
 
       - name: Check package and API type contracts
-        run: python -m mypy
+        run: ty check
 
   tests-core:
     strategy:

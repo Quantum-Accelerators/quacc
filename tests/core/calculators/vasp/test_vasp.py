@@ -81,6 +81,7 @@ def test_optional_grid_uses_standard_binary(opt_kwargs):
     "preset",
     [
         "DefaultSetGGA",
+        "DefaultSetGGA.yaml",
         Path(presets.__file__).parent / "DefaultSetGGA.yaml",
         str(Path(presets.__file__).parent / "DefaultSetGGA.yaml"),
     ],
@@ -95,6 +96,46 @@ def test_presets_basic(preset):
     assert calc.parameters["algo"] == "fast"
     assert calc.parameters["ediff"] == 1e-5
     assert calc.parameters["encut"] == 520
+
+
+def test_preset_yaml_lookup(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    Path("DefaultSetGGA.yaml").write_text("inputs:\n  encut: 400\n")
+
+    atoms = bulk("Cu")
+    for preset in ("DefaultSetGGA", "DefaultSetGGA.yaml"):
+        assert Vasp(atoms, preset=preset).parameters["encut"] == 520
+    for preset in (str(tmp_path / "DefaultSetGGA.yaml"), Path("DefaultSetGGA.yaml")):
+        assert Vasp(atoms, preset=preset).parameters["encut"] == 400
+    with pytest.raises(FileNotFoundError, match=r"Available presets: .*DefaultSetGGA"):
+        Vasp(atoms, preset="defaultsetgga")
+    with pytest.raises(FileNotFoundError, match=r"missing\.yaml"):
+        Vasp(atoms, preset=tmp_path / "missing.yaml")
+
+
+def test_local_preset_with_named_setups(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    Path("MySetups.yml").write_text("inputs:\n  setups:\n    Cu: Cu_sv\n")
+    Path("local").write_text("inputs:\n  setups: MySetups.yml\n")
+
+    atoms = bulk("Cu")
+    assert Vasp(atoms, preset="local").parameters["setups"] == {"Cu": "_sv"}
+    calc = Vasp(atoms, preset="local", setups="setups_vasp_recommended_oct2026")
+    assert calc.parameters["setups"]["Cu"] == "_pv"
+
+
+def test_preset_null_pmg_kpts(tmp_path):
+    atoms = bulk("Cu")
+    parent = Path(presets.__file__).parent / "DefaultSetGGA.yaml"
+    preset = tmp_path / "preset.yaml"
+
+    preset.write_text(
+        f"inputs:\n  pmg_kpts:\n    kppvol: null\n    kppa: 1000\nparent: {parent}\n"
+    )
+    assert Vasp(atoms, preset=preset).parameters["kpts"] == [10, 10, 10]
+
+    preset.write_text(f"inputs:\n  pmg_kpts:\n    kppvol: null\nparent: {parent}\n")
+    assert "kpts" not in Vasp(atoms, preset=preset).user_calc_params
 
 
 def test_presets2():
@@ -1048,6 +1089,18 @@ def test_magmoms(atoms_mag, atoms_nomag, atoms_nospin):
     assert np.all(atoms.get_initial_magnetic_moments() == -5)
 
 
+def test_magmoms_unrun_calc():
+    # A calculator that is attached but has not been run (e.g. to look up
+    # NELECT) should not wipe the user's initial magmoms
+    atoms = bulk("Mg")
+    atoms.set_initial_magnetic_moments([3.14] * len(atoms))
+    Vasp_(atoms=atoms)
+    assert atoms.calc.results == {}
+    calc = Vasp(atoms, preset="DefaultSetGGA")
+    atoms.calc = calc
+    assert atoms.get_initial_magnetic_moments().tolist() == [3.14] * len(atoms)
+
+
 def test_prep_magmoms2(atoms_mag, atoms_nomag, atoms_nospin):
     atoms = deepcopy(atoms_mag)
     mags = atoms.get_magnetic_moments()
@@ -1284,6 +1337,12 @@ def test_kpar_explicit_kpts(mode):
         incar_copilot_mode=mode,
     )
     assert calc.parameters["kpar"] == 1
+
+
+def test_kpar_band_path_kpts():
+    # The number of k-points along a band path is unknown, so KPAR is left alone
+    calc = Vasp(bulk("Si"), kpts={"path": "GX", "npoints": 10}, kpar=4)
+    assert calc.parameters["kpar"] == 4
 
 
 def test_isym_aggressive():
@@ -1549,11 +1608,13 @@ def test_case_sensitive_params(tmp_path):
         atoms,
         setups=str(setups_dir / "MySetups.yaml"),
         pp="potpaw_PBE.64",
+        pp_version="MP",
         system="My Cu Structure",
         algo="Fast",
     )
     assert calc.parameters["setups"] == {"Cu": "_pv"}
     assert calc.parameters["pp"] == "potpaw_PBE.64"
+    assert calc.parameters["pp_version"] == "MP"
     assert calc.parameters["system"] == "My Cu Structure"
     assert calc.parameters["algo"] == "fast"
 
@@ -1636,7 +1697,7 @@ def test_setups_yaml_full_names_and_suffixes(tmp_path):
 
 def test_setups_yaml_string(tmp_path):
     (tmp_path / "preset.yaml").write_text(
-        "inputs:\n  xc: pbe\n  setups: materialsproject\n"
+        "inputs:\n  xc: pbe\n  setups: MaterialsProject\n"
     )
     assert (
         load_vasp_yaml_calc(tmp_path / "preset.yaml")["inputs"]["setups"]
@@ -1742,8 +1803,11 @@ def test_bad():
     with pytest.raises(ValueError, match="Unsupported k-point generation scheme"):
         Vasp(atoms, pmg_kpts={"test": [100]})
 
-    with pytest.raises(FileNotFoundError):
+    with pytest.raises(FileNotFoundError, match=r"Available presets: .*DefaultSetGGA"):
         Vasp(atoms, preset="BadRelaxSet")
+
+    with pytest.raises(FileNotFoundError, match=r"bad_setups\.yaml"):
+        Vasp(atoms, setups="bad_setups.yaml")
 
 
 def test_preset_override():
@@ -2269,3 +2333,11 @@ def test_rosen_nov2026_kpts_and_overrides(caplog, preset):
 
     calc = Vasp(atoms, preset=preset, pmg_kpts={"kppvol": 100}, gamma=True)
     assert calc.parameters["gamma"] is True
+
+
+@pytest.mark.parametrize("ibrion", [5, 6, 7, 8])
+def test_force_constant_ibrion_kept_without_nsw(ibrion):
+    calc = Vasp(bulk("Cu"), ibrion=ibrion, potim=0.015)
+
+    assert calc.int_params["ibrion"] == ibrion
+    assert calc.float_params["potim"] == 0.015
