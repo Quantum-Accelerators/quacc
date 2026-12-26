@@ -105,7 +105,7 @@ def test_preset_yaml_lookup(monkeypatch, tmp_path):
     atoms = bulk("Cu")
     for preset in ("DefaultSetGGA", "DefaultSetGGA.yaml"):
         assert Vasp(atoms, preset=preset).parameters["encut"] == 520
-    for preset in ("./DefaultSetGGA.yaml", Path("DefaultSetGGA.yaml")):
+    for preset in (str(tmp_path / "DefaultSetGGA.yaml"), Path("DefaultSetGGA.yaml")):
         assert Vasp(atoms, preset=preset).parameters["encut"] == 400
     with pytest.raises(FileNotFoundError, match=r"Available presets: .*DefaultSetGGA"):
         Vasp(atoms, preset="defaultsetgga")

@@ -82,8 +82,9 @@ class Vasp(Vasp_):
             for the calculator. Bare names such as `"DefaultSetGGA"` are looked up
             among the bundled presets first, with an optional `.yaml` or `.yml` suffix.
             If no name matches, the file is read from the working directory.
-            Use a `Path` or a string starting with `./` to select a local file
-            explicitly. The same lookup applies to YAML files passed as `setups`.
+            To select your own file explicitly, give its full path, such as
+            `"/path/to/my/set.yaml"`. The same lookup applies to YAML files passed
+            as `setups`.
             Calculator **kwargs override the corresponding preset values.
         use_custodian
             Whether to use Custodian to run VASP. Default is True in settings.
