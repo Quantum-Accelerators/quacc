@@ -723,4 +723,10 @@ if TYPE_CHECKING:
         q2r_job: RunSchema
         matdyn_job: RunSchema
 
+    class NebSchema(TypedDict):
+        relax_reactant: OptSchema
+        relax_product: OptSchema
+        initial_images: list[Atoms]
+        neb_results: NebResultSchema
+
     # ----------- Recipe (Q-Chem) type hints -----------
