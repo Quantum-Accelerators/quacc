@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from inspect import signature
+
 import pytest
 
 parsl = pytest.importorskip("parsl")
@@ -111,3 +113,40 @@ def test_special_params(tmpdir, monkeypatch):
 
     assert add(1, 2).result() == 3
     assert add2(1, 2).result() == [4, 6, 8, 10, 12, 14]
+
+
+def test_wrapped_metadata(tmpdir, monkeypatch):
+    monkeypatch.chdir(tmpdir)
+
+    @job(walltime=30)
+    def add(a: int, b: int = 1) -> int:
+        """Add."""
+        return a + b
+
+    assert add.func.__module__ == __name__
+    assert add.func.__doc__ == "Add."
+    assert list(signature(add.func).parameters) == [
+        "a",
+        "b",
+        "walltime",
+        "parsl_resource_specification",
+    ]
+    assert add.kwargs == {"walltime": 30, "parsl_resource_specification": {}}
+
+
+def test_cache_distinguishes_modules(tmpdir, monkeypatch):
+    monkeypatch.chdir(tmpdir)
+
+    def first(a):
+        return a + 1
+
+    def second(a):
+        return a * 1000
+
+    # Same name, different modules
+    first.__name__ = second.__name__ = "calc"
+    first.__module__ = "module_a"
+    second.__module__ = "module_b"
+
+    assert job(cache=True)(first)(2).result() == 3
+    assert job(cache=True)(second)(2).result() == 2000

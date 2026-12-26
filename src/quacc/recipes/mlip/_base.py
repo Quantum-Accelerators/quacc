@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from functools import lru_cache, wraps
 from importlib.util import find_spec
 from logging import getLogger
 from typing import TYPE_CHECKING, cast
 
-from monty.dev import requires
+from frozendict import frozendict
 
-has_frozen = bool(find_spec("frozendict"))
 has_torch = bool(find_spec("torch"))
 
 if TYPE_CHECKING:
@@ -23,12 +23,60 @@ if TYPE_CHECKING:
 LOGGER = getLogger(__name__)
 
 
-@requires(has_frozen, "frozendict must be installed. Run pip install frozendict.")
+@dataclass(frozen=True)
+class _FrozenList:
+    """A hashable stand-in for a list, which `_thaw` turns back into a list."""
+
+    items: tuple
+
+
+def _freeze(value: Any) -> Any:
+    """
+    Recursively convert dictionaries and lists into hashable equivalents.
+
+    Parameters
+    ----------
+    value
+        The value to convert.
+
+    Returns
+    -------
+    Any
+        The hashable equivalent.
+    """
+    if isinstance(value, dict):
+        return frozendict({k: _freeze(v) for k, v in value.items()})
+    if isinstance(value, list):
+        return _FrozenList(tuple(_freeze(v) for v in value))
+    return value
+
+
+def _thaw(value: Any) -> Any:
+    """
+    Undo `_freeze`, since the MLIP libraries expect real dictionaries and lists.
+
+    Parameters
+    ----------
+    value
+        The value to convert.
+
+    Returns
+    -------
+    Any
+        The original type of value.
+    """
+    if isinstance(value, frozendict):
+        return {k: _thaw(v) for k, v in value.items()}
+    if isinstance(value, _FrozenList):
+        return [_thaw(v) for v in value.items]
+    return value
+
+
 def freezeargs(func: Callable) -> Callable:
     """
-    Convert a mutable dictionary into immutable.
-    Useful to make sure dictionary args are compatible with cache
-    From https://stackoverflow.com/a/53394430
+    Convert mutable dictionaries and lists, including nested ones, into immutable
+    ones. Useful to make sure the arguments are compatible with a cache.
+    Adapted from https://stackoverflow.com/a/53394430
 
     Parameters
     ----------
@@ -38,16 +86,13 @@ def freezeargs(func: Callable) -> Callable:
     Returns
     -------
     Callable
-        Wrapped function with frozen dictionary arguments.
+        Wrapped function with frozen arguments.
     """
-    from frozendict import frozendict
 
     @wraps(func)
     def wrapped(*args: Any, **kwargs: Any) -> Any:
-        args = tuple(frozendict(arg) if isinstance(arg, dict) else arg for arg in args)
-        kwargs = {
-            k: frozendict(v) if isinstance(v, dict) else v for k, v in kwargs.items()
-        }
+        args = tuple(_freeze(arg) for arg in args)
+        kwargs = {k: _freeze(v) for k, v in kwargs.items()}
         return func(*args, **kwargs)
 
     return wrapped
@@ -90,7 +135,8 @@ def pick_calculator(
               checkpoint file, e.g. `name_or_path="uma-s-1p1"`.
             - `task_name` (required for UMA checkpoints): one of `"omol"`,
               `"omat"`, `"oc20"`, `"oc22"`, `"oc25"`, `"odac"`, or `"omc"`.
-            - Optional: `inference_settings`, `overrides`, `device`, and
+            - Optional: `inference_settings` (default: `"single_point"`,
+              which handles any structure), `overrides`, `device`, and
               `workers`; see `FAIRChemCalculator.from_model_checkpoint` for
               details.
             - Downloading gated checkpoints requires Hugging Face
@@ -112,6 +158,8 @@ def pick_calculator(
     """
 
     from quacc import get_settings
+
+    calc_kwargs = _thaw(frozendict(calc_kwargs))
 
     if has_torch:
         import torch
@@ -178,8 +226,6 @@ def pick_calculator(
             from fairchem.core.units.mlip_unit.api.model_spec import ModelSpec
             from fairchem.core.units.mlip_unit.predict import BatchServerPredictUnit
 
-            calc_kwargs = calc_kwargs.copy()  # Don't modify the original kwargs
-
             # Determine model identifier: prefer name_or_path (local checkpoint)
             # over model_id/checkpoint
             name_or_path = calc_kwargs.pop("name_or_path", None)
@@ -190,7 +236,7 @@ def pick_calculator(
                     "checkpoint", "uma-s-1p1"
                 )
 
-            inference_settings = calc_kwargs.pop("inference_settings", "default")
+            inference_settings = calc_kwargs.pop("inference_settings", "single_point")
             task_name = calc_kwargs.pop("task_name")
 
             device = calc_kwargs.pop("device", None)
@@ -214,7 +260,9 @@ def pick_calculator(
                 predict_unit=cast("MLIPPredictUnit", mlip_unit), task_name=task_name
             )
         else:
-            # Use local inference
+            # Use local inference. FairChem has no default inference mode, and
+            # the cached calculator must handle any structure.
+            calc_kwargs.setdefault("inference_settings", "single_point")
             calc = FAIRChemCalculator.from_model_checkpoint(**calc_kwargs)
 
     else:

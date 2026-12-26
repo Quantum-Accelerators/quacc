@@ -127,6 +127,7 @@ def get_param_swaps(
         user_calc_params = user_calc_params | {"gamma": None, "kpts": None}
     is_metal = check_is_metal(input_atoms)
     calc = Vasp_(**remove_unused_flags(user_calc_params))
+    assert calc.parameters is not None
     change_reasons: dict[str, str] = {}
 
     def recommend(reason: str, **parameters: Any) -> None:
@@ -482,7 +483,10 @@ def remove_unused_flags(user_calc_params: dict[str, Any]) -> dict[str, Any]:
     new_user_calc_params = user_calc_params.copy()
     if new_user_calc_params.get("nsw", 0) == 0:
         # Turn off opt flags if NSW = 0
-        opt_flags = ("ediffg", "ibrion", "potim", "iopt")
+        opt_flags = ["ediffg", "iopt"]
+        # IBRION = 5-8 asks for force constants rather than ionic optimization
+        if new_user_calc_params.get("ibrion") not in (5, 6, 7, 8):
+            opt_flags += ["ibrion", "potim"]
         for opt_flag in opt_flags:
             new_user_calc_params.pop(opt_flag, None)
 
@@ -569,8 +573,8 @@ def _normalize_value(key: Any, value: Any) -> Any:
     if key == "setups":
         return value.lower() if value.lower() in ase_setups.setups_defaults else value
 
-    # Free text and file paths
-    if key in ("system", "txt"):
+    # Free text, file paths, and folder suffixes (e.g. "MP" for `potpaw_PBE.MP`)
+    if key in ("system", "txt", "pp_version"):
         return value
 
     return value.lower()
@@ -808,6 +812,7 @@ def _get_kpt_mesh(calc: Vasp_, input_atoms: Atoms) -> np.ndarray | None:
         The number of subdivisions along each reciprocal lattice vector, or None
         if the k-points are not a regular mesh (e.g. an explicit list).
     """
+    assert calc.parameters is not None
     if kspacing := calc.parameters.get("kspacing"):
         return np.asarray(kspacing_to_kpts(kspacing, input_atoms))
     kpts = calc.kpts

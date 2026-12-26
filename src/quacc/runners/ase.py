@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from contextlib import nullcontext
+from contextlib import nullcontext, suppress
 from copy import deepcopy
 from importlib.util import find_spec
 from logging import getLogger
@@ -31,6 +31,7 @@ from ase.vibrations import Vibrations
 from monty.dev import requires
 from monty.os.path import zpath
 
+from quacc import JobFailure
 from quacc.runners._base import AtomsT, BaseRunner
 from quacc.runners.prep import calc_cleanup, calc_setup, terminate
 from quacc.utils.dicts import recursive_dict_merge
@@ -57,7 +58,7 @@ class Runner(BaseRunner[AtomsT]):
     to the original directory. Note: This function does not modify the atoms object in-place.
     """
 
-    atoms: AtomsT
+    atoms: AtomsT  # ty: ignore[incompatible-mutable-override]
 
     def __init__(
         self,
@@ -84,14 +85,14 @@ class Runner(BaseRunner[AtomsT]):
         None
         """
         if isinstance(atoms, list):
-            self.atoms = [image.copy() for image in atoms]
+            self.atoms = [image.copy() for image in atoms]  # ty: ignore[invalid-assignment]
             self.copy_files = copy_files
             for image in self.atoms:
                 image.calc = calculator
         else:
             self.atoms = atoms.copy()
             self.atoms.calc = calculator
-            self.setup(copy_files=copy_files)
+            self.setup(copy_files=copy_files)  # ty: ignore[invalid-argument-type]
 
     def run_calc(
         self: Runner[Atoms],
@@ -381,7 +382,7 @@ class Runner(BaseRunner[AtomsT]):
         """
 
         # Set defaults
-        dynamics_kwargs = dynamics_kwargs or {}
+        dynamics_kwargs = dict(dynamics_kwargs or {})
         maxwell_boltzmann_kwargs = maxwell_boltzmann_kwargs or {}
         dynamics_kwargs["logfile"] = self.tmpdir / "md.log"
 
@@ -520,10 +521,17 @@ class Runner(BaseRunner[AtomsT]):
         traj_file = neb_tmpdir / traj_filename
         traj = Trajectory(traj_file, "w", atoms=neb)
 
-        dyn = optimizer(cast("Atoms", neb), **optimizer_kwargs)
-        dyn.attach(traj.write)
-        dyn.run(**({"fmax": fmax, "steps": max_steps} | run_kwargs))
-        traj.close()
+        try:
+            with traj:
+                dyn = optimizer(cast("Atoms", neb), **optimizer_kwargs)
+                dyn.attach(traj.write)
+                dyn.run(**({"fmax": fmax, "steps": max_steps} | run_kwargs))
+        except Exception as exception:
+            # Move the files to a `failed-` directory, as the other runs do, but
+            # keep raising the original exception
+            with suppress(JobFailure):
+                terminate(neb_tmpdir, exception)
+            raise
 
         calc_cleanup(shared_calc_atoms, neb_tmpdir, neb_results_dir)
         traj.filename = zpath(str(neb_results_dir / traj_filename))

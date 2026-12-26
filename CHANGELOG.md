@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project generally adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.13.0]
+## [Unreleased]
 
 ### Added
 
@@ -12,7 +12,85 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
+- VASP looks up bare preset and setup names among the bundled YAML files first, with or without a `.yaml` or `.yml` suffix. To select your own file when the names match, give its full path, such as `"/path/to/my/set.yaml"`
 - `quacc.runners.ase.Runner.run_neb` now honors `neb_kwargs={"allow_shared_calculator": True}`: every image uses the calculator itself, which runs in the NEB directory and ends up at the results directory like the calculator of any other job. Previously, each image always got its own deep copy of the calculator and its own `image_<N>` directory, even with that flag. Deep copies fail for some calculators, e.g. a matcalc calculator that has already run, so this is the only way to run an NEB with them. Without the flag, the behavior is unchanged
+
+### Removed
+
+- Removed the `VASP_PRESET_DIR` setting. If you used a custom preset directory, remove this key from your quacc configuration and pass the path to your YAML file as `preset` or `setups`
+
+### Fixed
+
+- Setting a `pmg_kpts` scheme to `null` in a VASP preset now turns it off instead of raising a `TypeError`. Use this when a preset switches away from the scheme in its `parent`, e.g. `kppvol: null` with `kppa: 1000` on top of `DefaultSetGGA`. Otherwise both schemes are inherited and the denser grid is used
+- YAML presets with a `parent` now inherit nested settings at any depth rather than only one level, can override scalar values without raising an `AttributeError`, and resolve relative parent paths from their own directory rather than the working directory
+
+## [1.15.0]
+
+### Added
+
+- `quacc.wflow_tools.customizers.build_jobs`, which names, sets defaults for, and customizes the jobs of a flow in one call
+
+### Changed
+
+- The common EOS and elastic tensor flows now relax the bulk cell during `pre_relax` by default. Use `job_params={"relax_job": {"relax_cell": False}}` to keep the bulk cell fixed. Both common flows support `job_params` and `job_decorators`, and the EMT and MLIP elastic wrappers delegate customization to the common flow. Strained structures remain fixed-cell relaxations.
+- `mof_off_static_job` now raises a `KeyError` for an unrecognized `dispersion` value instead of silently running without a dispersion correction
+- The minimum `fairchem-core` version is now 2.27.0
+- MLIP recipes using `fairchem` now default to `inference_settings="single_point"`, as `fairchem-core` 2.27.0 removed its default inference mode. For faster fixed-system MD, pass e.g. `inference_settings="md"`
+- The TorchSim recipes now require `torch-sim-atomistic>=0.8.0`. Custom entries in `quacc.schemas.torchsim.PROPERTY_FN_REGISTRY` must be wrapped with `per_atom` or `per_system` from `torch_sim.recording`, each property can only be listed under one frequency in `prop_calculators`, and `TSModelType.ORB` now needs `orb-models` to be installed separately
+- `mof_off_static_job` now raises a `KeyError` for an unrecognized `dispersion` value instead of silently running without a dispersion correction
+- The minimum `fairchem-core` version is now 2.27.0
+- MLIP recipes using `fairchem` now default to `inference_settings="single_point"`, as `fairchem-core` 2.27.0 removed its default inference mode. For faster fixed-system MD, pass e.g. `inference_settings="md"`
+- The TorchSim recipes now require `torch-sim-atomistic>=0.8.0`. Custom entries in `quacc.schemas.torchsim.PROPERTY_FN_REGISTRY` must be wrapped with `per_atom` or `per_system` from `torch_sim.recording`, each property can only be listed under one frequency in `prop_calculators`, and `TSModelType.ORB` now needs `orb-models` to be installed separately
+
+### Removed
+
+- Functions that nothing in quacc called: `flip_atoms` (use `flip_structure`), `get_surface_energy`, `check_logfile`, `find_recent_logfile`, `prepare_copy_files`, `read_geom_mrccinp`, and the `quacc.wflow_tools.job_patterns` module (`partition`, `unpartition`, `map_partition`, `map_partitioned_lists`, `kwarg_map`)
+- The unused `MRCCParamsInfo`, `NebSchema`, `NebTsSchema`, and `QchemQuasiIRCSchema` types
+- `quacc.wflow_tools.customizers.customize_jobs`. Use `build_jobs`, passing recipe defaults as a `functools.partial`
+- The `decorator` argument of `quacc.wflow_tools.customizers.update_parameters`
+
+### Fixed
+
+- MLIP recipes now accept list and nested dictionary calculator arguments, such as `overrides`, instead of raising `TypeError: unhashable type`
+- A failed `PhonopyRunner.run_phonopy` now moves its files to a `failed-` directory, like the other runners
+- `Runner.run_md` no longer adds `logfile` to the `dynamics_kwargs` dictionary passed in
+- `Summarize.opt` no longer crashes when no trajectory file was written (e.g. `opt_params={"write_files": False}`). In that case only the final structure is stored and `input_atoms` is left empty, including for the MLIP `relax_job`, which previously recorded the final structure as the input
+- Under Jobflow, a job's `settings_swap` is now kept when the job is serialized, so it applies on remote workers
+- `quacc set` now accepts lists and dictionaries and stores numbers as numbers. CLI errors are short messages without tracebacks, and `quacc --help` and `quacc info` are easier to read
+- An invalid configuration file, or a `WORKFLOW_ENGINE` that is not installed, no longer prevents `quacc unset` from repairing it. `quacc set` now warns about an engine that is not installed and suggests the closest name for a mistyped setting
+- Parsl jobs and subflows now keep the name, module, docstring, and signature of the decorated function. Previously, same-named jobs from different modules could share a cache entry and return each other's results. Since the module is part of Parsl's cache key, existing Parsl checkpoints will not be reused
+- Under Dask and Ray, setting job parameters no longer discards a custom decorator's options or re-decorates a job whose decorator was set to `None`
+- `grid_phonon_flow` no longer raises a `KeyError` without `job_params["ph_job"]`, and its grid jobs keep the recipe's default input data
+- The `pp_version` parameter of the `Vasp` calculator is no longer converted to lowercase, so `pp_version="MP"` finds `potpaw_PBE.MP` on case-sensitive file systems. The legacy PBE(+U) Materials Project recipes need this for versions of `pymatgen-core` where `MPRelaxSet` uses the `PBE_MP` functional
+- `qmof_relax_job` no longer ignores `copy_files`; the files are copied into the first step of the workflow
+- Flipping a slab (`flip_atoms`, `flip_structure`, and `make_slabs_from_bulk(flip_asymmetric=True)`) now rotates the cell together with the atoms. Previously only the positions were rotated, which distorted the structure for many non-orthogonal cells, including some default slabs of cubic crystals such as GaAs
+- `elastic_tensor_flow` with `run_static=True` now fits the elastic tensor to the stresses of the deformed statics rather than those of the deformed relaxations
+- A failed `Runner.run_neb` now moves its files to a `failed-` directory, like the other runs, instead of leaving them in a `tmp-` directory
+- With `CREATE_UNIQUE_DIR=False`, subfolders written by a calculation are now merged into existing ones in the results directory instead of being nested inside them
+- `change_settings` now restores the earlier settings when one of the new values fails validation
+- The `"npt"` MD preset now sets `pfactor` to `(75 fs)**2 * 100 GPa`, as ASE documents. It was `75**2 * fs`, about 16 times larger, which made the barostat much slower than intended. Pass `md_params={"dynamics_kwargs": {"pfactor": 75.0**2 * ase.units.fs}}` to reproduce old runs
+- Running NBO through Q-Chem without `QCHEM_NBO_EXE` set now raises Custodian's error about the missing executable, instead of looking for an executable named `None`
+- A failed `GenericRunner.run_cmd` now moves its files to a `failed-` directory, like the other runners
+- The `Vasp` calculator no longer removes `ibrion` and `potim` when `nsw` is 0 or unset and `ibrion` is 5-8 (finite differences or DFPT)
+- `~` and environment variables are now expanded in `AIMS_BIN`, `AIMS_SPECIES_DEFAULTS`, `ESPRESSO_BIN_DIR`, `LOG_FILENAME`, `ONETEP_PP_PATH`, and `QCHEM_NBO_EXE`, as they already were for the other path settings
+- `quacc.utils.files.find_recent_logfile` no longer raises `FileNotFoundError` when given a relative directory
+- `quacc.calculators.espresso.utils.prepare_copy_files` now finds `plot_num` in the `inputpp` namelist, so the wavefunctions are listed for the `pp.x` plot types that need them
+- With `NESTED_RESULTS=True`, the `failed-` directory of a job is no longer deleted when the surrounding flow catches the failure and finishes
+- `double_relax_flow` no longer fails with a `TypeError` under the Jobflow and Dask workflow engines
+- `fastpes_static_job` and `mof_off_static_job` now run under Dask instead of returning an unexecuted `Delayed` object, and `fastpes_static_job` no longer raises a `TypeError` when you override one of its settings, such as `encut`
+- With `NESTED_RESULTS=True`, calculations no longer share one folder: later calculations in the same job get their own `-2`, `-3`, ... folder, and jobs run by a workflow engine (which are not nested) get unique folders as usual
+
+## [1.14.0]
+
+### Fixed
+
+- `quacc.schemas.prep.set_magmoms` and `quacc.schemas.prep.prep_next_run` no longer treat a calculator that is attached to the `Atoms` but has not been run (e.g. after `Vasp(atoms, ...)` or `atoms.calc = calc`) as a prior job. Previously, its empty `results` dict counted as a finished job with no magnetic moments, so the user's initial magnetic moments were overwritten with zeros. The initial magnetic moments, or the preset ones if none are set, are now used instead
+
+## [1.13.0]
+
+### Changed
+
+- `quacc.recipes.vasp.mof_off.mof_off_static_flow` now takes `use_dispersion: bool` (default `True`) in place of `dispersion` (`"D3BJ"`, `"D4"`, or `None`). When `True`, the PBE step uses D3(BJ) and the r2SCAN step uses D4. Dispersion corrections are now applied by default; previously, the flow applied none unless `dispersion` was set. Pass `use_dispersion=False` for the previous default. To use a different correction for one step, pass `dispersion` for that job via `job_params`
 
 ## [1.12.0]
 

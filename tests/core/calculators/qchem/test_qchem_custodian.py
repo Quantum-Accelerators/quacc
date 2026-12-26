@@ -39,3 +39,22 @@ def test_run_qchem_custodian(monkeypatch):
     )
 
     run_custodian(qchem_use_error_handlers=False)
+
+
+@pytest.mark.parametrize("nbo_exe", [None, "/path/to/nbo"])
+def test_run_qchem_custodian_nbo_exe(monkeypatch, nbo_exe):
+    from custodian.qchem.jobs import QCJob
+
+    seen = {}
+    original_init = QCJob.__init__
+
+    def record_init(self, *args, **kwargs):
+        seen.update(kwargs)
+        original_init(self, *args, **kwargs)
+
+    monkeypatch.setattr(QCJob, "__init__", record_init)
+
+    run_custodian(qchem_nbo_exe=nbo_exe)
+
+    # Custodian checks for None to report a missing executable
+    assert seen["nboexe"] == nbo_exe

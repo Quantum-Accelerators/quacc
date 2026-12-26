@@ -222,7 +222,7 @@ class EspressoTemplate(EspressoTemplate_):
         channels without changing their signs. Noncollinear output without
         spin-orbit coupling and k-resolved output are not supported.
         """
-        results = {}
+        results: dict[str, Any] = {}
         if self.binary == "pw":
             atoms = cast(
                 "Atoms", read(Path(directory) / self.outputname, format="espresso-out")

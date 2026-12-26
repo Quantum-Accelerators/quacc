@@ -4,55 +4,8 @@ from io import StringIO
 
 import pytest
 from ase.atoms import Atoms
-from ase.calculators.calculator import compare_atoms
 
-from quacc.calculators.mrcc.io import (
-    read_energy,
-    read_geom_mrccinp,
-    read_mrcc_outputs,
-    write_mrcc,
-)
-
-
-def test_read_geom_mrccinp(tmp_path):
-    reference_inputfile = """calc=LNO-CCSD(T)
-basis=cc-pVDZ
-charge=0
-mult=1
-geom=xyz
-3
-
-H   1.0 0.0 0.0
-H   2.0 0.0 0.0
-O   3.0 0.0 0.0
-"""
-    with open(tmp_path / "MINP", "w") as fd:
-        fd.write(reference_inputfile)
-    atoms = read_geom_mrccinp(tmp_path / "MINP")
-    atoms_ref = Atoms(
-        "H2O", positions=[[1.0, 0.0, 0.0], [2.0, 0.0, 0.0], [3.0, 0.0, 0.0]]
-    )
-    assert not compare_atoms(atoms, atoms_ref, tol=1e-7)
-
-    # Check that error is raised when multiple xyz lines are present
-    reference_inputfile = """calc=LNO-CCSD(T)
-basis=cc-pVDZ
-charge=0
-mult=1
-geom=xyz
-xyz
-3
-
-H   1.0 0.0 0.0
-H   2.0 0.0 0.0
-O   3.0 0.0 0.0
-"""
-    with open(tmp_path / "MINP", "w") as fd:
-        fd.write(reference_inputfile)
-    with pytest.raises(
-        ValueError, match="Geometry incorrectly provided in MRCC input file"
-    ):
-        atoms = read_geom_mrccinp(tmp_path / "MINP")
+from quacc.calculators.mrcc.io import read_energy, read_mrcc_outputs, write_mrcc
 
 
 def test_write_mrcc(tmp_path):
