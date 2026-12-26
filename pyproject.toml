@@ -183,6 +183,7 @@ allowed-unresolved-imports = [
   "parsl.**",
   "phonopy.**",
   "prefect.**",
+  "pyGSM.**",
   "pymatgen.analysis.defects.**",
   "ray.**",
   "redun.**",
