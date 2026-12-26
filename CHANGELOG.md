@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- Setting a `pmg_kpts` scheme to `null` in a VASP preset now turns it off instead of raising a `TypeError`. Use this when a preset switches away from the scheme in its `parent`, e.g. `kppvol: null` with `kppa: 1000` on top of `DefaultSetGGA`. Otherwise both schemes are inherited and the denser grid is used
 - YAML presets with a `parent` now inherit nested settings at any depth rather than only one level, can override scalar values without raising an `AttributeError`, and resolve relative parent paths from their own directory rather than the working directory
 
 ## [1.15.0]
