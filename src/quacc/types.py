@@ -724,3 +724,17 @@ if TYPE_CHECKING:
         matdyn_job: RunSchema
 
     # ----------- Recipe (Q-Chem) type hints -----------
+
+    # ----------- Recipe (MLIP) type hints -----------
+
+    class QuasiIRCPerturbation(TypedDict):
+        """Displacement of the transition state in a quasi-IRC."""
+
+        direction: Literal["forward", "reverse"]
+        perturb_magnitude: float  # Å
+        mode: NDArray  # (N, 3), unit length, largest component positive
+
+    class MLIPQuasiIRCSchema(OptSchema):
+        """Type hint associated with [quacc.recipes.mlip.ts.quasi_irc_job][]"""
+
+        perturbation: QuasiIRCPerturbation

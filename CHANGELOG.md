@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Added transition-state recipes for MLIPs in `quacc.recipes.mlip.ts`: `ts_job` (Sella saddle-point optimization), `irc_job` (Sella IRC), and `quasi_irc_job` (displacement along the imaginary mode followed by a relaxation). With `use_custom_hessian=True`, they use the MLIP's analytical Hessian; FAIRChem models compute it with a second calculator so that the force calls stay as fast as without it. `ts_job` and `irc_job` require Sella
+
 ### Changed
 
 - VASP looks up bare preset and setup names among the bundled YAML files first, with or without a `.yaml` or `.yml` suffix. To select your own file when the names match, give its full path, such as `"/path/to/my/set.yaml"`
