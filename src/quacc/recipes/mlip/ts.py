@@ -42,11 +42,12 @@ from typing import TYPE_CHECKING, cast
 import numpy as np
 from ase.calculators.calculator import PropertyNotImplementedError
 from ase.vibrations.data import VibrationsData
+from frozendict import frozendict
 from monty.dev import requires
 
 from quacc import job, strip_decorator
 from quacc.atoms.core import perturb
-from quacc.recipes.mlip._base import freezeargs, pick_calculator
+from quacc.recipes.mlip._base import _thaw, freezeargs, pick_calculator
 from quacc.recipes.mlip.core import relax_job
 from quacc.runners.ase import Runner
 from quacc.schemas.ase import Summarize
@@ -501,8 +502,10 @@ def _get_fairchem_hessian_calculator(**calc_kwargs: Any) -> FAIRChemCalculator:
     from fairchem.core import FAIRChemCalculator
     from fairchem.core.units.mlip_unit.api.inference import guess_inference_settings
 
+    calc_kwargs = _thaw(frozendict(calc_kwargs))
+    # The same default as `pick_calculator`
     settings = guess_inference_settings(
-        calc_kwargs.get("inference_settings", "default")
+        calc_kwargs.get("inference_settings", "single_point")
     )
     changes: dict[str, Any] = {
         "predict_untrained_hessian": {calc_kwargs["task_name"]},
