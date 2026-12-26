@@ -194,12 +194,6 @@ if TYPE_CHECKING:
 
     # ----------- MRCC calculator type hints -----------
 
-    class MRCCParamsInfo(TypedDict):
-        mrccinput: dict[str, str]
-        mrccblocks: str | None
-        charge: int
-        mult: int
-
     class MRCCEnergyInfo(TypedDict):
         energy: float | None
         scf_energy: float | None
@@ -729,23 +723,7 @@ if TYPE_CHECKING:
         q2r_job: RunSchema
         matdyn_job: RunSchema
 
-    class NebSchema(TypedDict):
-        relax_reactant: OptSchema
-        relax_product: OptSchema
-        initial_images: list[Atoms]
-        neb_results: NebResultSchema
-
-    class NebTsSchema(TypedDict):
-        relax_reactant: OptSchema
-        relax_product: OptSchema
-        initial_images: list[Atoms]
-        neb_results: NebResultSchema
-        ts_results: OptSchema
-
     # ----------- Recipe (Q-Chem) type hints -----------
-
-    class QchemQuasiIRCSchema(OptSchema):
-        initial_irc: OptSchema
 
     # ----------- Recipe (MLIP) type hints -----------
 

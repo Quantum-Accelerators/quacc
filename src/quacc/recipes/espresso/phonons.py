@@ -9,6 +9,7 @@ phonon calculations in different fashion.
 from __future__ import annotations
 
 from copy import deepcopy
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -19,7 +20,7 @@ from quacc.calculators.espresso.espresso import EspressoTemplate
 from quacc.calculators.espresso.utils import grid_copy_files, grid_prepare_repr
 from quacc.recipes.espresso._base import run_and_summarize
 from quacc.utils.dicts import recursive_dict_merge
-from quacc.wflow_tools.customizers import customize_jobs
+from quacc.wflow_tools.customizers import build_jobs
 
 if TYPE_CHECKING:
     from collections import UserDict
@@ -299,21 +300,22 @@ def phonon_dos_flow(
         },
     }
     default_job_params = recursive_dict_merge(_PHONON_ASR_DEFAULTS, default_job_params)
-    ph_job, fc_job, dos_job = customize_jobs(
-        {"phonon_job": phonon_job, "q2r_job": q2r_job, "matdyn_job": matdyn_job},
-        param_defaults=default_job_params,
-        param_swaps=job_params,
-        decorators=job_decorators,
-    ).values()
+    jobs = build_jobs(
+        job_params,
+        job_decorators,
+        phonon_job=partial(phonon_job, **default_job_params["phonon_job"]),
+        q2r_job=partial(q2r_job, **default_job_params["q2r_job"]),
+        matdyn_job=partial(matdyn_job, **default_job_params["matdyn_job"]),
+    )
 
     dynamical_matrix_files = "matdyn*"
     real_space_force_constant_files = "q2r.fc*"
 
-    ph_job_results = ph_job(copy_files=copy_files, prev_outdir=prev_outdir)
-    fc_job_results = fc_job(
+    ph_job_results = jobs.phonon_job(copy_files=copy_files, prev_outdir=prev_outdir)
+    fc_job_results = jobs.q2r_job(
         [{"source": ph_job_results["dir_name"], "filenames": dynamical_matrix_files}]
     )
-    dos_job_results = dos_job(
+    dos_job_results = jobs.matdyn_job(
         [
             {
                 "source": fc_job_results["dir_name"],
@@ -434,7 +436,7 @@ def grid_phonon_flow(
 
     @subflow
     def _grid_phonon_subflow(
-        ph_input_data: UserDict | None,
+        ph_input_data: UserDict | dict[str, Any] | None,
         ph_init_job_results: RunSchema,
         ph_job: Job,
         nblocks: int = 1,
@@ -504,16 +506,29 @@ def grid_phonon_flow(
             job_params.get("ph_job"),
         ),
     }
-    ph_init_job, ph_job, ph_recover_job = customize_jobs(
-        {"ph_init_job": phonon_job, "ph_job": phonon_job, "ph_recover_job": phonon_job},
-        param_defaults=default_job_params,
-        param_swaps=job_params,
-        decorators=job_decorators,
-    ).values()
+    jobs = build_jobs(
+        job_params,
+        job_decorators,
+        ph_init_job=partial(phonon_job, **default_job_params["ph_init_job"]),
+        ph_job=partial(phonon_job, **default_job_params["ph_job"]),
+        ph_recover_job=partial(phonon_job, **default_job_params["ph_recover_job"]),
+    )
+    # _ph_recover_subflow refers to this name
+    ph_recover_job = jobs.ph_recover_job
 
-    ph_init_job_results = ph_init_job(copy_files=copy_files, prev_outdir=prev_outdir)
+    # The subflow passes input_data when calling ph_job, which replaces the
+    # partial's value, so it must already include the defaults
+    ph_input_data = recursive_dict_merge(
+        default_job_params["ph_job"]["input_data"],
+        job_params.get("all", {}).get("input_data"),
+        job_params.get("ph_job", {}).get("input_data"),
+    )
+
+    ph_init_job_results = jobs.ph_init_job(
+        copy_files=copy_files, prev_outdir=prev_outdir
+    )
     grid_results = _grid_phonon_subflow(
-        job_params["ph_job"]["input_data"], ph_init_job_results, ph_job, nblocks=nblocks
+        ph_input_data, ph_init_job_results, jobs.ph_job, nblocks=nblocks
     )
 
     return _ph_recover_subflow(grid_results)

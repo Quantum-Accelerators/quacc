@@ -11,7 +11,7 @@ from quacc import flow
 from quacc.recipes.common.defects import bulk_to_defects_subflow
 from quacc.recipes.emt.core import relax_job, static_job
 from quacc.utils.dicts import recursive_dict_merge
-from quacc.wflow_tools.customizers import customize_jobs
+from quacc.wflow_tools.customizers import build_jobs
 
 has_pmg_defects = bool(find_spec("pymatgen.analysis.defects"))
 has_shakenbreak = bool(find_spec("shakenbreak"))
@@ -100,18 +100,16 @@ def bulk_to_defects_flow(
         The "static" list is empty when run_static is False.
         See the return type-hint for the data structure.
     """
-    relax_job_, static_job_ = customize_jobs(
-        {"relax_job": relax_job, "static_job": static_job},
-        param_swaps=job_params,
-        decorators=job_decorators,
-    ).values()
+    jobs = build_jobs(
+        job_params, job_decorators, relax_job=relax_job, static_job=static_job
+    )
     make_defects_kwargs = recursive_dict_merge(
         make_defects_kwargs, {"defect_gen": defect_gen, "defect_charge": defect_charge}
     )
 
     return bulk_to_defects_subflow(
         atoms,
-        relax_job_,
-        static_job=static_job_ if run_static else None,
+        jobs.relax_job,
+        static_job=jobs.static_job if run_static else None,
         make_defects_kwargs=make_defects_kwargs,
     )

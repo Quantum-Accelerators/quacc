@@ -4,9 +4,12 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 import torch_sim as ts
+from torch_sim.recording import per_atom, quantities
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from torch_sim.recording import Quantity
 
 
 class TSModelType(StrEnum):
@@ -47,13 +50,11 @@ class PropertyFn(StrEnum):
     MAX_FORCE = "max_force"
 
 
-PROPERTY_FN_REGISTRY: dict[str, Callable] = {
-    "potential_energy": lambda state: state.energy,
-    "forces": lambda state: state.forces,
-    "stress": lambda state: state.stress,
-    "kinetic_energy": lambda state: ts.calc_kinetic_energy(
-        velocities=state.velocities, masses=state.masses
-    ),
-    "temperature": lambda state: state.calc_temperature(),
-    "max_force": ts.system_wise_max_force,
+PROPERTY_FN_REGISTRY: dict[str, Quantity] = {
+    "potential_energy": quantities.potential_energy,
+    "forces": per_atom(lambda state: state.forces, name="forces"),
+    "stress": quantities.model.stress,
+    "kinetic_energy": quantities.kinetic_energy,
+    "temperature": quantities.temperature,
+    "max_force": quantities.max_force,
 }

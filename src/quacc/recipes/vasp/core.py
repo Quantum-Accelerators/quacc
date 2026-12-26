@@ -188,17 +188,17 @@ def double_relax_flow(
     # Run first relaxation
     summary1 = relax_job(atoms, preset=preset, relax_cell=relax_cell, **relax1_kwargs)
 
-    # Select restart files from the first relaxation using its resolved inputs.
-    filenames: list[str | Path] = ["CHGCAR*", "WAVECAR*"]
-    if summary1["parameters"].get("metagga"):
-        filenames.append("TAUCAR*")
-
     # Run second relaxation
     summary2 = relax_job(
         summary1["atoms"],
         preset=preset,
         relax_cell=relax_cell,
-        copy_files=[{"source": summary1["dir_name"], "filenames": filenames}],
+        copy_files=[
+            {
+                "source": summary1["dir_name"],
+                "filenames": ["CHGCAR*", "TAUCAR*", "WAVECAR*"],
+            }
+        ],
         **relax2_kwargs,
     )
 

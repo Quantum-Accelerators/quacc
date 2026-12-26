@@ -12,7 +12,7 @@ from ase.md.npt import NPT
 from ase.md.nptberendsen import Inhomogeneous_NPTBerendsen, NPTBerendsen
 from ase.md.nvtberendsen import NVTBerendsen
 from ase.md.verlet import VelocityVerlet
-from ase.units import bar, fs
+from ase.units import GPa, bar, fs
 
 from quacc.utils.dicts import Remove
 
@@ -84,7 +84,12 @@ def resolve_md_ensemble(
         "npt": (
             NPT,
             temperature
-            | {"externalstress": pressure, "ttime": 25 * fs, "pfactor": 75.0**2 * fs},
+            | {
+                "externalstress": pressure,
+                "ttime": 25 * fs,
+                # ASE expects ptime**2 * B: here 75 fs and a 100 GPa bulk modulus
+                "pfactor": (75.0 * fs) ** 2 * 100.0 * GPa,
+            },
         ),
         "npt_berendsen": (
             NPTBerendsen,

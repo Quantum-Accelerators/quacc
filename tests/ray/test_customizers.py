@@ -7,7 +7,7 @@ ray = pytest.importorskip("ray")
 from pathlib import Path
 
 from quacc import flow, get_settings, job, redecorate, strip_decorator, subflow
-from quacc.wflow_tools.customizers import customize_jobs, update_parameters
+from quacc.wflow_tools.customizers import build_jobs, update_parameters
 
 
 def test_strip_decorators():
@@ -33,7 +33,7 @@ def test_strip_decorators():
     assert stripped_add3(1, 2) == 3
 
 
-def test_customize_jobs(monkeypatch, tmp_path):
+def test_update_parameters(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
 
     @job
@@ -58,12 +58,10 @@ def test_customize_jobs(monkeypatch, tmp_path):
     def test_dynamic_workflow(a, b, c=3):
         result1 = add(a, b)
         result2 = make_more(result1)
-        return update_parameters(add_distributed, {"d": 1}, decorator="subflow")(
-            result2, c
-        )
+        return update_parameters(add_distributed, {"d": 1})(result2, c)
 
-    add_ = update_parameters(add, {"b": 3}, decorator="job")
-    dynamic_workflow_ = update_parameters(dynamic_workflow, {"c": 4}, decorator="flow")
+    add_ = update_parameters(add, {"b": 3})
+    dynamic_workflow_ = update_parameters(dynamic_workflow, {"c": 4})
     assert (add_(1)).result() == 4
     # Note: d=1 update on inner subflow is not picked up because subflow runs on
     # driver and `add` already returns ObjectRefs; we just check it runs.
@@ -95,9 +93,9 @@ def test_change_settings_redecorate_flow(tmp_path_factory):
 
     @flow
     def write_file_flow(name="flow.txt", job_decorators=None):
-        write_file_job_ = customize_jobs(
-            {"write_file_job": write_file_job}, decorators=job_decorators
-        )["write_file_job"]
+        write_file_job_ = build_jobs(
+            None, job_decorators, write_file_job=write_file_job
+        ).write_file_job
         return write_file_job_(name=name)
 
     (
@@ -128,3 +126,19 @@ def test_double_change_settings_redecorate_job(tmp_path_factory):
     (write_file_job()).result()
     assert not Path(tmp_dir1 / "job.txt").exists()
     assert Path(tmp_dir2 / "job.txt").exists()
+
+
+def test_build_jobs_keeps_decorator_with_params():
+    @job
+    def get_cpus(a=0):
+        return ray.get_runtime_context().get_assigned_resources().get("CPU")
+
+    get_cpus_ = build_jobs(
+        {"get_cpus": {"a": 1}}, {"get_cpus": job(num_cpus=2)}, get_cpus=get_cpus
+    ).get_cpus
+    assert get_cpus_().result() == 2
+
+    get_cpus_ = build_jobs(
+        {"get_cpus": {"a": 1}}, {"get_cpus": None}, get_cpus=lambda a: a
+    ).get_cpus
+    assert get_cpus_() == 1

@@ -52,3 +52,13 @@ def test_generic_runner(tmp_path, monkeypatch):
     e = exc_info.value
     assert e.returncode == 1
     assert e.cmd == ["sh", "-c", "exit 1"]
+
+
+def test_generic_runner_failure_moves_files():
+    gr = GenericRunner(command="sh -c 'exit 1'")
+
+    with pytest.raises(CalledProcessError):
+        gr.run_cmd()
+
+    assert not gr.tmpdir.exists()
+    assert gr.tmpdir.with_name(gr.tmpdir.name.replace("tmp-", "failed-")).is_dir()

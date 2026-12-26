@@ -20,6 +20,7 @@ def test_relax_job_without_files(tmp_path, monkeypatch):
 
     assert len(output["trajectory"]) == 1
     assert output["trajectory"][0] == output["atoms"]
+    assert not output["input_atoms"]
     assert not list(tmp_path.rglob("opt.log*"))
     assert not list(tmp_path.rglob("opt.json*"))
     assert not list(tmp_path.rglob("opt.traj*"))

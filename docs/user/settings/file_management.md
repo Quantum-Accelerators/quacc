@@ -55,6 +55,8 @@ Quacc has a new feature for "auto-generation" of a sensible output folder struct
 
 Here, let us assume that `RESULTS_DIR` is set to `Path.cwd()` (i.e. the current working directory), though this can be modified just like any other setting.
 
+The folders only mirror your `@flow`, `@subflow`, and `@job` calls when no workflow engine is used. With a workflow engine, the results are laid out as in Scenario 1. If one job runs several calculations, the second and later ones are stored in sibling folders ending in `-2`, `-3`, and so on.
+
 ### Job Runtime
 
 At job runtime, the file structure looks like:

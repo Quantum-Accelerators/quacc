@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 from emmet.core.eos import EOSDoc
 
 from quacc import flow, job, subflow
 from quacc.atoms.deformation import make_volume_strains_from_bulk
+from quacc.wflow_tools.customizers import build_jobs
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -29,6 +31,8 @@ def eos_flow[Schema: RunSchema](
     run_static: bool = False,
     strain_kwargs: dict[str, Any] | None = None,
     include_undeformed: bool = True,
+    job_params: dict[str, dict[str, Any]] | None = None,
+    job_decorators: dict[str, Callable | None] | None = None,
 ) -> EOSSchema[Schema]:
     """
     Common workflow for fitting an equation of state.
@@ -38,13 +42,14 @@ def eos_flow[Schema: RunSchema](
     atoms
         Atoms object
     relax_job
-        The relaxation function. Pass one with `relax_cell=True` to relax the
-        bulk cell in `pre_relax`.
+        The relaxation function.
     static_job
         The static function.
     pre_relax
         Whether to run a relaxation on the bulk structure before straining it
-        (true) or run a static calculation (false).
+        (true) or run a static calculation (false). The bulk cell is relaxed by
+        default. Set `job_params={"relax_job": {"relax_cell": False}}` to keep
+        it fixed. Volume-strained structures are always relaxed at fixed cell.
     run_static
         Whether to run static calculations after the relaxations on the undeformed
         and volume-strained structures. Recommended when the final energy of a
@@ -56,23 +61,39 @@ def eos_flow[Schema: RunSchema](
     include_undeformed
         Whether to include the energy of the undeformed result as a data point in
         the fit. See [quacc.recipes.common.eos.eos_subflow][].
+    job_params
+        Custom parameters for `relax_job` and `static_job`, keyed by job name.
+        The key `"all"` applies parameters to both jobs before job-specific
+        parameters. The relaxation job defaults to `relax_cell=True`; strained
+        structures always override this with `relax_cell=False`.
+    job_decorators
+        Custom decorators for `relax_job` and `static_job`, keyed by job name.
+        The key `"all"` applies a decorator to both jobs. A value of None strips
+        the existing decorator.
 
     Returns
     -------
     EOSSchema
         See the return type-hint for the data structure.
     """
+    jobs = build_jobs(
+        job_params,
+        job_decorators,
+        relax_job=partial(relax_job, relax_cell=True),
+        static_job=static_job,
+    )
+
     if pre_relax:
-        undeformed_result = relax_job(atoms)
+        undeformed_result = jobs.relax_job(atoms)
         if run_static:
-            undeformed_result = static_job(undeformed_result["atoms"])
+            undeformed_result = jobs.static_job(undeformed_result["atoms"])
     else:
-        undeformed_result = static_job(atoms)
+        undeformed_result = jobs.static_job(atoms)
 
     return eos_subflow(
         undeformed_result,
-        relax_job=relax_job,
-        static_job=static_job if run_static else None,
+        relax_job=jobs.relax_job,
+        static_job=jobs.static_job if run_static else None,
         strain_kwargs=strain_kwargs,
         include_undeformed=include_undeformed,
     )
