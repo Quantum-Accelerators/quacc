@@ -40,3 +40,19 @@ def test_elastic_jobs(tmp_path, monkeypatch):
         assert output["structure_metadata"]["nelements"] == 1
         assert output["structure_metadata"]["nsites"] == 1
     assert len(outputs["deformed_results"]["static"]) == 24
+
+
+def test_elastic_tensor_uses_deformed_statics(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    atoms = bulk("Cu")
+
+    default = elastic_tensor_flow(atoms, run_static=True)
+    asap = elastic_tensor_flow(
+        atoms, run_static=True, job_params={"static_job": {"asap_cutoff": True}}
+    )
+
+    # The relaxations are identical, so only the statics can change the tensor
+    assert asap["elasticity_doc"].bulk_modulus.voigt != pytest.approx(
+        default["elasticity_doc"].bulk_modulus.voigt
+    )

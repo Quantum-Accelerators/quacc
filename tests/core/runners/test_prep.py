@@ -196,3 +196,24 @@ def test_terminate(tmp_path):
     assert err.value.directory == tmp_path / "failed-quacc-1234"
     assert not p.exists()
     assert Path(tmp_path, "failed-quacc-1234").exists()
+
+
+def test_calc_cleanup_merges_existing_subfolders(tmp_path):
+    with change_settings(
+        {
+            "RESULTS_DIR": tmp_path,
+            "SCRATCH_DIR": None,
+            "GZIP_FILES": False,
+            "CREATE_UNIQUE_DIR": False,
+        }
+    ):
+        for content in ("first", "second", "third"):
+            tmpdir, results_dir = calc_setup(None)
+            (tmpdir / "sub").mkdir()
+            (tmpdir / "sub" / "OUT").write_text(content)
+
+            calc_cleanup(None, tmpdir, results_dir)
+
+            assert (results_dir / "sub" / "OUT").read_text() == content
+            assert not (results_dir / "sub" / "sub").exists()
+            assert not tmpdir.exists()

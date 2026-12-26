@@ -112,13 +112,12 @@ def relax_job(
 
     model = pick_model(model_type, model_path, **model_kwargs or {})
 
-    trajectory_reporter, trajectory_reporter_details = process_trajectory_reporter_dict(
+    trajectory, trajectory_reporter_details = process_trajectory_reporter_dict(
         trajectory_reporter_dict, runner, n_systems=len(atoms)
     )
 
-    max_iterations = max_steps // steps_between_swaps
     autobatcher, autobatcher_details = process_in_flight_autobatcher_dict(
-        atoms, model, autobatcher_dict=autobatcher_dict, max_iterations=max_iterations
+        atoms, model, autobatcher_dict=autobatcher_dict
     )
 
     convergence_fn_obj = CONVERGENCE_FN_REGISTRY[convergence_fn](
@@ -130,11 +129,11 @@ def relax_job(
         model=model,
         optimizer=optimizer,
         convergence_fn=convergence_fn_obj,
-        trajectory_reporter=trajectory_reporter,
+        trajectory=trajectory,
         autobatcher=autobatcher,
         max_steps=max_steps,
         steps_between_swaps=steps_between_swaps,
-        init_kwargs=init_kwargs,
+        **(init_kwargs or {}),
         **optimizer_kwargs,
     )
 
@@ -225,7 +224,7 @@ def md_job(
     model = pick_model(model_type, model_path, **model_kwargs or {})
 
     # Configure trajectory reporter
-    trajectory_reporter, trajectory_reporter_details = process_trajectory_reporter_dict(
+    trajectory, trajectory_reporter_details = process_trajectory_reporter_dict(
         trajectory_reporter_dict, runner, n_systems=len(atoms)
     )
 
@@ -241,7 +240,7 @@ def md_job(
         n_steps=n_steps,
         temperature=temperature,
         timestep=timestep,
-        trajectory_reporter=trajectory_reporter,
+        trajectory=trajectory,
         autobatcher=autobatcher,
         **integrator_kwargs,
     )
@@ -315,7 +314,7 @@ def static_job(
 
     model = pick_model(model_type, model_path, **model_kwargs or {})
 
-    trajectory_reporter, trajectory_reporter_details = process_trajectory_reporter_dict(
+    trajectory, trajectory_reporter_details = process_trajectory_reporter_dict(
         trajectory_reporter_dict, runner, n_systems=len(atoms)
     )
 
@@ -324,10 +323,7 @@ def static_job(
     )
 
     all_properties = ts.static(
-        system=atoms,
-        model=model,
-        trajectory_reporter=trajectory_reporter,
-        autobatcher=autobatcher,
+        system=atoms, model=model, trajectory=trajectory, autobatcher=autobatcher
     )
 
     all_properties_lists = [

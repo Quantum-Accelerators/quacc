@@ -13,10 +13,10 @@ from random import randint
 from shutil import copy, copytree, ignore_patterns
 from typing import TYPE_CHECKING
 
-from monty.io import zopen
-from monty.os.path import zpath
 from monty.shutil import decompress_dir, decompress_file
 from ruamel.yaml import YAML
+
+from quacc.utils.dicts import recursive_dict_merge
 
 if TYPE_CHECKING:
     from typing import Any
@@ -25,33 +25,6 @@ if TYPE_CHECKING:
 
 
 LOGGER = getLogger(__name__)
-
-
-def check_logfile(logfile: str | Path, check_str: str) -> bool:
-    """
-    Check if a logfile has a given string (case-insensitive).
-    The compression suffix, e.g. `.gz`, is automatically handled
-    and does not need to be specified.
-
-    Parameters
-    ----------
-    logfile
-        Path to the logfile.
-    check_str
-        String to check for.
-
-    Returns
-    -------
-    bool
-        True if the string is found in the logfile, False otherwise.
-    """
-    logfile_path = zpath(Path(logfile).expanduser())
-
-    with zopen(logfile_path, "rt") as f:
-        for line in f:
-            if check_str.lower() in line.lower():
-                return True
-    return False
 
 
 def copy_decompress_files(
@@ -238,66 +211,16 @@ def load_yaml_calc(yaml_path: str | Path) -> dict[str, Any]:
     # the child file.
     for config_arg in deepcopy(config):
         if "parent" in config_arg.lower():
-            if Path(config[config_arg]).suffix in (".yml", ".yaml"):
-                yaml_parent_path = config[config_arg]
-            else:
-                yaml_parent_path = yaml_path.parent / f"{config[config_arg]}.yaml"
-            parent_config = load_yaml_calc(yaml_parent_path)
-
-            for k, v in parent_config.items():
-                if k not in config:
-                    config[k] = v
-                else:
-                    v_new = parent_config.get(k, {})
-                    for kk, vv in v_new.items():
-                        if kk not in config[k]:
-                            config[k][kk] = vv
+            yaml_parent_path = Path(config[config_arg]).expanduser()
+            if yaml_parent_path.suffix not in (".yml", ".yaml"):
+                yaml_parent_path = Path(f"{yaml_parent_path}.yaml")
+            # Relative paths start from the child file, not the working directory
+            parent_config = load_yaml_calc(yaml_path.parent / yaml_parent_path)
 
             del config[config_arg]
+            config = recursive_dict_merge(parent_config, config)
 
     return config
-
-
-def find_recent_logfile(
-    directory: Path | str, logfile_extensions: str | list[str]
-) -> Path | None:
-    """
-    Find the most recent logfile in a given directory.
-
-    Parameters
-    ----------
-    directory
-        The path to the directory to search
-    logfile_extensions
-        The extension (or list of possible extensions) of the logfile to search
-        for. For an exact match only, put in the full file name. Note that it is
-        recommended that the extension starts with a period so that it is bound
-        by the start of the extension (e.g. for extensions `.log` versus
-        `.mylog`, you would expect `logfile_extensions=".log"` to match only
-        the former and `logfile_extensions="log"` to match both).
-
-    Returns
-    -------
-    logfile
-        The path to the most recent logfile with the desired extension, or None if no file matches
-    """
-    mod_time = 0.0
-    logfile = None
-    if isinstance(logfile_extensions, str):
-        logfile_extensions = [logfile_extensions]
-    for f in Path(directory).expanduser().iterdir():
-        if not f.is_file():
-            continue
-        f_path = Path(directory, f)
-        for ext in logfile_extensions:
-            if (
-                f.is_file()
-                and ext in "".join(f.suffixes)
-                and f_path.stat().st_mtime > mod_time
-            ):
-                mod_time = f_path.stat().st_mtime
-                logfile = f_path.resolve()
-    return logfile
 
 
 def get_uri(directory: str | Path) -> str:

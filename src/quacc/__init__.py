@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import threading
 from importlib.metadata import version
+from importlib.util import find_spec
 from logging import INFO, LogRecord, basicConfig, getLogger
 from pathlib import Path
 from typing import TYPE_CHECKING
-from warnings import filterwarnings
+from warnings import filterwarnings, warn
 
 from ase.atoms import Atoms
+from pydantic import ValidationError
 from pymatgen.io.ase import MSONAtoms
 
 from quacc.settings import QuaccSettings, change_settings
@@ -43,8 +45,8 @@ __all__ = [
 __version__ = version("quacc")
 
 # Make Atoms MSONable
-Atoms.as_dict = MSONAtoms.as_dict  # type: ignore[attr-defined]
-Atoms.from_dict = MSONAtoms.from_dict  # type: ignore[attr-defined]
+Atoms.as_dict = MSONAtoms.as_dict  # ty: ignore[missing-attribute]
+Atoms.from_dict = MSONAtoms.from_dict  # ty: ignore[missing-attribute]
 
 # Load the settings
 _thread_local = threading.local()
@@ -89,9 +91,24 @@ def get_settings() -> QuaccSettings:
     return _thread_local.settings
 
 
-_settings = get_settings()
+# Invalid settings must not stop `import quacc`, or `quacc unset` could not be used
+# to fix them. The same error is raised again by the next call to `get_settings()`.
+try:
+    _settings = get_settings()
+except ValidationError as err:
+    warn(f"Invalid quacc settings: {err}", stacklevel=2)
+    _settings = QuaccSettings.model_construct()
 
-if _settings.WORKFLOW_ENGINE == "jobflow":
+_engine = _settings.WORKFLOW_ENGINE
+if _engine and not find_spec(_engine):
+    warn(
+        f"WORKFLOW_ENGINE is '{_engine}' but it is not installed. Run "
+        f"`pip install quacc[{_engine}]` or `quacc unset WORKFLOW_ENGINE`.",
+        stacklevel=2,
+    )
+    _engine = None
+
+if _engine == "jobflow":
     filterwarnings(
         "ignore",
         message=r"@flow decorated function .* contains a Flow or\s*Job as an output\.",
@@ -159,7 +176,7 @@ class JobFailure(Exception):
 
 
 # Monkeypatching for Prefect
-if _settings.WORKFLOW_ENGINE == "prefect":
+if _engine == "prefect":
     from prefect.client.schemas import State
     from prefect.futures import PrefectFuture
 
@@ -173,7 +190,7 @@ if _settings.WORKFLOW_ENGINE == "prefect":
     setattr(PrefectFuture, "__getitem__", _patched_getitem)  # noqa: B010 -- patch an external generic class.
     setattr(State, "__getitem__", _patched_getitem)  # noqa: B010 -- patch an external generic class.
 
-if _settings.WORKFLOW_ENGINE == "parsl":
+if _engine == "parsl":
     from parsl.dataflow.memoization import id_for_memo
 
     from quacc.atoms.core import get_atoms_id_parsl

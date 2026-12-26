@@ -9,6 +9,7 @@ MatPES-compatible recipes
 
 from __future__ import annotations
 
+from functools import partial
 from importlib.util import find_spec
 from typing import TYPE_CHECKING
 
@@ -17,7 +18,8 @@ from monty.dev import requires
 from quacc import flow, job
 from quacc.calculators.vasp.params import MPtoASEConverter
 from quacc.recipes.vasp._base import run_and_summarize
-from quacc.wflow_tools.customizers import customize_jobs
+from quacc.utils.dicts import recursive_dict_merge
+from quacc.wflow_tools.customizers import build_jobs, strip_decorator
 
 has_atomate2 = bool(find_spec("atomate2"))
 
@@ -158,18 +160,15 @@ def matpes_static_flow(
     MatPESStaticFlowSchema
         Dictionary containing the PBE and r2SCAN results.
     """
-    pbe_static_job, r2scan_static_job = customize_jobs(
-        {"pbe_static_job": matpes_static_job, "r2scan_static_job": matpes_static_job},
-        param_defaults={
-            "pbe_static_job": {"level": "PBE"},
-            "r2scan_static_job": {"level": "r2SCAN"},
-        },
-        param_swaps=job_params,
-        decorators=job_decorators,
-    ).values()
+    jobs = build_jobs(
+        job_params,
+        job_decorators,
+        pbe_static_job=partial(matpes_static_job, level="PBE"),
+        r2scan_static_job=partial(matpes_static_job, level="r2SCAN"),
+    )
 
-    pbe_results = pbe_static_job(atoms)
-    r2scan_results = r2scan_static_job(
+    pbe_results = jobs.pbe_static_job(atoms)
+    r2scan_results = jobs.r2scan_static_job(
         pbe_results["atoms"], prev_dir=pbe_results["dir_name"]
     )
 
@@ -208,17 +207,18 @@ def fastpes_static_job(
         Dictionary of results from [quacc.schemas.vasp.VaspSummarize.run][].
         See the type-hint for the data structure.
     """
-    return matpes_static_job(
-        atoms,
-        level="PBE" if hf_exchange == 0.0 else "HSE06",
-        aexx=hf_exchange,
-        use_improvements=True,
-        encut=435,
-        kspacing=0.40,
-        setups={symbol: _fastpes_paw[symbol] for symbol in set(atoms.symbols)},
-        prev_dir=prev_dir,
-        **calc_kwargs,
-    )
+    calc_defaults = {
+        "level": "PBE" if hf_exchange == 0.0 else "HSE06",
+        "aexx": hf_exchange,
+        "use_improvements": True,
+        "encut": 435,
+        "kspacing": 0.40,
+        "setups": {symbol: _fastpes_paw[symbol] for symbol in set(atoms.symbols)},
+    }
+    calc_flags = recursive_dict_merge(calc_defaults, calc_kwargs)
+
+    # A job cannot call another job under every workflow engine
+    return strip_decorator(matpes_static_job)(atoms, prev_dir=prev_dir, **calc_flags)
 
 
 _fastpes_paw = {

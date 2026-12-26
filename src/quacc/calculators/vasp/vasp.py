@@ -13,7 +13,7 @@ from ase.calculators.vasp import Vasp as Vasp_
 from ase.calculators.vasp import setups as ase_setups
 
 from quacc import QuaccDefault, get_settings
-from quacc.calculators.vasp.io import load_vasp_yaml_calc
+from quacc.calculators.vasp.io import load_vasp_yaml_calc, resolve_vasp_yaml_path
 from quacc.calculators.vasp.params import (
     get_param_swaps,
     normalize_params,
@@ -24,7 +24,7 @@ from quacc.calculators.vasp.params import (
 from quacc.calculators.vasp.vasp_custodian import run_custodian
 from quacc.schemas.prep import set_magmoms
 from quacc.types import DefaultSetting
-from quacc.utils.dicts import sort_dict
+from quacc.utils.dicts import remove_dict_entries, sort_dict
 from quacc.utils.kpts import kspacing_to_kpts
 
 if TYPE_CHECKING:
@@ -79,11 +79,13 @@ class Vasp(Vasp_):
             The input Atoms object to be used for the calculation.
         preset
             A YAML file containing a list of INCAR parameters to use as a "preset"
-            for the calculator. If `preset` has a .yml or .yaml file extension, the
-            path to this file will be used directly. If `preset` is a string without
-            an extension, the corresponding YAML file will be assumed to be in the
-            `VASP_PRESET_DIR`. Any user-supplied calculator **kwargs will
-            override any corresponding preset values.
+            for the calculator. Bare names such as `"DefaultSetGGA"` are looked up
+            among the bundled presets first, with an optional `.yaml` or `.yml` suffix.
+            If no name matches, the file is read from the working directory.
+            To select your own file explicitly, give its full path, such as
+            `"/path/to/my/set.yaml"`. The same lookup applies to YAML files passed
+            as `setups`.
+            Calculator **kwargs override the corresponding preset values.
         use_custodian
             Whether to use Custodian to run VASP. Default is True in settings.
         custodian_handlers
@@ -117,7 +119,8 @@ class Vasp(Vasp_):
             [quacc.schemas.prep.set_magmoms][], e.g. `{"Fe": 5, "Ni": 4}`.
         pmg_kpts
             An automatic k-point generation scheme from Pymatgen. See
-            [quacc.utils.kpts.convert_pmg_kpts][] for details.
+            [quacc.utils.kpts.convert_pmg_kpts][] for details. In a YAML
+            preset, set a scheme inherited from a `parent` to `null` to turn it off.
         auto_dipole
             If True, will automatically set dipole moment correction parameters
             based on the center of mass (in the c dimension by default).
@@ -257,11 +260,7 @@ class Vasp(Vasp_):
 
         # Get user-defined preset parameters for the calculator
         if self.preset:
-            preset_path = (
-                self.preset
-                if Path(self.preset).suffix in (".yaml", ".yml")
-                else self._settings.VASP_PRESET_DIR / f"{self.preset}.yaml"
-            )
+            preset_path = resolve_vasp_yaml_path(self.preset)
             calc_preset_inputs = load_vasp_yaml_calc(preset_path)["inputs"]
         else:
             calc_preset_inputs = {}
@@ -282,7 +281,7 @@ class Vasp(Vasp_):
             and self.user_calc_params["setups"] not in ase_setups.setups_defaults
         ):
             self.user_calc_params["setups"] = load_vasp_yaml_calc(
-                self._settings.VASP_PRESET_DIR / self.user_calc_params["setups"]
+                resolve_vasp_yaml_path(self.user_calc_params["setups"])
             )["inputs"]["setups"]
 
         # Handle special arguments in the user calc parameters that ASE does not
@@ -293,7 +292,10 @@ class Vasp(Vasp_):
         ):
             self.elemental_magmoms = self.user_calc_params["elemental_magmoms"]
         if self.user_calc_params.get("pmg_kpts") and self.pmg_kpts is None:
-            self.pmg_kpts = self.user_calc_params["pmg_kpts"]
+            # A preset can turn off a scheme from its parent by setting it to null
+            self.pmg_kpts = remove_dict_entries(
+                self.user_calc_params["pmg_kpts"], remove_trigger=None
+            )
         if self.user_calc_params.get("auto_dipole") and self.auto_dipole is None:
             self.auto_dipole = self.user_calc_params["auto_dipole"]
         for k in ["elemental_magmoms", "pmg_kpts", "auto_dipole"]:
@@ -364,6 +366,7 @@ class Vasp(Vasp_):
         """
         if command is None:
             command = self.command
+        assert command is not None
         if directory is None:
             directory = self.directory
 
