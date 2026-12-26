@@ -183,6 +183,7 @@ allowed-unresolved-imports = [
   "orb_models.**",
   "parsl.**",
   "phonopy.**",
+  "popcornn.**",
   "prefect.**",
   "pymatgen.analysis.defects.**",
   "ray.**",
