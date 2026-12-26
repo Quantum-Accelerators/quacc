@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Added `quacc.recipes.mlip.gsm.gsm_job`, which runs a double-ended growing string method (DE-GSM) calculation with [pyGSM](https://github.com/ZimmermanGroup/pyGSM) and an MLIP to find the reaction path and a transition-state guess between a fixed reactant and product. It returns the transition-state node, the final string with the energy and forces of every node, and pyGSM's convergence flags, and it raises if the string did not converge when `CHECK_CONVERGENCE` is set. pyGSM is not on PyPI, so it must be installed separately, as described in the installation instructions
+
 ### Changed
 
 - VASP looks up bare preset and setup names among the bundled YAML files first, with or without a `.yaml` or `.yml` suffix. To select your own file when the names match, give its full path, such as `"/path/to/my/set.yaml"`
