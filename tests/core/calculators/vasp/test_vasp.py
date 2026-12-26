@@ -124,6 +124,20 @@ def test_local_preset_with_named_setups(monkeypatch, tmp_path):
     assert calc.parameters["setups"]["Cu"] == "_pv"
 
 
+def test_preset_null_pmg_kpts(tmp_path):
+    atoms = bulk("Cu")
+    parent = Path(presets.__file__).parent / "DefaultSetGGA.yaml"
+    preset = tmp_path / "preset.yaml"
+
+    preset.write_text(
+        f"inputs:\n  pmg_kpts:\n    kppvol: null\n    kppa: 1000\nparent: {parent}\n"
+    )
+    assert Vasp(atoms, preset=preset).parameters["kpts"] == [10, 10, 10]
+
+    preset.write_text(f"inputs:\n  pmg_kpts:\n    kppvol: null\nparent: {parent}\n")
+    assert "kpts" not in Vasp(atoms, preset=preset).user_calc_params
+
+
 def test_presets2():
     atoms = bulk("Co") * (2, 2, 1)
     atoms[-1].symbol = "Fe"

@@ -24,7 +24,7 @@ from quacc.calculators.vasp.params import (
 from quacc.calculators.vasp.vasp_custodian import run_custodian
 from quacc.schemas.prep import set_magmoms
 from quacc.types import DefaultSetting
-from quacc.utils.dicts import sort_dict
+from quacc.utils.dicts import remove_dict_entries, sort_dict
 from quacc.utils.kpts import kspacing_to_kpts
 
 if TYPE_CHECKING:
@@ -119,7 +119,8 @@ class Vasp(Vasp_):
             [quacc.schemas.prep.set_magmoms][], e.g. `{"Fe": 5, "Ni": 4}`.
         pmg_kpts
             An automatic k-point generation scheme from Pymatgen. See
-            [quacc.utils.kpts.convert_pmg_kpts][] for details.
+            [quacc.utils.kpts.convert_pmg_kpts][] for details. In a YAML
+            preset, set a scheme inherited from a `parent` to `null` to turn it off.
         auto_dipole
             If True, will automatically set dipole moment correction parameters
             based on the center of mass (in the c dimension by default).
@@ -291,7 +292,10 @@ class Vasp(Vasp_):
         ):
             self.elemental_magmoms = self.user_calc_params["elemental_magmoms"]
         if self.user_calc_params.get("pmg_kpts") and self.pmg_kpts is None:
-            self.pmg_kpts = self.user_calc_params["pmg_kpts"]
+            # A preset can turn off a scheme from its parent by setting it to null
+            self.pmg_kpts = remove_dict_entries(
+                self.user_calc_params["pmg_kpts"], remove_trigger=None
+            )
         if self.user_calc_params.get("auto_dipole") and self.auto_dipole is None:
             self.auto_dipole = self.user_calc_params["auto_dipole"]
         for k in ["elemental_magmoms", "pmg_kpts", "auto_dipole"]:
