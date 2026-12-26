@@ -1325,6 +1325,12 @@ def test_kpar_explicit_kpts(mode):
     assert calc.parameters["kpar"] == 1
 
 
+def test_kpar_band_path_kpts():
+    # The number of k-points along a band path is unknown, so KPAR is left alone
+    calc = Vasp(bulk("Si"), kpts={"path": "GX", "npoints": 10}, kpar=4)
+    assert calc.parameters["kpar"] == 4
+
+
 def test_isym_aggressive():
     with change_settings({"VASP_INCAR_COPILOT_MODE": "aggressive"}):
         atoms = bulk("Cu")

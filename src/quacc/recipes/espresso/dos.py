@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 from quacc import flow, job
@@ -9,7 +10,7 @@ from quacc.calculators.espresso.espresso import EspressoTemplate
 from quacc.recipes.espresso._base import run_and_summarize
 from quacc.recipes.espresso.core import non_scf_job, static_job
 from quacc.utils.dicts import recursive_dict_merge
-from quacc.wflow_tools.customizers import customize_jobs
+from quacc.wflow_tools.customizers import build_jobs
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -165,34 +166,34 @@ def dos_flow(
         See the type-hint for the data structure.
     """
     job_params = job_params or {}
-    default_job_params = {
-        "static_job": {
-            "kspacing": 0.2,
-            "input_data": {"system": {"occupations": "tetrahedra"}},
-        },
-        "non_scf_job": recursive_dict_merge(
-            job_params.get("static_job"),
-            {
-                "kspacing": 0.01,
-                "input_data": {
-                    "control": {"calculation": "nscf", "verbosity": "high"},
-                    "system": {"occupations": "tetrahedra"},
-                },
-            },
+    jobs = build_jobs(
+        job_params,
+        job_decorators,
+        static_job=partial(
+            static_job,
+            kspacing=0.2,
+            input_data={"system": {"occupations": "tetrahedra"}},
         ),
-    }
+        non_scf_job=partial(
+            non_scf_job,
+            **recursive_dict_merge(
+                job_params.get("static_job"),
+                {
+                    "kspacing": 0.01,
+                    "input_data": {
+                        "control": {"calculation": "nscf", "verbosity": "high"},
+                        "system": {"occupations": "tetrahedra"},
+                    },
+                },
+            ),
+        ),
+        dos_job=dos_job,
+    )
 
-    static_job_, non_scf_job_, dos_job_ = customize_jobs(
-        {"static_job": static_job, "non_scf_job": non_scf_job, "dos_job": dos_job},
-        param_defaults=default_job_params,
-        param_swaps=job_params,
-        decorators=job_decorators,
-    ).values()
-
-    static_results = static_job_(atoms)
+    static_results = jobs.static_job(atoms)
     static_results_dir = static_results["dir_name"]
-    non_scf_results = non_scf_job_(atoms, prev_outdir=static_results_dir)
-    dos_results = dos_job_(prev_outdir=static_results_dir)
+    non_scf_results = jobs.non_scf_job(atoms, prev_outdir=static_results_dir)
+    dos_results = jobs.dos_job(prev_outdir=static_results_dir)
 
     return {
         "static_job": static_results,
@@ -242,37 +243,34 @@ def projwfc_flow(
         See the type-hint for the data structure.
     """
     job_params = job_params or {}
-    default_job_params = {
-        "static_job": {
-            "kspacing": 0.2,
-            "input_data": {"system": {"occupations": "tetrahedra"}},
-        },
-        "non_scf_job": recursive_dict_merge(
-            job_params.get("static_job"),
-            {
-                "kspacing": 0.01,
-                "input_data": {
-                    "control": {"calculation": "nscf", "verbosity": "high"},
-                    "system": {"occupations": "tetrahedra"},
-                },
-            },
+    jobs = build_jobs(
+        job_params,
+        job_decorators,
+        static_job=partial(
+            static_job,
+            kspacing=0.2,
+            input_data={"system": {"occupations": "tetrahedra"}},
         ),
-    }
-    static_job_, non_scf_job_, projwfc_job_ = customize_jobs(
-        {
-            "static_job": static_job,
-            "non_scf_job": non_scf_job,
-            "projwfc_job": projwfc_job,
-        },
-        param_defaults=default_job_params,
-        param_swaps=job_params,
-        decorators=job_decorators,
-    ).values()
+        non_scf_job=partial(
+            non_scf_job,
+            **recursive_dict_merge(
+                job_params.get("static_job"),
+                {
+                    "kspacing": 0.01,
+                    "input_data": {
+                        "control": {"calculation": "nscf", "verbosity": "high"},
+                        "system": {"occupations": "tetrahedra"},
+                    },
+                },
+            ),
+        ),
+        projwfc_job=projwfc_job,
+    )
 
-    static_results = static_job_(atoms)
+    static_results = jobs.static_job(atoms)
     static_results_dir = static_results["dir_name"]
-    non_scf_results = non_scf_job_(atoms, prev_outdir=static_results_dir)
-    projwfc_results = projwfc_job_(prev_outdir=static_results_dir)
+    non_scf_results = jobs.non_scf_job(atoms, prev_outdir=static_results_dir)
+    projwfc_results = jobs.projwfc_job(prev_outdir=static_results_dir)
 
     return {
         "static_job": static_results,

@@ -292,3 +292,19 @@ def test_nested_results_keeps_files_of_caught_failure(tmp_path):
         flow_that_catches()
 
     assert list(tmp_path.rglob("failed-*"))
+
+
+def test_nested_results_dir_overridden_inside_job(tmp_path):
+    override = tmp_path / "override"
+
+    with change_settings({"NESTED_RESULTS": True, "RESULTS_DIR": tmp_path / "results"}):
+
+        @job
+        def relocated_job():
+            with change_settings({"RESULTS_DIR": override}):
+                return Runner(bulk("Cu"), EMT()).run_calc()
+
+        relocated_job()
+
+    (job_dir,) = override.iterdir()
+    assert job_dir.name.startswith("relocated_job-")

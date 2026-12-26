@@ -13,7 +13,7 @@ from quacc import flow, job
 from quacc.calculators.espresso.espresso import EspressoTemplate
 from quacc.recipes.espresso._base import run_and_summarize
 from quacc.utils.kpts import convert_pmg_kpts
-from quacc.wflow_tools.customizers import customize_jobs
+from quacc.wflow_tools.customizers import build_jobs
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -277,17 +277,15 @@ def bands_flow(
         Dictionary of results from [quacc.schemas.ase.Summarize.run][].
         See the type-hint for the data structure.
     """
-    (bands_pw_job_, bands_pp_job_, fermi_surface_job_) = customize_jobs(
-        {
-            "bands_pw_job": bands_pw_job,
-            "bands_pp_job": bands_pp_job,
-            "fermi_surface_job": fermi_surface_job,
-        },
-        param_swaps=job_params,
-        decorators=job_decorators,
-    ).values()
+    jobs = build_jobs(
+        job_params,
+        job_decorators,
+        bands_pw_job=bands_pw_job,
+        bands_pp_job=bands_pp_job,
+        fermi_surface_job=fermi_surface_job,
+    )
 
-    bands_results = bands_pw_job_(
+    bands_results = jobs.bands_pw_job(
         atoms,
         copy_files,
         make_bandpath=make_bandpath,
@@ -298,11 +296,11 @@ def bands_flow(
     bands_results_dir = bands_results["dir_name"]
 
     if run_bands_pp:
-        bands_pp_results = bands_pp_job_(prev_outdir=bands_results_dir)
+        bands_pp_results = jobs.bands_pp_job(prev_outdir=bands_results_dir)
         results["bands_pp"] = bands_pp_results
 
     if run_fermi_surface:
-        fermi_results = fermi_surface_job_(prev_outdir=bands_results_dir)
+        fermi_results = jobs.fermi_surface_job(prev_outdir=bands_results_dir)
         results["fermi_surface"] = fermi_results
 
     return results

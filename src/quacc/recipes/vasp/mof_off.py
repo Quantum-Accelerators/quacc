@@ -4,6 +4,7 @@ MOF-off-compatible VASP static calculation recipe.
 
 from __future__ import annotations
 
+from functools import partial
 from importlib.util import find_spec
 from typing import TYPE_CHECKING
 
@@ -13,7 +14,7 @@ from monty.dev import requires
 from quacc import flow, job
 from quacc.recipes.vasp.matpes import matpes_static_job
 from quacc.utils.dicts import recursive_dict_merge
-from quacc.wflow_tools.customizers import customize_jobs, strip_decorator
+from quacc.wflow_tools.customizers import build_jobs, strip_decorator
 
 has_atomate2 = bool(find_spec("atomate2"))
 DISPERSION_PARAMS = {
@@ -116,24 +117,23 @@ def mof_off_static_flow(
     MOFOffStaticFlowSchema
         Dictionary containing the PBE and r2SCAN results.
     """
-    pbe_static_job, r2scan_static_job = customize_jobs(
-        {"pbe_static_job": mof_off_static_job, "r2scan_static_job": mof_off_static_job},
-        param_defaults={
-            "pbe_static_job": {
-                "level": "PBE",
-                "dispersion": "D3BJ" if use_dispersion else None,
-            },
-            "r2scan_static_job": {
-                "level": "r2SCAN",
-                "dispersion": "D4" if use_dispersion else None,
-            },
-        },
-        param_swaps=job_params,
-        decorators=job_decorators,
-    ).values()
+    jobs = build_jobs(
+        job_params,
+        job_decorators,
+        pbe_static_job=partial(
+            mof_off_static_job,
+            level="PBE",
+            dispersion="D3BJ" if use_dispersion else None,
+        ),
+        r2scan_static_job=partial(
+            mof_off_static_job,
+            level="r2SCAN",
+            dispersion="D4" if use_dispersion else None,
+        ),
+    )
 
-    pbe_results = pbe_static_job(atoms)
-    r2scan_results = r2scan_static_job(
+    pbe_results = jobs.pbe_static_job(atoms)
+    r2scan_results = jobs.r2scan_static_job(
         pbe_results["atoms"], prev_dir=pbe_results["dir_name"]
     )
 

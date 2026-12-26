@@ -4,15 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ase.md.npt import NPT
-from ase.units import bar, fs
-
-from quacc import Remove, job
+from quacc import job
+from quacc.recipes.common.md import run_md
 from quacc.recipes.mlip._base import pick_calculator
-from quacc.runners.ase import Runner
 from quacc.schemas.ase import Summarize
-from quacc.utils.dicts import recursive_dict_merge
-from quacc.utils.md import resolve_md_ensemble, upper_triangular_cell
 
 if TYPE_CHECKING:
     from typing import Any, Literal
@@ -119,30 +114,16 @@ def md_job(
     >>> md_job(atoms, "matcalc", name="tensornet", dynamics="nvt", temperature_K=300)
     >>> md_job(atoms, "rootstock", checkpoint="mace-mp-0-medium", steps=1000)
     """
-    if isinstance(dynamics, str):
-        dynamics, dynamics_defaults = resolve_md_ensemble(
-            dynamics,
-            timestep_fs=timestep_fs,
-            temperature_K=temperature_K,
-            pressure_bar=pressure_bar,
-        )
-    else:
-        dynamics_defaults = {
-            "temperature_K": temperature_K if temperature_K is not None else Remove,
-            "pressure_au": pressure_bar * bar if pressure_bar is not None else Remove,
-        }
-    dynamics_defaults["timestep"] = timestep_fs * fs
-
-    if dynamics is NPT:
-        atoms = upper_triangular_cell(atoms)
-
-    md_defaults = {"steps": steps, "dynamics_kwargs": dynamics_defaults}
-    if temperature_K is not None and not atoms.get_momenta().any():
-        md_defaults["maxwell_boltzmann_kwargs"] = {"temperature_K": temperature_K}
-    merged_md_params = recursive_dict_merge(md_defaults, md_params)
-
-    calc = pick_calculator(library, **calc_kwargs)
-    dyn = Runner(atoms, calc).run_md(dynamics, **merged_md_params)
+    dyn = run_md(
+        atoms,
+        pick_calculator(library, **calc_kwargs),
+        dynamics,
+        steps=steps,
+        timestep_fs=timestep_fs,
+        temperature_K=temperature_K,
+        pressure_bar=pressure_bar,
+        md_params=md_params,
+    )
 
     return Summarize(
         additional_fields={"name": f"{library} MD"} | (additional_fields or {})
