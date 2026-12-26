@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from pathlib import Path
     from typing import assert_type
 
     from ase.atoms import Atoms
@@ -14,9 +13,7 @@ if TYPE_CHECKING:
     from ase.md.verlet import VelocityVerlet
     from ase.optimize.optimize import Optimizer
     from emmet.core.eos import EOSDoc
-    from pymatgen.core.structure import Structure
 
-    from quacc.atoms.slabs import flip_atoms
     from quacc.recipes.common.eos import eos_flow, eos_subflow
     from quacc.recipes.common.slabs import bulk_to_slabs_subflow, slab_to_ads_subflow
     from quacc.recipes.emt.slabs import bulk_to_slabs_flow
@@ -35,7 +32,6 @@ if TYPE_CHECKING:
         VaspSchema,
         VibThermoSchema,
     )
-    from quacc.utils.files import find_recent_logfile
 
     def check_api(
         atoms: Atoms,
@@ -47,9 +43,6 @@ if TYPE_CHECKING:
         thermo: VibThermoSchema,
         vasp_result: VaspSchema,
     ) -> None:
-        assert_type(flip_atoms(atoms), Atoms)
-        assert_type(flip_atoms(atoms, return_struct=True), Structure)
-        assert_type(find_recent_logfile(".", ".log"), Path | None)
         assert_type(Runner(atoms, EMT()).run_calc(), Atoms)
         assert_type(Runner([atoms, atoms.copy()], EMT()).atoms, list[Atoms])
         assert_type(Runner([atoms, atoms.copy()], EMT()).run_neb(), Optimizer)

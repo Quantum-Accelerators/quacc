@@ -4,11 +4,10 @@ from __future__ import annotations
 
 from copy import deepcopy
 from logging import getLogger
-from typing import TYPE_CHECKING, cast, overload
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 from pymatgen.analysis.adsorption import AdsorbateSiteFinder
-from pymatgen.core.structure import IStructure, Structure
 from pymatgen.core.surface import Slab, center_slab, generate_all_slabs
 from pymatgen.io.ase import AseAtomsAdaptor
 
@@ -18,54 +17,12 @@ if TYPE_CHECKING:
     from typing import Any, Literal
 
     from ase.atoms import Atoms
+    from pymatgen.core.structure import IStructure, Structure
 
     from quacc.types import AdsSiteFinderKwargs, FindAdsSitesKwargs
 
 
 LOGGER = getLogger(__name__)
-
-
-@overload
-def flip_atoms(
-    atoms: Atoms | IStructure, return_struct: Literal[False] = False
-) -> Atoms: ...
-
-
-@overload
-def flip_atoms(
-    atoms: Atoms | IStructure, return_struct: Literal[True]
-) -> Structure: ...
-
-
-@overload
-def flip_atoms(atoms: Atoms | IStructure, return_struct: bool) -> Atoms | Structure: ...
-
-
-def flip_atoms(
-    atoms: Atoms | IStructure, return_struct: bool = False
-) -> Atoms | Structure:
-    """
-    Convenience function for vertically flipping periodic atoms.
-
-    Parameters
-    ----------
-    atoms
-        Atoms to flip
-
-    Returns
-    -------
-    Atoms
-        Inverted slab
-    """
-    new_atoms = (
-        atoms.to_ase_atoms() if isinstance(atoms, IStructure) else copy_atoms(atoms)
-    )
-    _flip_in_place(new_atoms)
-
-    if return_struct:
-        return AseAtomsAdaptor.get_structure(new_atoms)
-
-    return new_atoms
 
 
 def flip_structure(struct: IStructure) -> Structure:
@@ -412,32 +369,3 @@ def make_adsorbate_structures(
             new_atoms.append(atoms_with_adsorbate)
 
     return new_atoms
-
-
-def get_surface_energy(
-    bulk: Atoms, slab: Atoms, bulk_energy: float, slab_energy: float
-) -> float:
-    """
-    Calculate the surface energy to form a given surface slab from a bulk structure. For
-    asymmetric slabs, this is better thought of as the cleavage energy.
-
-    Parameters
-    ----------
-    bulk
-        The bulk structure.
-    slab
-        The slab structure.
-    bulk_energy
-        The total energy of the bulk structure.
-    slab_energy
-        The total energy of the slab structure.
-
-    Returns
-    -------
-    float
-        The surface energy in eV/A^2.
-    """
-    alpha = len(slab) / len(bulk)
-    cell = slab.get_cell()
-    area = float(np.linalg.norm(np.cross(cell[0], cell[1])))
-    return (slab_energy - alpha * bulk_energy) / (2 * area)

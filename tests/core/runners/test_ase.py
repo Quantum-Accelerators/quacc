@@ -482,3 +482,14 @@ def test_run_neb_failure_moves_files(tmp_path, monkeypatch):
     names = [path.name for path in results_dir.iterdir()]
     assert len(names) == 1
     assert names[0].startswith("failed-")
+
+
+def test_run_md_does_not_modify_dynamics_kwargs(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    dynamics_kwargs = {"timestep": 1.0}
+
+    Runner(bulk("Cu"), EMT()).run_md(
+        VelocityVerlet, dynamics_kwargs=dynamics_kwargs, steps=1
+    )
+
+    assert dynamics_kwargs == {"timestep": 1.0}

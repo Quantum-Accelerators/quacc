@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-from io import StringIO
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
-from ase.io import read
 from ase.units import Hartree
 
 if TYPE_CHECKING:
@@ -13,47 +11,6 @@ if TYPE_CHECKING:
     from ase.atoms import Atoms
 
     from quacc.types import MRCCEnergyInfo
-
-
-def read_geom_mrccinp(file_path: Path | str) -> Atoms:
-    """
-    Read geometry from an MRCC input file.
-
-    Parameters
-    ----------
-    file_path: Path | str
-        The path to the MRCC input file.
-
-    Returns
-    -------
-    Atoms
-        Atoms object with the geometry.
-    """
-
-    # Get the lines as a list
-    with Path(file_path).open() as fd:
-        lines = fd.readlines()
-    xyz_line_indices = [index for index, line in enumerate(lines) if "xyz" in line]
-
-    if len(xyz_line_indices) != 1:
-        raise ValueError("Geometry incorrectly provided in MRCC input file")
-
-    xyz_line_index = xyz_line_indices[0]
-
-    # Get the number of atoms
-    atoms_length = int(lines[xyz_line_index + 1])
-
-    # Format and send the string to be read by ase.io.read()
-    xyz_text = f"{atoms_length}\n geometry\n"
-    for line in lines[xyz_line_index + 3 : xyz_line_index + 3 + atoms_length]:
-        xyz_text += line
-    atoms = cast("Atoms", read(StringIO(xyz_text), format="xyz"))
-
-    # Remove PBC and set the unit cell to zero as MRCC is a molecular code.
-    atoms.pbc = False
-    atoms.set_cell([0.0, 0.0, 0.0])
-
-    return atoms
 
 
 def write_mrcc(file_path: Path | str, atoms: Atoms, parameters: dict[str, Any]) -> None:

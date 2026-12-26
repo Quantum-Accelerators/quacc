@@ -8,11 +8,10 @@ import pytest
 from ase import Atoms
 from ase.build import bulk, fcc100, fcc111, molecule
 from ase.io import read
-from pymatgen.core import Structure
+from pymatgen.io.ase import AseAtomsAdaptor
 
 from quacc.atoms.slabs import (
-    flip_atoms,
-    get_surface_energy,
+    flip_structure,
     make_adsorbate_structures,
     make_slabs_from_bulk,
 )
@@ -27,13 +26,13 @@ def atoms_mag():
     return read(FILE_DIR / ".." / "calculators" / "vasp" / "OUTCAR_mag.gz")
 
 
-def test_flip_atoms():
+def test_flip_structure():
     atoms = read(FILE_DIR / "ZnTe.cif.gz")
     atoms.info["test"] = "hi"
     atoms.set_initial_magnetic_moments(
         [2.0 if atom.symbol == "Zn" else 1.0 for atom in atoms]
     )
-    new_atoms = flip_atoms(atoms)
+    new_atoms = flip_structure(AseAtomsAdaptor.get_structure(atoms)).to_ase_atoms()
     assert (
         np.unique(np.round(atoms.get_all_distances(mic=True), 4)).tolist()
         == np.unique(np.round(new_atoms.get_all_distances(mic=True), 4)).tolist()
@@ -43,9 +42,6 @@ def test_flip_atoms():
     assert np.all(new_atoms.get_initial_magnetic_moments()[Zn_idx] == 2.0)
     assert np.all(new_atoms.get_initial_magnetic_moments()[Te_idx] == 1.0)
     assert new_atoms.info.get("test", None) == "hi"
-
-    flipped_structure = flip_atoms(atoms, return_struct=True)
-    assert isinstance(flipped_structure, Structure)
 
 
 def test_make_slabs_from_bulk(atoms_mag):
@@ -220,15 +216,6 @@ def test_make_adsorbate_structures_tags():
     assert new_atoms[0].get_tags().tolist() == [0] * len(atoms) + [1, 1]
 
 
-def test_get_surface_energy():
-    atoms = bulk("Cu")
-    slab = fcc100("Cu", size=(2, 2, 2))
-    bulk_energy = -1.0
-    slab_energy = -20.0
-    cleave_energy = get_surface_energy(atoms, slab, bulk_energy, slab_energy)
-    assert cleave_energy == -0.23020081184152974
-
-
 def test_errors():
     h2o = molecule("H2O")
     atoms = fcc100("Cu", size=(2, 2, 2))
@@ -253,7 +240,7 @@ def test_errors():
         make_adsorbate_structures(atoms, h2o, allowed_surface_indices=[100])
 
 
-def test_flip_atoms_oblique_cell():
+def test_flip_structure_oblique_cell():
     atoms = Atoms(
         "HHeLi",
         cell=[[4.0, 0.0, 1.0], [1.5, 4.0, 0.5], [0.0, 0.0, 12.0]],
@@ -261,7 +248,7 @@ def test_flip_atoms_oblique_cell():
         pbc=True,
     )
 
-    flipped = flip_atoms(atoms)
+    flipped = flip_structure(AseAtomsAdaptor.get_structure(atoms)).to_ase_atoms()
 
     assert flipped.get_all_distances(mic=True) == pytest.approx(
         atoms.get_all_distances(mic=True)
