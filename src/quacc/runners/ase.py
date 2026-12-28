@@ -75,6 +75,8 @@ class Runner(BaseRunner[AtomsT]):
             The Atoms object to run calculations on. A list[Atoms] is used for NEB.
         calculator
             The instantiated ASE calculator object to attach to the Atoms object.
+            For NEB, [quacc.runners.ase.Runner.run_neb][] gives each image its own
+            copy unless the images are allowed to share it.
         copy_files
             Files to copy (and decompress) from source to the runtime directory.
 
@@ -86,7 +88,7 @@ class Runner(BaseRunner[AtomsT]):
             self.atoms = [image.copy() for image in atoms]  # ty: ignore[invalid-assignment]
             self.copy_files = copy_files
             for image in self.atoms:
-                image.calc = deepcopy(calculator)
+                image.calc = calculator
         else:
             self.atoms = atoms.copy()
             self.atoms.calc = calculator
@@ -448,7 +450,11 @@ class Runner(BaseRunner[AtomsT]):
             Dictionary of kwargs for the optimizer. Takes all valid kwargs for ASE
             Optimizer classes.
         neb_kwargs
-            Dictionary of kwargs for the NEB class.
+            Dictionary of kwargs for the NEB class. By default, each image gets
+            its own copy of the calculator and its own `image_<N>` directory. With
+            `allow_shared_calculator=True`, every image uses the calculator itself
+            (e.g. so that a machine-learned potential is only loaded once), which
+            runs in the NEB directory like the calculator of any other job.
         run_kwargs
             Dictionary of kwargs for the `run()` method of the optimizer.
 
@@ -471,9 +477,19 @@ class Runner(BaseRunner[AtomsT]):
         run_kwargs = run_kwargs or {}
         neb_kwargs = neb_kwargs or {}
         traj_filename = "opt.traj"
+        shared_calc_atoms = (
+            images[0] if neb_kwargs.get("allow_shared_calculator", False) else None
+        )
+
+        # Give each image its own copy of the calculator unless they share it
+        if shared_calc_atoms is None:
+            for image in images:
+                image.calc = deepcopy(image.calc)
 
         # Create a parent temporary directory for the NEB run
-        neb_tmpdir, neb_results_dir = calc_setup(None, copy_files=self.copy_files)
+        neb_tmpdir, neb_results_dir = calc_setup(
+            shared_calc_atoms, copy_files=self.copy_files
+        )
 
         # Adjust optimizer_kwargs to use the parent directory
         optimizer_kwargs = recursive_dict_merge(
@@ -495,10 +511,11 @@ class Runner(BaseRunner[AtomsT]):
         neb = NEB(images, **neb_kwargs)
 
         # Perform staging operations
-        for i, image in enumerate(images):
-            image_tmpdir = neb_tmpdir / f"image_{i}"
-            image_tmpdir.mkdir()
-            image.calc.directory = image_tmpdir
+        if shared_calc_atoms is None:
+            for i, image in enumerate(images):
+                image_tmpdir = neb_tmpdir / f"image_{i}"
+                image_tmpdir.mkdir()
+                image.calc.directory = image_tmpdir
 
         # Define the Trajectory object
         traj_file = neb_tmpdir / traj_filename
@@ -516,7 +533,7 @@ class Runner(BaseRunner[AtomsT]):
                 terminate(neb_tmpdir, exception)
             raise
 
-        calc_cleanup(None, neb_tmpdir, neb_results_dir)
+        calc_cleanup(shared_calc_atoms, neb_tmpdir, neb_results_dir)
         traj.filename = zpath(str(neb_results_dir / traj_filename))
         dyn.trajectory = traj
 
