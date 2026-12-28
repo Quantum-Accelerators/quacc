@@ -1,0 +1,5 @@
+# pyGSM is not on PyPI, and its package metadata requires xtb (which does not
+# build), so CI installs it from GitHub with --no-deps (see tests.yaml) and its
+# runtime dependencies from this file.
+networkx==3.7
+six==1.17.0
