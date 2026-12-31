@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from functools import partial
 from importlib import util
 from pathlib import Path
 
 import numpy as np
 import pytest
+from ase import Atoms
 from ase.build import bulk, molecule
 from monty.shutil import copy_r
 
@@ -1813,6 +1815,27 @@ def test_mof_off(patch_metallic_taskdoc):
 def test_mof_off_bad_dispersion():
     with pytest.raises(KeyError):
         mof_off_static_job(bulk("Al"), level="PBE", dispersion="D3")
+
+
+@pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
+@pytest.mark.parametrize(
+    "static_job",
+    [
+        partial(matpes_static_job, level="PBE"),
+        partial(mof_off_static_job, level="PBE"),
+        mp_aloe_static_job,
+    ],
+)
+def test_frozen_pmg_input_set_magmoms(patch_metallic_taskdoc, static_job):
+    # pymatgen-core >= 2026.12.15 starts Nd and Tb at 3 and 6 muB in both sets
+    atoms = Atoms(
+        "NdTbFeO",
+        positions=[(2.5 * i, 0, 0) for i in range(4)],
+        cell=[10] * 3,
+        pbc=True,
+    )
+    output = static_job(atoms, ncore=None)
+    assert output["parameters"]["magmom"] == [0.6, 0.6, 5, 0.6]
 
 
 @pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")

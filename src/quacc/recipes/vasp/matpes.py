@@ -87,12 +87,10 @@ def matpes_static_job(
         Dictionary of results from [quacc.schemas.vasp.VaspSummarize.run][].
         See the type-hint for the data structure.
     """
-    from atomate2.vasp.jobs.matpes import MatPesGGAStaticMaker
+    from quacc.calculators.vasp.pmg_input_sets import MatPESStaticSet
 
-    maker = MatPesGGAStaticMaker()
-    maker.input_set_generator.auto_ispin = auto_ispin
-    calc_defaults = MPtoASEConverter(atoms=atoms, prev_dir=prev_dir).convert_maker(
-        maker
+    calc_defaults = MPtoASEConverter(atoms=atoms, prev_dir=prev_dir).convert_input_set(
+        MatPESStaticSet(auto_ispin=auto_ispin)
     )
 
     # Set the user-defined KSPACING

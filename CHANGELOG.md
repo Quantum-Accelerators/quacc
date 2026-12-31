@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project generally adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- The MatPES, FastPES, MOF-off and MP-ALOE recipes read their Pymatgen input set settings from copies of Pymatgen's YAML files bundled with quacc (from pymatgen-core v2026.10.31), so later edits to those files in Pymatgen no longer change their inputs. This undoes pymatgen-core 2026.12.3 and 2026.12.15 starting Pr, Nd, Pm, Sm and Tb at 2-6 muB instead of 0.6 muB in these recipes
+
 ## [1.16.0]
 
 ### Changed

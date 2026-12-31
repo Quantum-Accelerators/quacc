@@ -26,8 +26,8 @@ def mp_aloe_static_job(
     """
     Run a static calculation with MP-ALOE settings.
 
-    The recipe uses the pymatgen MP24 relaxation settings with a plane-wave
-    cutoff of 680 eV and ``KSPACING = 0.2``.
+    The recipe uses the pymatgen MP24 relaxation settings (as of pymatgen-core
+    v2026.10.31) with a plane-wave cutoff of 680 eV and ``KSPACING = 0.2``.
 
     Parameters
     ----------
@@ -47,7 +47,7 @@ def mp_aloe_static_job(
     VaspSchema
         Dictionary of results from [quacc.schemas.vasp.VaspSummarize.run][].
     """
-    from pymatgen.io.vasp.sets import MP24RelaxSet
+    from quacc.calculators.vasp.pmg_input_sets import MP24RelaxSet
 
     calc_defaults = MPtoASEConverter(atoms=atoms, prev_dir=prev_dir).convert_input_set(
         MP24RelaxSet()
