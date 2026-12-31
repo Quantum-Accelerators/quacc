@@ -21,6 +21,7 @@ def mp_aloe_static_job(
     atoms: Atoms,
     prev_dir: SourceDirectory | None = None,
     additional_fields: dict[str, Any] | None = None,
+    write_large_files: bool = True,
     **calc_kwargs: Any,
 ) -> VaspSchema:
     """
@@ -37,6 +38,10 @@ def mp_aloe_static_job(
         A previous directory for a prior step in the workflow.
     additional_fields
         Additional fields to add to the results dictionary.
+    write_large_files
+        Whether to write out large output files. If False, LAECHG, LCHARG, LELF,
+        LVTOT, and LWAVE are set to False so that the AECCAR*, CHG, CHGCAR,
+        ELFCAR, LOCPOT, TAUCAR, and WAVECAR files are not written.
     **calc_kwargs
         Custom kwargs for the Vasp calculator. Set a value to ``None`` to
         remove a pre-existing key entirely. User values take precedence over
@@ -53,6 +58,14 @@ def mp_aloe_static_job(
         MP24RelaxSet()
     )
     calc_defaults |= {"kspacing": 0.2, "nsw": 0, "incar_copilot_mode": "critical"}
+    if not write_large_files:
+        calc_defaults |= {
+            "laechg": False,
+            "lcharg": False,
+            "lelf": False,
+            "lvtot": False,
+            "lwave": False,
+        }
 
     return run_and_summarize(
         atoms,

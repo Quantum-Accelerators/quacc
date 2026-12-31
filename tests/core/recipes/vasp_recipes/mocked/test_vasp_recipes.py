@@ -120,6 +120,12 @@ def test_mp_aloe_static_job(patch_metallic_taskdoc):
     }
 
 
+def test_mp_aloe_static_job_no_large_files(patch_metallic_taskdoc):
+    output = mp_aloe_static_job(bulk("Al"), write_large_files=False, ncore=None)
+    for key in ("laechg", "lcharg", "lelf", "lvtot", "lwave"):
+        assert output["parameters"][key] is False
+
+
 def test_static_job(patch_metallic_taskdoc):
     atoms = bulk("Al")
 
@@ -1300,7 +1306,8 @@ def test_matpes(patch_metallic_taskdoc):
         level="pbe",
         ncore=None,
         use_improvements=True,
-        write_extra_files=True,
+        lelf=True,
+        nedos=3001,
     )
     output["parameters"].pop("ncore")
     assert output["parameters"] == {
@@ -1342,7 +1349,8 @@ def test_matpes(patch_metallic_taskdoc):
         level="pbe",
         ncore=None,
         use_improvements=True,
-        write_extra_files=True,
+        lelf=True,
+        nedos=3001,
     )
     output["parameters"].pop("ncore")
     assert output["parameters"] == {
@@ -1440,7 +1448,8 @@ def test_matpes(patch_metallic_taskdoc):
         level="r2scan",
         ncore=None,
         use_improvements=True,
-        write_extra_files=True,
+        lelf=True,
+        nedos=3001,
     )
     output["parameters"].pop("ncore")
     assert output["parameters"] == {
@@ -1482,7 +1491,8 @@ def test_matpes(patch_metallic_taskdoc):
         level="hse06",
         ncore=None,
         use_improvements=True,
-        write_extra_files=True,
+        lelf=True,
+        nedos=3001,
     )
     output["parameters"].pop("ncore")
     assert output["parameters"] == {
@@ -1663,6 +1673,31 @@ def test_matpes_static_flow(tmp_path, patch_metallic_taskdoc):
 
 
 @pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
+def test_matpes_static_job_no_large_files(patch_metallic_taskdoc):
+    output = matpes_static_job(
+        bulk("Al"), level="pbe", write_large_files=False, ncore=None
+    )
+    for key in ("laechg", "lcharg", "lelf", "lvtot", "lwave"):
+        assert output["parameters"][key] is False
+
+
+@pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
+def test_matpes_static_flow_no_large_files(tmp_path, patch_metallic_taskdoc):
+    with change_settings({"CREATE_UNIQUE_DIR": False, "RESULTS_DIR": tmp_path}):
+        copy_r(MOCKED_DIR / "metallic", tmp_path)
+        output = matpes_static_flow(
+            bulk("Al"),
+            job_params={
+                "all": {"ncore": None, "kspacing": 0.4, "write_large_files": False}
+            },
+        )
+    assert output["pbe"]["parameters"]["lwave"] is True
+    assert output["pbe"]["parameters"]["lcharg"] is False
+    assert output["r2scan"]["parameters"]["lwave"] is False
+    assert output["r2scan"]["parameters"]["lcharg"] is False
+
+
+@pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
 def test_mof_off(patch_metallic_taskdoc):
     output = mof_off_static_job(bulk("Al"), level="pbe", ncore=None)
     output["parameters"].pop("ncore")
@@ -1840,6 +1875,28 @@ def test_mof_off_static_flow_no_dispersion(tmp_path, patch_metallic_taskdoc):
     assert "ivdw" not in output["pbe"]["parameters"]
     assert output["r2scan"]["parameters"]["xc"] == "r2scan"
     assert "ivdw" not in output["r2scan"]["parameters"]
+
+
+@pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
+def test_mof_off_static_job_no_large_files(patch_metallic_taskdoc):
+    output = mof_off_static_job(
+        bulk("Al"), level="pbe", write_large_files=False, ncore=None
+    )
+    for key in ("laechg", "lcharg", "lelf", "lvtot", "lwave"):
+        assert output["parameters"][key] is False
+
+
+@pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
+def test_mof_off_static_flow_no_large_files(tmp_path, patch_metallic_taskdoc):
+    with change_settings({"CREATE_UNIQUE_DIR": False, "RESULTS_DIR": tmp_path}):
+        copy_r(MOCKED_DIR / "metallic", tmp_path)
+        output = mof_off_static_flow(
+            bulk("Al"), job_params={"all": {"ncore": None, "write_large_files": False}}
+        )
+    assert output["pbe"]["parameters"]["lwave"] is True
+    assert output["pbe"]["parameters"]["lcharg"] is False
+    assert output["r2scan"]["parameters"]["lwave"] is False
+    assert output["r2scan"]["parameters"]["lcharg"] is False
 
 
 @pytest.mark.skipif(not has_fairchem_omat, reason="fairchem not installed")

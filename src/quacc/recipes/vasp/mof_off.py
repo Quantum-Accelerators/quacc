@@ -44,6 +44,7 @@ def mof_off_static_job(
     *,
     level: Literal["PBE", "r2SCAN"],
     dispersion: Literal["D3BJ", "D4"] | None = None,
+    write_large_files: bool = True,
     prev_dir: SourceDirectory | None = None,
     **calc_kwargs: Any,
 ) -> VaspSchema:
@@ -58,6 +59,9 @@ def mof_off_static_job(
         The level of theory: "PBE", "r2SCAN"
     dispersion
         Dispersion corrections: None, "D3BJ", "D4"
+    write_large_files
+        Whether to write out large output files. If False, the AECCAR*, CHG,
+        CHGCAR, ELFCAR, LOCPOT, TAUCAR, and WAVECAR files are not written.
     prev_dir
         A previous directory for a prior step in the workflow.
     **calc_kwargs
@@ -76,15 +80,22 @@ def mof_off_static_job(
         "kspacing": 0.4,
         "incar_copilot_mode": "critical",
         "use_improvements": True,
-        "write_extra_files": True,
+        "nedos": 3001,
     }
+    if write_large_files:
+        default_parameters["lelf"] = True
     if dispersion:
         default_parameters |= DISPERSION_PARAMS[dispersion.lower()]
     calc_flags = recursive_dict_merge(default_parameters, calc_kwargs)
 
     # A job cannot call another job under every workflow engine
     return strip_decorator(matpes_static_job)(
-        atoms, level=level, auto_ispin=True, prev_dir=prev_dir, **calc_flags
+        atoms,
+        level=level,
+        auto_ispin=True,
+        write_large_files=write_large_files,
+        prev_dir=prev_dir,
+        **calc_flags,
     )
 
 
@@ -120,10 +131,12 @@ def mof_off_static_flow(
     jobs = build_jobs(
         job_params,
         job_decorators,
+        # The r2SCAN step restarts from this WAVECAR, even if write_large_files=False
         pbe_static_job=partial(
             mof_off_static_job,
             level="PBE",
             dispersion="D3BJ" if use_dispersion else None,
+            lwave=True,
         ),
         r2scan_static_job=partial(
             mof_off_static_job,

@@ -46,7 +46,7 @@ def matpes_static_job(
     level: Literal["PBE", "r2SCAN", "HSE06"],
     kspacing: float | None = 0.22,
     use_improvements: bool = False,
-    write_extra_files: bool = False,
+    write_large_files: bool = True,
     auto_ispin: bool = False,
     prev_dir: SourceDirectory | None = None,
     **calc_kwargs: Any,
@@ -67,8 +67,10 @@ def matpes_static_job(
         Whether to make the following improvements to the VASP settings:
         ALGO = All, EFERMI = MIDGAP, GGA_COMPAT = False, ISEARCH = 1,
         and ENAUG deleted.
-    write_extra_files
-        Whether to write out the following IO files: LELF = True and NEDOS = 3001.
+    write_large_files
+        Whether to write out large output files. If False, LAECHG, LCHARG, LELF,
+        LVTOT, and LWAVE are set to False so that the AECCAR*, CHG, CHGCAR,
+        ELFCAR, LOCPOT, TAUCAR, and WAVECAR files are not written.
     auto_ispin
         If generating input set from a previous calculation, this controls whether
         to disable magnetisation (ISPIN = 1) if the absolute value of all magnetic
@@ -108,10 +110,6 @@ def matpes_static_job(
             "isearch": 1,
         }
 
-    # Write out optional files
-    if write_extra_files:
-        calc_defaults |= {"lelf": True, "nedos": 3001}
-
     # Set the level of theory
     del calc_defaults["gga"]
     if level.lower() == "pbe":
@@ -123,6 +121,15 @@ def matpes_static_job(
         calc_defaults.pop("isearch", None)
     else:
         raise ValueError(f"Unsupported value for {level}")
+
+    if not write_large_files:
+        calc_defaults |= {
+            "laechg": False,
+            "lcharg": False,
+            "lelf": False,
+            "lvtot": False,
+            "lwave": False,
+        }
 
     return run_and_summarize(
         atoms,
@@ -163,7 +170,8 @@ def matpes_static_flow(
     jobs = build_jobs(
         job_params,
         job_decorators,
-        pbe_static_job=partial(matpes_static_job, level="PBE"),
+        # The r2SCAN step restarts from this WAVECAR, even if write_large_files=False
+        pbe_static_job=partial(matpes_static_job, level="PBE", lwave=True),
         r2scan_static_job=partial(matpes_static_job, level="r2SCAN"),
     )
 
