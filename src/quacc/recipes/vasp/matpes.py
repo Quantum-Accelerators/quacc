@@ -70,9 +70,7 @@ def matpes_static_job(
     write_large_files
         Whether to write out large output files. If False, LAECHG, LCHARG, LELF,
         LVTOT, and LWAVE are set to False so that the AECCAR*, CHG, CHGCAR,
-        ELFCAR, LOCPOT, TAUCAR, and WAVECAR files are not written. The PBE step of
-        [quacc.recipes.vasp.matpes.matpes_static_flow][] still writes the
-        WAVECAR that the r2SCAN step restarts from.
+        ELFCAR, LOCPOT, TAUCAR, and WAVECAR files are not written.
     auto_ispin
         If generating input set from a previous calculation, this controls whether
         to disable magnetisation (ISPIN = 1) if the absolute value of all magnetic
