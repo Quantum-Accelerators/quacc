@@ -133,7 +133,7 @@ def grid_prepare_repr(patterns: dict[str, Any], nblocks: int) -> list:
     """
     this_block = nblocks if nblocks > 0 else len(patterns)
     repr_to_do = [rep for rep in patterns if not patterns[rep]["done"]]
-    return np.array_split(repr_to_do, np.ceil(len(repr_to_do) / this_block))
+    return np.array_split(repr_to_do, int(np.ceil(len(repr_to_do) / this_block)))
 
 
 def espresso_prepare_dir(outdir: str | Path, binary: str = "pw") -> dict[str, Any]:
