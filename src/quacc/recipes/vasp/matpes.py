@@ -65,8 +65,7 @@ def matpes_static_job(
         paper. This is likely too expensive in many cases.
     use_improvements
         Whether to make the following improvements to the VASP settings:
-        ALGO = All, EFERMI = MIDGAP, GGA_COMPAT = False, ISEARCH = 1,
-        and ENAUG deleted.
+        ALGO = All, EFERMI = MIDGAP, GGA_COMPAT = False, and ISEARCH = 1.
     write_large_files
         Whether to write out large output files. If False, LAECHG, LCHARG, LELF,
         LVTOT, and LWAVE are set to False so that the AECCAR*, CHG, CHGCAR,
@@ -105,7 +104,6 @@ def matpes_static_job(
         calc_defaults |= {
             "algo": "all",
             "efermi": "midgap",
-            "enaug": None,
             "gga_compat": False,
             "isearch": 1,
         }
