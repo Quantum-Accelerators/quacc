@@ -61,9 +61,7 @@ def mof_off_static_job(
         Dispersion corrections: None, "D3BJ", "D4"
     write_large_files
         Whether to write out large output files. If False, the AECCAR*, CHG,
-        CHGCAR, ELFCAR, LOCPOT, TAUCAR, and WAVECAR files are not written. The
-        PBE step of [quacc.recipes.vasp.mof_off.mof_off_static_flow][] still
-        writes the WAVECAR that the r2SCAN step restarts from.
+        CHGCAR, ELFCAR, LOCPOT, TAUCAR, and WAVECAR files are not written.
     prev_dir
         A previous directory for a prior step in the workflow.
     **calc_kwargs
