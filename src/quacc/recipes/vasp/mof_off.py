@@ -82,8 +82,10 @@ def mof_off_static_job(
         "kspacing": 0.4,
         "incar_copilot_mode": "critical",
         "use_improvements": True,
-        "write_extra_files": True,
+        "nedos": 3001,
     }
+    if write_large_files:
+        default_parameters["lelf"] = True
     if dispersion:
         default_parameters |= DISPERSION_PARAMS[dispersion.lower()]
     calc_flags = recursive_dict_merge(default_parameters, calc_kwargs)

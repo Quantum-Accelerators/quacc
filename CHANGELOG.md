@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - A `write_large_files` option for `matpes_static_job`, `mof_off_static_job`, and `mp_aloe_static_job`. Set it to `False` to skip writing the AECCAR*, CHG, CHGCAR, ELFCAR, LOCPOT, TAUCAR, and WAVECAR files. In `matpes_static_flow` and `mof_off_static_flow`, pass it with `job_params={"all": {"write_large_files": False}}`. The PBE step of those flows still writes the WAVECAR that the r2SCAN step restarts from
 
+### Removed
+
+- Removed the `write_extra_files` keyword argument from `matpes_static_job`. Pass `lelf=True, nedos=3001` instead. `mof_off_static_job` still sets both by default
+
 ## [1.16.0]
 
 ### Changed

@@ -1306,7 +1306,8 @@ def test_matpes(patch_metallic_taskdoc):
         level="pbe",
         ncore=None,
         use_improvements=True,
-        write_extra_files=True,
+        lelf=True,
+        nedos=3001,
     )
     output["parameters"].pop("ncore")
     assert output["parameters"] == {
@@ -1348,7 +1349,8 @@ def test_matpes(patch_metallic_taskdoc):
         level="pbe",
         ncore=None,
         use_improvements=True,
-        write_extra_files=True,
+        lelf=True,
+        nedos=3001,
     )
     output["parameters"].pop("ncore")
     assert output["parameters"] == {
@@ -1446,7 +1448,8 @@ def test_matpes(patch_metallic_taskdoc):
         level="r2scan",
         ncore=None,
         use_improvements=True,
-        write_extra_files=True,
+        lelf=True,
+        nedos=3001,
     )
     output["parameters"].pop("ncore")
     assert output["parameters"] == {
@@ -1488,7 +1491,8 @@ def test_matpes(patch_metallic_taskdoc):
         level="hse06",
         ncore=None,
         use_improvements=True,
-        write_extra_files=True,
+        lelf=True,
+        nedos=3001,
     )
     output["parameters"].pop("ncore")
     assert output["parameters"] == {
@@ -1671,11 +1675,7 @@ def test_matpes_static_flow(tmp_path, patch_metallic_taskdoc):
 @pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
 def test_matpes_static_job_no_large_files(patch_metallic_taskdoc):
     output = matpes_static_job(
-        bulk("Al"),
-        level="pbe",
-        write_extra_files=True,
-        write_large_files=False,
-        ncore=None,
+        bulk("Al"), level="pbe", write_large_files=False, ncore=None
     )
     for key in ("laechg", "lcharg", "lelf", "lvtot", "lwave"):
         assert output["parameters"][key] is False

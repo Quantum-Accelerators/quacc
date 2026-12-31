@@ -46,7 +46,6 @@ def matpes_static_job(
     level: Literal["PBE", "r2SCAN", "HSE06"],
     kspacing: float | None = 0.22,
     use_improvements: bool = False,
-    write_extra_files: bool = False,
     write_large_files: bool = True,
     auto_ispin: bool = False,
     prev_dir: SourceDirectory | None = None,
@@ -68,13 +67,10 @@ def matpes_static_job(
         Whether to make the following improvements to the VASP settings:
         ALGO = All, EFERMI = MIDGAP, GGA_COMPAT = False, ISEARCH = 1,
         and ENAUG deleted.
-    write_extra_files
-        Whether to write out the following IO files: LELF = True and NEDOS = 3001.
     write_large_files
         Whether to write out large output files. If False, LAECHG, LCHARG, LELF,
         LVTOT, and LWAVE are set to False so that the AECCAR*, CHG, CHGCAR,
-        ELFCAR, LOCPOT, TAUCAR, and WAVECAR files are not written. This takes
-        precedence over `write_extra_files`. The PBE step of
+        ELFCAR, LOCPOT, TAUCAR, and WAVECAR files are not written. The PBE step of
         [quacc.recipes.vasp.matpes.matpes_static_flow][] still writes the
         WAVECAR that the r2SCAN step restarts from.
     auto_ispin
@@ -115,10 +111,6 @@ def matpes_static_job(
             "gga_compat": False,
             "isearch": 1,
         }
-
-    # Write out optional files
-    if write_extra_files:
-        calc_defaults |= {"lelf": True, "nedos": 3001}
 
     # Set the level of theory
     del calc_defaults["gga"]
