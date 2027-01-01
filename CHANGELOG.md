@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
+- `quacc.recipes.vasp.umof.umof_static_job` for uMOF-compatible static calculations. It runs `matpes_static_job` with the MatPES YAML files from pymatgen before [materialsproject/pymatgen#3916](https://github.com/materialsproject/pymatgen/pull/3916): the earlier PAW potentials for Ba, Dy, Er, Ho, Nd, Pm, Pr, Sm, Tb, Tm, Xe, and Yb, a starting MAGMOM of 0.6 for Pr, Nd, Pm, Sm, and Tb without an oxidation state, and ENAUG = 1360
 - A `write_large_files` option for `matpes_static_job`, `mof_off_static_job`, and `mp_aloe_static_job`. Set it to `False` to skip writing the AECCAR*, CHG, CHGCAR, ELFCAR, LOCPOT, TAUCAR, and WAVECAR files. In `matpes_static_flow` and `mof_off_static_flow`, pass it with `job_params={"all": {"write_large_files": False}}`. The PBE step of those flows still writes the WAVECAR that the r2SCAN step restarts from
 
 ### Removed

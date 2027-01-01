@@ -76,6 +76,7 @@ changelog = "https://github.com/Quantum-Accelerators/quacc/blob/main/CHANGELOG.m
 quacc = ["py.typed"]
 "quacc.calculators.vasp.presets" = ["*.yaml"]
 "quacc.calculators.espresso.presets" = ["*.yaml"]
+"quacc.recipes.vasp" = ["_umof/*.yaml"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
