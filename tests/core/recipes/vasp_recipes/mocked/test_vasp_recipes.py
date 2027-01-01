@@ -1983,18 +1983,14 @@ def test_fairchem_omc(patch_metallic_taskdoc):
 
 
 @pytest.mark.parametrize(
-    ("recipe", "name", "kpts"),
-    [
-        ("odac23_static_job", "ODAC23 Static", (1, 1, 1)),
-        ("odac25_static_job", "ODAC25 Static", (11, 11, 11)),
-    ],
+    ("use_odac25_kpts", "kpts"), [(False, (1, 1, 1)), (True, (11, 11, 11))]
 )
-def test_fairchem_odac(patch_nonmetallic_taskdoc, recipe, name, kpts):
-    from quacc.recipes.vasp import fairchem
+def test_fairchem_odac(patch_nonmetallic_taskdoc, use_odac25_kpts, kpts):
+    from quacc.recipes.vasp.fairchem import odac_static_job
 
     atoms = bulk("Si")
-    output = getattr(fairchem, recipe)(atoms)
-    assert output["name"] == name
+    output = odac_static_job(atoms, use_odac25_kpts=use_odac25_kpts)
+    assert output["name"] == "ODAC Static"
     output["parameters"].pop("ncore")
     assert output["parameters"] == {
         "kpts": kpts,
@@ -2031,11 +2027,13 @@ def test_fairchem_odac(patch_nonmetallic_taskdoc, recipe, name, kpts):
 
 
 def test_fairchem_odac25_kpts_override(patch_nonmetallic_taskdoc):
-    from quacc.recipes.vasp.fairchem import odac25_static_job
+    from quacc.recipes.vasp.fairchem import odac_static_job
 
     atoms = bulk("Si", cubic=True).repeat((2, 3, 10))
-    assert odac25_static_job(atoms)["parameters"]["kpts"] == (4, 3, 1)
-    assert odac25_static_job(atoms, kpts=(2, 2, 2))["parameters"]["kpts"] == (2, 2, 2)
+    output = odac_static_job(atoms, use_odac25_kpts=True)
+    assert output["parameters"]["kpts"] == (4, 3, 1)
+    output = odac_static_job(atoms, use_odac25_kpts=True, kpts=(2, 2, 2))
+    assert output["parameters"]["kpts"] == (2, 2, 2)
 
 
 @pytest.mark.skipif(not has_fairchem_oc, reason="fairchem not installed")
