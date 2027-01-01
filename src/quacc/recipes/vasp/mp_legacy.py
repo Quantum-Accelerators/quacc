@@ -6,7 +6,8 @@ This module contains two families of recipes:
 - The PBE(+U) recipes (`mp_gga_*` and `mp_relax_set_job`), which use pymatgen's
   `MPRelaxSet` and `MPStaticSet` and the `PBE_MP` PAW potentials that VASP
   distributes for reproducing Materials Project data, which are expected in
-  `potpaw_PBE.MP` within your `VASP_PP_PATH`.
+  `potpaw_PBE.MP` within your `VASP_PP_PATH`. `mp_relax_set_original_job` instead
+  uses the original PBE PAW potentials, expected in `potpaw_PBE.original`.
 
 - The r2SCAN recipes (`mp_prerelax_job`, `mp_metagga_*`), which use pymatgen's
   `MPScanRelaxSet` and `MPScanStaticSet` and the PBE.54 PAW potentials, which are
@@ -31,8 +32,8 @@ from quacc.wflow_tools.customizers import build_jobs
 has_atomate2 = bool(find_spec("atomate2"))
 
 # The POTCARs used for the GGA(+U) data in the Materials Project (`potpaw_PBE.MP`).
-# It is set after the input set is made, so that versions of pymatgen whose
-# `MPRelaxSet` still uses "PBE" do not warn about overriding the POTCAR functional.
+# POTCAR functionals are set after the input set is made, so that pymatgen does not
+# warn about overriding them in versions where `MPRelaxSet` defaults to another one.
 MP_GGA_POTCAR_FUNCTIONAL = cast("UserPotcarFunctional", "PBE_MP")
 
 if TYPE_CHECKING:
@@ -312,9 +313,10 @@ def mp_relax_set_job(
 ) -> VaspSchema:
     """
     Run a static calculation with the original pymatgen `MPRelaxSet` VASP settings,
-    compatible with the MPtrj, WBM, sAlex, and MatterSim datasets. As in the
-    Materials Project relaxation workflows, Gamma-centered k-point grids are used,
-    along with the `PBE_MP` PAW potentials (`potpaw_PBE.MP`).
+    compatible with the MPtrj dataset. As in the Materials Project relaxation
+    workflows, Gamma-centered k-point grids are used, along with the `PBE_MP` PAW
+    potentials (`potpaw_PBE.MP`). For the WBM, sAlex, and MatterSim datasets, see
+    [quacc.recipes.vasp.mp_legacy.mp_relax_set_original_job][].
 
     Parameters
     ----------
@@ -334,18 +336,53 @@ def mp_relax_set_job(
     VaspSchema
         Dictionary of results from [quacc.schemas.vasp.VaspSummarize.run][].
     """
-    # Materials Project relaxations (atomate and atomate2) use Gamma-centered grids
-    input_set = MPRelaxSet(force_gamma=True)
-    input_set.user_potcar_functional = MP_GGA_POTCAR_FUNCTIONAL
-    calc_defaults = MPtoASEConverter(atoms=atoms).convert_input_set(input_set)
-    calc_defaults |= {"nsw": 0, "incar_copilot_mode": "critical"}
-
-    return run_and_summarize(
+    return _run_mp_relax_set_static(
         atoms,
-        calc_defaults=calc_defaults,
-        calc_swaps=calc_kwargs,
-        additional_fields={"name": "MP RelaxSet Static"} | (additional_fields or {}),
-        copy_files=copy_files,
+        MP_GGA_POTCAR_FUNCTIONAL,
+        {"name": "MP RelaxSet Static"} | (additional_fields or {}),
+        copy_files,
+        calc_kwargs,
+    )
+
+
+@job
+def mp_relax_set_original_job(
+    atoms: Atoms,
+    copy_files: CopyFiles | None = None,
+    additional_fields: dict[str, Any] | None = None,
+    **calc_kwargs: Any,
+) -> VaspSchema:
+    """
+    Run a static calculation with the original pymatgen `MPRelaxSet` VASP settings
+    and the original PBE PAW potentials (`potpaw_PBE.original`), compatible with
+    the WBM, sAlex, and MatterSim datasets. As in the Materials Project relaxation
+    workflows, Gamma-centered k-point grids are used. For the MPtrj dataset, see
+    [quacc.recipes.vasp.mp_legacy.mp_relax_set_job][].
+
+    Parameters
+    ----------
+    atoms
+        Atoms object.
+    copy_files
+        Files to copy (and decompress) from source to the runtime directory.
+    additional_fields
+        Additional fields to add to the results dictionary.
+    **calc_kwargs
+        Custom kwargs for the Vasp calculator. Set a value to `None` to remove a
+        pre-existing key entirely. All ASE Vasp calculator keyword arguments are
+        supported.
+
+    Returns
+    -------
+    VaspSchema
+        Dictionary of results from [quacc.schemas.vasp.VaspSummarize.run][].
+    """
+    return _run_mp_relax_set_static(
+        atoms,
+        "PBE",
+        {"name": "MP RelaxSet Original Static"} | (additional_fields or {}),
+        copy_files,
+        calc_kwargs,
     )
 
 
@@ -482,3 +519,46 @@ def mp_metagga_relax_flow(
         "relax": relax_results,
         "static": static_results,
     }
+
+
+def _run_mp_relax_set_static(
+    atoms: Atoms,
+    potcar_functional: UserPotcarFunctional,
+    additional_fields: dict[str, Any],
+    copy_files: CopyFiles | None,
+    calc_kwargs: dict[str, Any],
+) -> VaspSchema:
+    """
+    Run a static calculation with the `MPRelaxSet` VASP settings.
+
+    Parameters
+    ----------
+    atoms
+        Atoms object.
+    potcar_functional
+        The pymatgen POTCAR functional, e.g. "PBE_MP" for `potpaw_PBE.MP`.
+    additional_fields
+        Additional fields to add to the results dictionary.
+    copy_files
+        Files to copy (and decompress) from source to the runtime directory.
+    calc_kwargs
+        Custom kwargs for the Vasp calculator.
+
+    Returns
+    -------
+    VaspSchema
+        Dictionary of results from [quacc.schemas.vasp.VaspSummarize.run][].
+    """
+    # Materials Project relaxations (atomate and atomate2) use Gamma-centered grids
+    input_set = MPRelaxSet(force_gamma=True)
+    input_set.user_potcar_functional = potcar_functional
+    calc_defaults = MPtoASEConverter(atoms=atoms).convert_input_set(input_set)
+    calc_defaults |= {"nsw": 0, "incar_copilot_mode": "critical"}
+
+    return run_and_summarize(
+        atoms,
+        calc_defaults=calc_defaults,
+        calc_swaps=calc_kwargs,
+        additional_fields=additional_fields,
+        copy_files=copy_files,
+    )

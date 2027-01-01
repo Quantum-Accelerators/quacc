@@ -9,10 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Added
 
 - A `write_large_files` option for `matpes_static_job`, `mof_off_static_job`, and `mp_aloe_static_job`. Set it to `False` to skip writing the AECCAR*, CHG, CHGCAR, ELFCAR, LOCPOT, TAUCAR, and WAVECAR files. In `matpes_static_flow` and `mof_off_static_flow`, pass it with `job_params={"all": {"write_large_files": False}}`. The PBE step of those flows still writes the WAVECAR that the r2SCAN step restarts from
+- `mp_relax_set_original_job`, which uses the settings of `mp_relax_set_job` with the original PBE POTCARs (`potpaw_PBE.original`), for data compatible with the WBM, sAlex, and MatterSim datasets
 
 ### Changed
 
-- The legacy Materials Project GGA(+U) jobs (`mp_gga_relax_job`, `mp_gga_static_job`, and `mp_relax_set_job`) now use the `PBE_MP` POTCAR functional, the POTCARs of the Materials Project GGA(+U) data, whatever the `pymatgen-core` version. They look for the POTCARs in `potpaw_PBE.MP` within your `VASP_PP_PATH` instead of `potpaw_PBE.original`. To use other POTCARs, pass `pp_version`, e.g. `pp_version="54"`. The legacy r2SCAN jobs still use `PBE_54`
+- The legacy Materials Project GGA(+U) jobs (`mp_gga_relax_job`, `mp_gga_static_job`, and `mp_relax_set_job`) now use the `PBE_MP` POTCAR functional, the POTCARs of the Materials Project GGA(+U) data, whatever the `pymatgen-core` version. They look for the POTCARs in `potpaw_PBE.MP` within your `VASP_PP_PATH` instead of `potpaw_PBE.original`. `mp_relax_set_job` is now for the MPtrj dataset; use `mp_relax_set_original_job` for WBM, sAlex, and MatterSim. The legacy r2SCAN jobs still use `PBE_54`
 
 ### Removed
 
