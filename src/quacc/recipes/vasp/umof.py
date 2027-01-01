@@ -15,14 +15,12 @@ pymatgen 2024.11.13, the last release before that change, which are bundled with
 from __future__ import annotations
 
 from importlib.util import find_spec
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from monty.dev import requires
-from monty.serialization import loadfn
 
 from quacc import job
-from quacc.calculators.vasp import pymatgen_yamls
+from quacc.calculators.vasp.io import load_pymatgen_yaml
 from quacc.calculators.vasp.params import MPtoASEConverter
 from quacc.recipes.vasp.matpes import matpes_static_job
 from quacc.utils.dicts import recursive_dict_merge
@@ -76,7 +74,7 @@ def umof_static_job(
     from pymatgen.io.vasp.sets import MatPESStaticSet
 
     class Pre3916MatPESStaticSet(MatPESStaticSet):
-        CONFIG = _load_pymatgen_yaml("MatPESStaticSet", "2024.11.13")
+        CONFIG = load_pymatgen_yaml("MatPESStaticSet", "2024.11.13")
 
     converter = MPtoASEConverter(atoms=atoms, prev_dir=prev_dir)
     old_params = converter.convert_input_set(
@@ -95,29 +93,3 @@ def umof_static_job(
     return strip_decorator(matpes_static_job)(
         atoms, level="r2SCAN", auto_ispin=auto_ispin, prev_dir=prev_dir, **calc_flags
     )
-
-
-def _load_pymatgen_yaml(name: str, version: str) -> dict[str, Any]:
-    """
-    Load a bundled pymatgen YAML file, merged onto its parents from the same
-    pymatgen version.
-
-    Parameters
-    ----------
-    name
-        The name of the YAML file, without the version or extension.
-    version
-        The pymatgen version in the filename.
-
-    Returns
-    -------
-    dict[str, Any]
-        The pymatgen input set configuration.
-    """
-    yaml_dir = Path(pymatgen_yamls.__file__).parent
-    config = loadfn(yaml_dir / f"{name}_{version}.yaml")
-    if "PARENT" in config:
-        config = recursive_dict_merge(
-            _load_pymatgen_yaml(config["PARENT"], version), config
-        )
-    return config
