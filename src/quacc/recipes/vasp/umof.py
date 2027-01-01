@@ -4,7 +4,7 @@ uMOF-compatible VASP static calculation recipe.
 uMOF was generated with the MatPES settings of pymatgen from before
 [materialsproject/pymatgen#3916](https://github.com/materialsproject/pymatgen/pull/3916),
 which changed the default PAW potentials of several elements. This recipe runs
-[quacc.recipes.vasp.matpes.matpes_static_job][] with the MatPES YAML files from
+an r2SCAN [quacc.recipes.vasp.matpes.matpes_static_job][] with the MatPES YAML files from
 pymatgen just before that change (commit e2baa68), which are bundled with quacc.
 
 !!! Important
@@ -31,7 +31,7 @@ has_atomate2 = bool(find_spec("atomate2"))
 UMOF_YAML_DIR = Path(__file__).parent / "_umof"
 
 if TYPE_CHECKING:
-    from typing import Any, Literal
+    from typing import Any
 
     from ase.atoms import Atoms
 
@@ -43,20 +43,17 @@ if TYPE_CHECKING:
 def umof_static_job(
     atoms: Atoms,
     *,
-    level: Literal["PBE", "r2SCAN", "HSE06"],
     auto_ispin: bool = False,
     prev_dir: SourceDirectory | None = None,
     **calc_kwargs: Any,
 ) -> VaspSchema:
     """
-    Function to run a uMOF-compatible static calculation.
+    Function to run a uMOF-compatible r2SCAN static calculation.
 
     Parameters
     ----------
     atoms
         Atoms object
-    level
-        The level of theory: "PBE", "r2SCAN", "HSE06"
     auto_ispin
         If generating input set from a previous calculation, this controls whether
         to disable magnetisation (ISPIN = 1) if the absolute value of all magnetic
@@ -96,7 +93,7 @@ def umof_static_job(
 
     # A job cannot call another job under every workflow engine
     return strip_decorator(matpes_static_job)(
-        atoms, level=level, auto_ispin=auto_ispin, prev_dir=prev_dir, **calc_flags
+        atoms, level="r2SCAN", auto_ispin=auto_ispin, prev_dir=prev_dir, **calc_flags
     )
 
 

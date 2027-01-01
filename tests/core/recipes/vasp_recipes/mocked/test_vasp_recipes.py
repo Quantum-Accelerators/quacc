@@ -1880,18 +1880,17 @@ def test_mof_off_static_flow_no_dispersion(tmp_path, patch_metallic_taskdoc):
 
 @pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
 def test_umof(patch_metallic_taskdoc):
-    output = umof_static_job(bulk("Al"), level="pbe", ncore=None)
-    matpes_output = matpes_static_job(bulk("Al"), level="pbe", ncore=None)
+    output = umof_static_job(bulk("Al"), ncore=None)
+    matpes_output = matpes_static_job(bulk("Al"), level="r2scan", ncore=None)
     assert output["parameters"] == matpes_output["parameters"] | {"enaug": 1360}
 
     atoms = bulk("Al", cubic=True)
     atoms.symbols = ["Ba", "Tb", "Al", "Al"]
-    output = umof_static_job(atoms, level="r2scan", kspacing=0.4, ncore=None)
+    output = umof_static_job(atoms, kspacing=0.4, ncore=None)
     assert output["parameters"]["setups"] == {"Al": "", "Ba": "_sv", "Tb": "_3"}
     assert output["parameters"]["magmom"] == [0.6, 0.6, 0.6, 0.6]
     assert output["parameters"]["enaug"] == 1360
     assert output["parameters"]["kspacing"] == 0.4
-    assert output["parameters"]["xc"] == "r2scan"
 
 
 @pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
