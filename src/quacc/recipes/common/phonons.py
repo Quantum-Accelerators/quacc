@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from importlib.util import find_spec
+from inspect import signature
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -26,7 +27,7 @@ if TYPE_CHECKING:
     from typing import Any
 
     from quacc import Job
-    from quacc.types import PhononSchema
+    from quacc.types import PhononSchema, PhonopyPostprocessKwargs
 
 
 @subflow
@@ -47,6 +48,7 @@ def phonon_subflow(
     t_max: float = 1000,
     phonopy_kwargs: dict[str, Any] | None = None,
     additional_fields: dict[str, Any] | None = None,
+    postprocess_kwargs: PhonopyPostprocessKwargs | None = None,
 ) -> PhononSchema:
     """
     Calculate phonon properties using the Phonopy package.
@@ -81,6 +83,12 @@ def phonon_subflow(
         Additional kwargs to pass to the Phonopy class.
     additional_fields
         Additional fields to add to the output schema.
+    postprocess_kwargs
+        Keyword arguments grouped by Phonopy method (`run_mesh`, `run_total_dos`,
+        or `run_thermal_properties`). For example, `{"run_mesh": {"mesh": [8, 8, 8]},
+        "run_thermal_properties": {"temperatures": [0, 77, 300]}}` sets a custom
+        mesh and temperature grid. Method arguments override the workflow defaults,
+        including `t_min`, `t_max`, and `t_step`.
 
     Returns
     -------
@@ -102,6 +110,23 @@ def phonon_subflow(
         "phonopy_kwargs": phonopy_kwargs,
     }
     phonopy = get_phonopy(displaced_atoms, **get_phonopy_kwargs)
+
+    # Catch misspelled options before submitting the supercell force calculations.
+    if postprocess_kwargs is None:
+        postprocess_kwargs = {}
+    elif not isinstance(postprocess_kwargs, dict):
+        raise TypeError(
+            "postprocess_kwargs must be a dictionary keyed by Phonopy method"
+        )
+    for method, kwargs in postprocess_kwargs.items():
+        if method not in ("run_mesh", "run_total_dos", "run_thermal_properties"):
+            raise ValueError(f"Unsupported Phonopy post-processing method: {method}")
+        if not isinstance(kwargs, dict):
+            raise TypeError(f"Expected a dictionary of keyword arguments for {method}")
+        try:
+            signature(getattr(phonopy, method)).bind(**kwargs)
+        except TypeError as exc:
+            raise TypeError(f"Phonopy.{method}: {exc}") from exc
 
     if non_displaced_atoms:
         non_displaced_atoms_supercell = get_atoms_supercell_by_phonopy(
@@ -134,6 +159,7 @@ def phonon_subflow(
         t_min: float,
         t_max: float,
         additional_fields: dict[str, Any] | None,
+        postprocess_kwargs: PhonopyPostprocessKwargs,
     ) -> PhononSchema:
         phonopy = get_phonopy(displaced_atoms, **get_phonopy_kwargs)
         parameters = force_job_results[-1].get("parameters")
@@ -149,6 +175,9 @@ def phonon_subflow(
             t_step=t_step,
             t_min=t_min,
             t_max=t_max,
+            mesh_kwargs=postprocess_kwargs.get("run_mesh"),
+            total_dos_kwargs=postprocess_kwargs.get("run_total_dos"),
+            thermal_properties_kwargs=postprocess_kwargs.get("run_thermal_properties"),
         )
 
         return summarize_phonopy(
@@ -179,4 +208,5 @@ def phonon_subflow(
         t_min,
         t_max,
         additional_fields,
+        postprocess_kwargs,
     )

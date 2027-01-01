@@ -17,6 +17,7 @@ has_seekpath = bool(find_spec("seekpath"))
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from typing import Any
 
     from numpy.typing import NDArray
 
@@ -45,6 +46,9 @@ class PhonopyRunner(BaseRunner):
         t_step: float = 10,
         t_min: float = 0,
         t_max: float = 1000,
+        mesh_kwargs: dict[str, Any] | None = None,
+        total_dos_kwargs: dict[str, Any] | None = None,
+        thermal_properties_kwargs: dict[str, Any] | None = None,
     ) -> Phonopy:
         """
         Run a phonopy calculation in a temporary directory and
@@ -64,6 +68,15 @@ class PhonopyRunner(BaseRunner):
             Minimum temperature
         t_max
             Maximum temperature
+        mesh_kwargs
+            Keyword arguments for `Phonopy.run_mesh`. Eigenvectors are included
+            unless `with_eigenvectors` is set to False.
+        total_dos_kwargs
+            Keyword arguments for `Phonopy.run_total_dos`.
+        thermal_properties_kwargs
+            Keyword arguments for `Phonopy.run_thermal_properties`. These override
+            `t_min`, `t_max`, and `t_step`. Explicit `temperatures` take precedence
+            over the temperature range.
 
         Returns
         -------
@@ -80,9 +93,13 @@ class PhonopyRunner(BaseRunner):
                 phonon.symmetrize_force_constants()
                 phonon.symmetrize_force_constants_by_space_group()
 
-            phonon.run_mesh(with_eigenvectors=True)
-            phonon.run_total_dos()
-            phonon.run_thermal_properties(t_step=t_step, t_max=t_max, t_min=t_min)
+            mesh_params = {"with_eigenvectors": True} | (mesh_kwargs or {})
+            thermal_params = {"t_step": t_step, "t_max": t_max, "t_min": t_min} | (
+                thermal_properties_kwargs or {}
+            )
+            phonon.run_mesh(**mesh_params)
+            phonon.run_total_dos(**(total_dos_kwargs or {}))
+            phonon.run_thermal_properties(**thermal_params)
             phonon.auto_band_structure(
                 write_yaml=True,
                 filename=Path(self.tmpdir, "phonopy_auto_band_structure.yaml"),
