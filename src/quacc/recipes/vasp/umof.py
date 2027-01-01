@@ -20,10 +20,7 @@ from typing import TYPE_CHECKING
 from monty.dev import requires
 
 from quacc import job
-from quacc.calculators.vasp.io import load_pymatgen_yaml
-from quacc.calculators.vasp.params import MPtoASEConverter
 from quacc.recipes.vasp.matpes import matpes_static_job
-from quacc.utils.dicts import recursive_dict_merge
 from quacc.wflow_tools.customizers import strip_decorator
 
 has_atomate2 = bool(find_spec("atomate2"))
@@ -71,25 +68,12 @@ def umof_static_job(
         Dictionary of results from [quacc.schemas.vasp.VaspSummarize.run][].
         See the type-hint for the data structure.
     """
-    from pymatgen.io.vasp.sets import MatPESStaticSet
-
-    class Pre3916MatPESStaticSet(MatPESStaticSet):
-        CONFIG = load_pymatgen_yaml("MatPESStaticSet", "2024.11.13")
-
-    converter = MPtoASEConverter(atoms=atoms, prev_dir=prev_dir)
-    old_params = converter.convert_input_set(
-        Pre3916MatPESStaticSet(auto_ispin=auto_ispin)
-    )
-    new_params = converter.convert_input_set(MatPESStaticSet(auto_ispin=auto_ispin))
-
-    # Pass on only what the old YAMLs change, so that matpes_static_job still
-    # applies its level-of-theory and other settings on top
-    calc_defaults = {
-        key: value for key, value in old_params.items() if new_params.get(key) != value
-    }
-    calc_flags = recursive_dict_merge(calc_defaults, calc_kwargs)
-
     # A job cannot call another job under every workflow engine
     return strip_decorator(matpes_static_job)(
-        atoms, level="r2SCAN", auto_ispin=auto_ispin, prev_dir=prev_dir, **calc_flags
+        atoms,
+        level="r2SCAN",
+        auto_ispin=auto_ispin,
+        pymatgen_yaml_version="2024.11.13",
+        prev_dir=prev_dir,
+        **calc_kwargs,
     )

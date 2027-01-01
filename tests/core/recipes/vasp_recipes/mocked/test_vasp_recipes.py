@@ -1846,6 +1846,18 @@ def test_mof_off(patch_metallic_taskdoc):
 
 
 @pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
+def test_mof_off_lanthanide_magmom(patch_metallic_taskdoc):
+    atoms = bulk("Al", cubic=True)
+    atoms.symbols = ["Tb", "Al", "Al", "Al"]
+    output = mof_off_static_job(atoms, level="pbe", ncore=None)
+    assert output["parameters"]["setups"] == {"Al": "", "Tb": "_h"}
+    assert output["parameters"]["magmom"] == [0.6, 0.6, 0.6, 0.6]
+
+    output = matpes_static_job(atoms, level="pbe", ncore=None)
+    assert output["parameters"]["magmom"] == [6, 0.6, 0.6, 0.6]
+
+
+@pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
 def test_mof_off_bad_dispersion():
     with pytest.raises(KeyError):
         mof_off_static_job(bulk("Al"), level="PBE", dispersion="D3")

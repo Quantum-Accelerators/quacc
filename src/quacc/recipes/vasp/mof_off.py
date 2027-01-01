@@ -1,5 +1,11 @@
 """
 MOF-off-compatible VASP static calculation recipe.
+
+MOF-off was generated with the MatPES settings of pymatgen-core from before
+[materialsproject/pymatgen-core#334](https://github.com/materialsproject/pymatgen-core/pull/334),
+which changed the starting magnetic moments of Pr, Nd, Pm, Sm, and Tb. These
+recipes use the MatPES YAML files from pymatgen-core 2026.10.31, the last release
+before that change, which are bundled with quacc.
 """
 
 from __future__ import annotations
@@ -81,6 +87,7 @@ def mof_off_static_job(
         "incar_copilot_mode": "critical",
         "use_improvements": True,
         "nedos": 3001,
+        "pymatgen_yaml_version": "2026.10.31",
     }
     if write_large_files:
         default_parameters["lelf"] = True

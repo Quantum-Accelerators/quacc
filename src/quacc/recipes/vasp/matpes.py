@@ -11,11 +11,12 @@ from __future__ import annotations
 
 from functools import partial
 from importlib.util import find_spec
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from monty.dev import requires
 
 from quacc import flow, job
+from quacc.calculators.vasp.io import load_pymatgen_yaml
 from quacc.calculators.vasp.params import MPtoASEConverter
 from quacc.recipes.vasp._base import run_and_summarize
 from quacc.utils.dicts import recursive_dict_merge
@@ -28,6 +29,7 @@ if TYPE_CHECKING:
     from typing import Any, Literal, TypedDict
 
     from ase.atoms import Atoms
+    from atomate2.vasp.sets.base import VaspInputGenerator
 
     from quacc.types import SourceDirectory, VaspSchema
 
@@ -48,6 +50,7 @@ def matpes_static_job(
     use_improvements: bool = False,
     write_large_files: bool = True,
     auto_ispin: bool = False,
+    pymatgen_yaml_version: str | None = None,
     prev_dir: SourceDirectory | None = None,
     **calc_kwargs: Any,
 ) -> VaspSchema:
@@ -74,6 +77,11 @@ def matpes_static_job(
         If generating input set from a previous calculation, this controls whether
         to disable magnetisation (ISPIN = 1) if the absolute value of all magnetic
         moments are less than 0.02.
+    pymatgen_yaml_version
+        The pymatgen version of the MatPES YAML files bundled in
+        `quacc.calculators.vasp.pymatgen_yamls` to use instead of those of the
+        installed pymatgen, e.g. "2024.11.13". If None, the installed ones are
+        used.
     prev_dir
         A previous directory for a prior step in the workflow.
     **calc_kwargs
@@ -89,8 +97,18 @@ def matpes_static_job(
         See the type-hint for the data structure.
     """
     from atomate2.vasp.jobs.matpes import MatPesGGAStaticMaker
+    from pymatgen.io.vasp.sets import MatPESStaticSet
 
-    maker = MatPesGGAStaticMaker()
+    if pymatgen_yaml_version:
+
+        class BundledMatPESStaticSet(MatPESStaticSet):
+            CONFIG = load_pymatgen_yaml("MatPESStaticSet", pymatgen_yaml_version)
+
+        maker = MatPesGGAStaticMaker(
+            input_set_generator=cast("VaspInputGenerator", BundledMatPESStaticSet())
+        )
+    else:
+        maker = MatPesGGAStaticMaker()
     maker.input_set_generator.auto_ispin = auto_ispin
     calc_defaults = MPtoASEConverter(atoms=atoms, prev_dir=prev_dir).convert_maker(
         maker
