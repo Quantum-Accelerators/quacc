@@ -75,7 +75,6 @@ changelog = "https://github.com/Quantum-Accelerators/quacc/blob/main/CHANGELOG.m
 [tool.setuptools.package-data]
 quacc = ["py.typed"]
 "quacc.calculators.vasp.presets" = ["*.yaml"]
-"quacc.calculators.vasp.pymatgen_yamls" = ["*.yaml"]
 "quacc.calculators.espresso.presets" = ["*.yaml"]
 
 [tool.pytest.ini_options]

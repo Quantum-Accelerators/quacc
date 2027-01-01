@@ -21,7 +21,7 @@ from pymatgen.io.vasp.sets import MP24RelaxSet, MPRelaxSet, MPScanRelaxSet
 from quacc import change_settings, get_settings
 from quacc.calculators.vasp import Vasp, presets
 from quacc.calculators.vasp import vasp as vasp_module
-from quacc.calculators.vasp.io import load_pymatgen_yaml, load_vasp_yaml_calc
+from quacc.calculators.vasp.io import load_vasp_yaml_calc
 from quacc.calculators.vasp.params import MPtoASEConverter, get_param_swaps
 from quacc.schemas.prep import prep_next_run
 
@@ -1703,15 +1703,6 @@ def test_setups_yaml_string(tmp_path):
         load_vasp_yaml_calc(tmp_path / "preset.yaml")["inputs"]["setups"]
         == "materialsproject"
     )
-
-
-def test_load_pymatgen_yaml():
-    config = load_pymatgen_yaml("MatPESStaticSet", "2024.11.13")
-    assert config["PARENT"] == "PBE64Base"
-    assert config["POTCAR_FUNCTIONAL"] == "PBE_64"
-    assert config["POTCAR"]["Tb"] == "Tb_3"
-    assert config["INCAR"]["ENAUG"] == 1360
-    assert config["INCAR"]["MAGMOM"]["Fe"] == 5
 
 
 def test_pmg_converter_gw_setups():

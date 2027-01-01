@@ -6,9 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ase.calculators.vasp import setups as ase_setups
-from monty.serialization import loadfn
 
-from quacc.utils.dicts import recursive_dict_merge
 from quacc.utils.files import load_yaml_calc
 
 if TYPE_CHECKING:
@@ -99,35 +97,6 @@ def load_vasp_yaml_calc(yaml_path: str | Path) -> dict[str, Any]:
                 k: get_setup_suffix(k, v) for k, v in setups.items()
             }
 
-    return config
-
-
-def load_pymatgen_yaml(name: str, version: str) -> dict[str, Any]:
-    """
-    Load one of the pymatgen input set YAMLs bundled in
-    `quacc.calculators.vasp.pymatgen_yamls`, merged onto its parents from the
-    same pymatgen version.
-
-    Parameters
-    ----------
-    name
-        The name of the YAML file, without the version or extension, e.g.
-        "MatPESStaticSet".
-    version
-        The pymatgen version in the filename, e.g. "2024.11.13".
-
-    Returns
-    -------
-    dict[str, Any]
-        The pymatgen input set configuration, as used for the `CONFIG` of a
-        pymatgen `VaspInputSet`.
-    """
-    yaml_dir = Path(__file__).with_name("pymatgen_yamls")
-    config = loadfn(yaml_dir / f"{name}_{version}.yaml")
-    if "PARENT" in config:
-        config = recursive_dict_merge(
-            load_pymatgen_yaml(config["PARENT"], version), config
-        )
     return config
 
 

@@ -4,8 +4,8 @@ uMOF-compatible VASP static calculation recipe.
 uMOF was generated with the MatPES settings of pymatgen from before
 [materialsproject/pymatgen#3916](https://github.com/materialsproject/pymatgen/pull/3916),
 which changed the default PAW potentials of several elements. This recipe runs
-an r2SCAN [quacc.recipes.vasp.matpes.matpes_static_job][] with the MatPES YAML files from
-pymatgen 2024.11.13, the last release before that change, which are bundled with quacc.
+an r2SCAN [quacc.recipes.vasp.matpes.matpes_static_job][] with the PAW potentials
+from before that change.
 
 !!! Important
 
@@ -21,6 +21,7 @@ from monty.dev import requires
 
 from quacc import job
 from quacc.recipes.vasp.matpes import matpes_static_job
+from quacc.utils.dicts import recursive_dict_merge
 from quacc.wflow_tools.customizers import strip_decorator
 
 has_atomate2 = bool(find_spec("atomate2"))
@@ -36,11 +37,7 @@ if TYPE_CHECKING:
 @job
 @requires(has_atomate2, "atomate2 is not installed. Run `pip install quacc[atomate2]`")
 def umof_static_job(
-    atoms: Atoms,
-    *,
-    auto_ispin: bool = False,
-    prev_dir: SourceDirectory | None = None,
-    **calc_kwargs: Any,
+    atoms: Atoms, prev_dir: SourceDirectory | None = None, **calc_kwargs: Any
 ) -> VaspSchema:
     """
     Function to run a uMOF-compatible r2SCAN static calculation.
@@ -49,10 +46,6 @@ def umof_static_job(
     ----------
     atoms
         Atoms object
-    auto_ispin
-        If generating input set from a previous calculation, this controls whether
-        to disable magnetisation (ISPIN = 1) if the absolute value of all magnetic
-        moments are less than 0.02.
     prev_dir
         A previous directory for a prior step in the workflow.
     **calc_kwargs
@@ -68,12 +61,33 @@ def umof_static_job(
         Dictionary of results from [quacc.schemas.vasp.VaspSummarize.run][].
         See the type-hint for the data structure.
     """
+    calc_defaults = {
+        "setups": {
+            symbol: _umof_paw[symbol]
+            for symbol in set(atoms.symbols)
+            if symbol in _umof_paw
+        }
+    }
+    calc_flags = recursive_dict_merge(calc_defaults, calc_kwargs)
+
     # A job cannot call another job under every workflow engine
     return strip_decorator(matpes_static_job)(
-        atoms,
-        level="r2SCAN",
-        auto_ispin=auto_ispin,
-        pymatgen_yaml_version="2024.11.13",
-        prev_dir=prev_dir,
-        **calc_kwargs,
+        atoms, level="r2SCAN", prev_dir=prev_dir, **calc_flags
     )
+
+
+# The PAW potentials that materialsproject/pymatgen#3916 changed, as they were before
+_umof_paw = {
+    "Ba": "_sv",
+    "Dy": "_3",
+    "Er": "_3",
+    "Ho": "_3",
+    "Nd": "_3",
+    "Pm": "_3",
+    "Pr": "_3",
+    "Sm": "_3",
+    "Tb": "_3",
+    "Tm": "_3",
+    "Xe": "",
+    "Yb": "_3",
+}
