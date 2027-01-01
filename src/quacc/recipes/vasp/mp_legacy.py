@@ -18,7 +18,7 @@ This module contains two families of recipes:
 from __future__ import annotations
 
 from importlib.util import find_spec
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from monty.dev import requires
 from pymatgen.io.vasp.sets import MPRelaxSet
@@ -30,17 +30,11 @@ from quacc.wflow_tools.customizers import build_jobs
 
 has_atomate2 = bool(find_spec("atomate2"))
 
-# The POTCARs used for the GGA(+U) data in the Materials Project (`potpaw_PBE.MP`).
-# POTCAR functionals are set after the input set is made, so that pymatgen does not
-# warn about overriding them in versions where `MPRelaxSet` defaults to another one.
-MP_GGA_POTCAR_FUNCTIONAL = cast("UserPotcarFunctional", "PBE_MP")
-
 if TYPE_CHECKING:
     from collections.abc import Callable
     from typing import Any, TypedDict
 
     from ase.atoms import Atoms
-    from pymatgen.io.vasp.sets import UserPotcarFunctional
 
     from quacc.types import CopyFiles, SourceDirectory, VaspSchema
 
@@ -89,7 +83,7 @@ def mp_gga_relax_job(
     from atomate2.vasp.jobs.mp import MPGGARelaxMaker
 
     maker = MPGGARelaxMaker()
-    maker.input_set_generator.user_potcar_functional = MP_GGA_POTCAR_FUNCTIONAL
+    maker.input_set_generator.user_potcar_functional = "PBE_MP"
     calc_defaults = MPtoASEConverter(atoms=atoms, prev_dir=prev_dir).convert_maker(
         maker
     )
@@ -136,7 +130,7 @@ def mp_gga_static_job(
     from atomate2.vasp.jobs.mp import MPGGAStaticMaker
 
     maker = MPGGAStaticMaker()
-    maker.input_set_generator.user_potcar_functional = MP_GGA_POTCAR_FUNCTIONAL
+    maker.input_set_generator.user_potcar_functional = "PBE_MP"
     calc_defaults = MPtoASEConverter(atoms=atoms, prev_dir=prev_dir).convert_maker(
         maker
     )
@@ -340,9 +334,9 @@ def mp_relax_set_job(
         Dictionary of results from [quacc.schemas.vasp.VaspSummarize.run][].
     """
     # Materials Project relaxations (atomate and atomate2) use Gamma-centered grids
-    input_set = MPRelaxSet(force_gamma=True)
-    input_set.user_potcar_functional = (
-        MP_GGA_POTCAR_FUNCTIONAL if use_mp_potcars else "PBE"
+    input_set = MPRelaxSet(
+        force_gamma=True,
+        user_potcar_functional="PBE_MP" if use_mp_potcars else "PBE",  # ty: ignore[invalid-argument-type]
     )
     calc_defaults = MPtoASEConverter(atoms=atoms).convert_input_set(input_set)
     calc_defaults |= {"nsw": 0, "incar_copilot_mode": "critical"}
