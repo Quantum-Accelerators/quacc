@@ -179,7 +179,7 @@ def _make_omc_inputs(atoms: Atoms) -> dict:
 
 
 @job
-def odac23_static_job(
+def odac_static_job(
     atoms: Atoms,
     use_odac25_kpts: bool = False,
     copy_files: CopyFiles | None = None,
@@ -187,7 +187,7 @@ def odac23_static_job(
     **calc_kwargs: Any,
 ) -> VaspSchema:
     """
-    Carry out a static calculation with ODAC23 settings.
+    Carry out a static calculation with ODAC settings.
 
     Following the [ODAC23 paper](https://doi.org/10.1021/acscentsci.3c01629), a 1x1x1
     Gamma-centered k-point grid is used. This is not generally converged for
@@ -274,7 +274,7 @@ def odac23_static_job(
         atoms,
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
-        additional_fields={"name": "ODAC23 Static"} | (additional_fields or {}),
+        additional_fields={"name": "ODAC Static"} | (additional_fields or {}),
         copy_files=copy_files,
     )
 
