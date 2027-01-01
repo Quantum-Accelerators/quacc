@@ -3,10 +3,10 @@ Materials Project-compatible recipes using the original MP settings.
 
 This module contains two families of recipes:
 
-- The PBE(+U) recipes (`mp_gga_*`), which use pymatgen's `MPRelaxSet` and
-  `MPStaticSet` and the PBE PAW potentials that VASP distributes for reproducing
-  Materials Project data, which are expected in `potpaw_PBE.MP` within your
-  `VASP_PP_PATH`.
+- The PBE(+U) recipes (`mp_gga_*` and `mp_relax_set_job`), which use pymatgen's
+  `MPRelaxSet` and `MPStaticSet` and the `PBE_MP` PAW potentials that VASP
+  distributes for reproducing Materials Project data, which are expected in
+  `potpaw_PBE.MP` within your `VASP_PP_PATH`.
 
 - The r2SCAN recipes (`mp_prerelax_job`, `mp_metagga_*`), which use pymatgen's
   `MPScanRelaxSet` and `MPScanStaticSet` and the PBE.54 PAW potentials, which are
@@ -18,7 +18,7 @@ This module contains two families of recipes:
 from __future__ import annotations
 
 from importlib.util import find_spec
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from monty.dev import requires
 from pymatgen.io.vasp.sets import MPRelaxSet
@@ -30,11 +30,17 @@ from quacc.wflow_tools.customizers import build_jobs
 
 has_atomate2 = bool(find_spec("atomate2"))
 
+# The POTCARs used for the GGA(+U) data in the Materials Project (`potpaw_PBE.MP`).
+# It is set after the input set is made, so that versions of pymatgen whose
+# `MPRelaxSet` still uses "PBE" do not warn about overriding the POTCAR functional.
+MP_GGA_POTCAR_FUNCTIONAL = cast("UserPotcarFunctional", "PBE_MP")
+
 if TYPE_CHECKING:
     from collections.abc import Callable
     from typing import Any, TypedDict
 
     from ase.atoms import Atoms
+    from pymatgen.io.vasp.sets import UserPotcarFunctional
 
     from quacc.types import CopyFiles, SourceDirectory, VaspSchema
 
@@ -61,6 +67,8 @@ def mp_gga_relax_job(
     """
     Function to relax a structure with the original Materials Project GGA(+U) settings.
 
+    These settings use the `PBE_MP` PAW potentials (`potpaw_PBE.MP`).
+
     Parameters
     ----------
     atoms
@@ -80,8 +88,10 @@ def mp_gga_relax_job(
     """
     from atomate2.vasp.jobs.mp import MPGGARelaxMaker
 
+    maker = MPGGARelaxMaker()
+    maker.input_set_generator.user_potcar_functional = MP_GGA_POTCAR_FUNCTIONAL
     calc_defaults = MPtoASEConverter(atoms=atoms, prev_dir=prev_dir).convert_maker(
-        MPGGARelaxMaker()
+        maker
     )
     calc_defaults["incar_copilot_mode"] = "critical"
     return run_and_summarize(
@@ -104,6 +114,8 @@ def mp_gga_static_job(
     """
     Function to run a static calculation on a structure with the original Materials Project GGA(+U) settings.
 
+    These settings use the `PBE_MP` PAW potentials (`potpaw_PBE.MP`).
+
     Parameters
     ----------
     atoms
@@ -123,8 +135,10 @@ def mp_gga_static_job(
     """
     from atomate2.vasp.jobs.mp import MPGGAStaticMaker
 
+    maker = MPGGAStaticMaker()
+    maker.input_set_generator.user_potcar_functional = MP_GGA_POTCAR_FUNCTIONAL
     calc_defaults = MPtoASEConverter(atoms=atoms, prev_dir=prev_dir).convert_maker(
-        MPGGAStaticMaker()
+        maker
     )
     calc_defaults["incar_copilot_mode"] = "critical"
     return run_and_summarize(
@@ -299,7 +313,8 @@ def mp_relax_set_job(
     """
     Run a static calculation with the original pymatgen `MPRelaxSet` VASP settings,
     compatible with the MPtrj, WBM, sAlex, and MatterSim datasets. As in the
-    Materials Project relaxation workflows, Gamma-centered k-point grids are used.
+    Materials Project relaxation workflows, Gamma-centered k-point grids are used,
+    along with the `PBE_MP` PAW potentials (`potpaw_PBE.MP`).
 
     Parameters
     ----------
@@ -320,9 +335,9 @@ def mp_relax_set_job(
         Dictionary of results from [quacc.schemas.vasp.VaspSummarize.run][].
     """
     # Materials Project relaxations (atomate and atomate2) use Gamma-centered grids
-    calc_defaults = MPtoASEConverter(atoms=atoms).convert_input_set(
-        MPRelaxSet(force_gamma=True)
-    )
+    input_set = MPRelaxSet(force_gamma=True)
+    input_set.user_potcar_functional = MP_GGA_POTCAR_FUNCTIONAL
+    calc_defaults = MPtoASEConverter(atoms=atoms).convert_input_set(input_set)
     calc_defaults |= {"nsw": 0, "incar_copilot_mode": "critical"}
 
     return run_and_summarize(

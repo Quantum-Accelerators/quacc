@@ -1136,7 +1136,7 @@ def test_mp_gga_relax_job(patch_nonmetallic_taskdoc):
         "prec": "accurate",
         "sigma": 0.05,
         "pp": "pbe",
-        "pp_version": "original",
+        "pp_version": "MP",
         "setups": {"O": "", "Ni": "_pv"},
     }
     assert output["atoms"].get_chemical_symbols() == ["O", "Ni"]
@@ -1176,7 +1176,7 @@ def test_mp_gga_static_job(patch_nonmetallic_taskdoc):
         "prec": "accurate",
         "sigma": 0.05,
         "pp": "pbe",
-        "pp_version": "original",
+        "pp_version": "MP",
         "setups": {"Ni": "_pv", "O": ""},
     }
 
@@ -1217,7 +1217,7 @@ def test_mp_gga_relax_flow(tmp_path, patch_nonmetallic_taskdoc):
             "prec": "accurate",
             "sigma": 0.05,
             "pp": "pbe",
-            "pp_version": "original",
+            "pp_version": "MP",
             "setups": {"O": "", "Ni": "_pv"},
         }
         relax2_params = relax_params.copy()
@@ -1254,7 +1254,7 @@ def test_mp_gga_relax_flow(tmp_path, patch_nonmetallic_taskdoc):
             "prec": "accurate",
             "sigma": 0.05,
             "pp": "pbe",
-            "pp_version": "original",
+            "pp_version": "MP",
             "setups": {"Ni": "_pv", "O": ""},
         }
 
@@ -2516,7 +2516,7 @@ def test_mp_relax_set_job(patch_nonmetallic_taskdoc):
         "ncore": 1,
         "nsw": 0,
         "pp": "pbe",
-        "pp_version": "original",
+        "pp_version": "MP",
         "prec": "accurate",
         "setups": {"Ni": "_pv", "O": ""},
         "sigma": 0.05,
