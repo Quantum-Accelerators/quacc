@@ -37,7 +37,6 @@ from quacc.recipes.vasp.mp_legacy import (
     mp_gga_relax_job,
     mp_gga_static_job,
     mp_relax_set_job,
-    mp_relax_set_original_job,
 )
 from quacc.recipes.vasp.mp_legacy import (
     mp_metagga_relax_flow as legacy_mp_metagga_relax_flow,
@@ -2525,16 +2524,15 @@ def test_mp_relax_set_job(patch_nonmetallic_taskdoc):
     assert output["name"] == "MP RelaxSet Static"
 
 
-def test_mp_relax_set_original_job(patch_nonmetallic_taskdoc):
+def test_mp_relax_set_job_original_potcars(patch_nonmetallic_taskdoc):
     atoms = bulk("Ni") * (2, 1, 1)
     atoms[0].symbol = "O"
     del atoms.arrays["initial_magmoms"]
 
-    output = mp_relax_set_original_job(atoms, ncore=1)
+    output = mp_relax_set_job(atoms, use_mp_potcars=False, ncore=1)
     reference = mp_relax_set_job(atoms, ncore=1)
 
     assert output["parameters"] == reference["parameters"] | {"pp_version": "original"}
-    assert output["name"] == "MP RelaxSet Original Static"
 
 
 @pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
