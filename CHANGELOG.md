@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Added
 
 - `quacc.recipes.vasp.umof.umof_static_job` for uMOF-compatible r2SCAN static calculations. It runs `matpes_static_job` at the r2SCAN level with the PAW potentials for Ba, Dy, Er, Ho, Nd, Pm, Pr, Sm, Tb, Tm, Xe, and Yb from before [materialsproject/pymatgen#3916](https://github.com/materialsproject/pymatgen/pull/3916)
-- A `write_large_files` option for `matpes_static_job`, `mof_off_static_job`, and `mp_aloe_static_job`. Set it to `False` to skip writing the AECCAR*, CHG, CHGCAR, ELFCAR, LOCPOT, TAUCAR, and WAVECAR files. In `matpes_static_flow` and `mof_off_static_flow`, pass it with `job_params={"all": {"write_large_files": False}}`. The PBE step of those flows still writes the WAVECAR that the r2SCAN step restarts from
+- A `write_large_files` option for `matpes_static_job`, `mof_off_static_job`, `mp_aloe_static_job`, and `umof_static_job`. Set it to `False` to skip writing the AECCAR*, CHG, CHGCAR, ELFCAR, LOCPOT, TAUCAR, and WAVECAR files. In `matpes_static_flow` and `mof_off_static_flow`, pass it with `job_params={"all": {"write_large_files": False}}`. The PBE step of those flows still writes the WAVECAR that the r2SCAN step restarts from
 - A `use_odac25_kpts` option for `odac_static_job`, which switches to the ceil(40/a) x ceil(40/b) x ceil(40/c) ODAC25 k-point grid
 
 ### Changed
