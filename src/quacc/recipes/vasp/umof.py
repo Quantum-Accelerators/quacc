@@ -85,7 +85,7 @@ def umof_static_job(
         level="r2SCAN",
         write_large_files=write_large_files,
         prev_dir=prev_dir,
-        additional_fields=additional_fields,
+        additional_fields={"name": "uMOF Static"} | (additional_fields or {}),
         **calc_flags,
     )
 
