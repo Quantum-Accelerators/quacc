@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Changed
 
 - Renamed `odac23_static_job` to `odac_static_job`. The results are now named "ODAC Static"
+- `umof_static_job` results are now named "uMOF Static" instead of "MatPES r2SCAN Static"
 - `omat_static_job` no longer runs VASP through Custodian by default, matching the other fairchem recipes. OMat24 was not generated with Custodian, whose error handlers can change settings such as ALGO mid-run. Pass `use_custodian=True` to restore the old behavior
 - The legacy Materials Project GGA(+U) jobs (`mp_gga_relax_job`, `mp_gga_static_job`, and `mp_relax_set_job`) now use the `PBE_MP` POTCAR functional, the POTCARs of the Materials Project GGA(+U) data, whatever the `pymatgen-core` version. They look for the POTCARs in `potpaw_PBE.MP` within your `VASP_PP_PATH` instead of `potpaw_PBE.original`. For WBM, sAlex, and MatterSim, run `mp_relax_set_job` with `use_mp_potcars=False`. The legacy r2SCAN jobs still use `PBE_54`
 
