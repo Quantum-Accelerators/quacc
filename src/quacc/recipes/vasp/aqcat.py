@@ -1,4 +1,4 @@
-"""AQCat25-compatible slab recipes"""
+"""AQCat25-compatible recipes"""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from quacc import job
 from quacc.recipes.vasp._base import run_and_summarize
 
 if TYPE_CHECKING:
-    from typing import Any
+    from typing import Any, Literal
 
     from ase.atoms import Atoms
 
@@ -20,17 +20,19 @@ if TYPE_CHECKING:
 @job
 def aqcat25_static_job(
     atoms: Atoms,
+    subset: Literal["slab", "bulk", "oc20"] = "slab",
     copy_files: CopyFiles | None = None,
     additional_fields: dict[str, Any] | None = None,
     **calc_kwargs: Any,
 ) -> VaspSchema:
     """
-    Carry out a static calculation with AQCat25 slab settings.
+    Carry out a static calculation with AQCat25 settings.
 
     By default, use the slab k-point sampling from the AQCat25 paper's
     fairchem implementation: max(1, round(40 / L)) in each in-plane direction,
     where L is the largest absolute Cartesian component of that cell vector
-    in angstroms, and one k-point along the third cell vector (vacuum).
+    in angstroms, and one k-point along the third cell vector (vacuum). With
+    `subset="bulk"`, the same rule is also applied along the third cell vector.
     Override this sampling with `kpts` or `kspacing` in `calc_kwargs`.
 
     For spin-polarized systems, initial magnetic moments are chosen in this
@@ -52,6 +54,13 @@ def aqcat25_static_job(
     ----------
     atoms
         Atoms object
+    subset
+        Which AQCat25 settings to use. "slab" uses the slab and adslab settings.
+        "bulk" uses the bulk settings (ISIF = 7, LREAL = False, SYMPREC = 1e-5)
+        and applies the k-point rule along the third cell vector too. "oc20"
+        uses the OC20-matched supplementary subset, which keeps the OC20 settings
+        (ENCUT = 350 eV, Methfessel-Paxton smearing of 0.2 eV, and the VASP
+        defaults for PREC and NELM) but with spin polarization.
     copy_files
         Files to copy (and decompress) from source to the runtime directory.
     additional_fields
@@ -131,6 +140,23 @@ def aqcat25_static_job(
         "incar_copilot_mode": "critical",
         "use_custodian": False,
     }
+    if subset == "bulk":
+        calc_defaults |= {
+            "kpts": (
+                *calc_defaults["kpts"][:2],
+                max(1, round(40 / np.linalg.norm(cell[2], ord=np.inf))),
+            ),
+            "ibrion": 1,
+            "isif": 7,
+            "ediffg": 1e-5,
+            "symprec": 1e-5,
+            "lreal": False,
+        }
+    elif subset == "oc20":
+        calc_defaults |= {"encut": 350.0, "ismear": 1, "sigma": 0.2}
+        del calc_defaults["prec"], calc_defaults["nelm"]
+    elif subset != "slab":
+        raise ValueError(f"Unsupported value for subset: {subset}")
     if spin_polarized:
         calc_defaults["magmom"] = [magmoms.get(atom.symbol, 0.0) for atom in atoms]
 
