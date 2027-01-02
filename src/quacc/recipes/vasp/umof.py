@@ -37,7 +37,10 @@ if TYPE_CHECKING:
 @job
 @requires(has_atomate2, "atomate2 is not installed. Run `pip install quacc[atomate2]`")
 def umof_static_job(
-    atoms: Atoms, prev_dir: SourceDirectory | None = None, **calc_kwargs: Any
+    atoms: Atoms,
+    write_large_files: bool = True,
+    prev_dir: SourceDirectory | None = None,
+    **calc_kwargs: Any,
 ) -> VaspSchema:
     """
     Function to run a uMOF-compatible r2SCAN static calculation.
@@ -46,11 +49,14 @@ def umof_static_job(
     ----------
     atoms
         Atoms object
+    write_large_files
+        Whether to write out large output files. If False, the AECCAR*, CHG,
+        CHGCAR, ELFCAR, LOCPOT, TAUCAR, and WAVECAR files are not written.
     prev_dir
         A previous directory for a prior step in the workflow.
     **calc_kwargs
         Keyword arguments for [quacc.recipes.vasp.matpes.matpes_static_job][],
-        such as `kspacing`, `use_improvements`, and `write_large_files`, or
+        such as `kspacing` and `use_improvements`, or
         custom kwargs for the Vasp calculator. For a list of available
         calculator keys, refer to [quacc.calculators.vasp.vasp.Vasp][]. All of
         the ASE Vasp calculator keyword arguments are supported.
@@ -72,7 +78,11 @@ def umof_static_job(
 
     # A job cannot call another job under every workflow engine
     return strip_decorator(matpes_static_job)(
-        atoms, level="r2SCAN", prev_dir=prev_dir, **calc_flags
+        atoms,
+        level="r2SCAN",
+        write_large_files=write_large_files,
+        prev_dir=prev_dir,
+        **calc_flags,
     )
 
 
