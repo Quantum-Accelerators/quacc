@@ -2293,6 +2293,15 @@ def mock_run_and_summarize(atoms, *args, **kwargs):
     return {"parameters": kwargs["calc_defaults"]}
 
 
+def test_fairchem_omat_no_custodian(monkeypatch):
+    from quacc.recipes.vasp.fairchem import omat_static_job
+
+    monkeypatch.setattr(
+        "quacc.recipes.vasp.fairchem.run_and_summarize", mock_run_and_summarize
+    )
+    assert omat_static_job(bulk("Si"))["parameters"]["use_custodian"] is False
+
+
 def test_aqcat25_spin_polarized(monkeypatch):
     from ase import Atoms
 
