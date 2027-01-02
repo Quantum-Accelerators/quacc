@@ -40,6 +40,7 @@ def umof_static_job(
     atoms: Atoms,
     write_large_files: bool = True,
     prev_dir: SourceDirectory | None = None,
+    additional_fields: dict[str, Any] | None = None,
     **calc_kwargs: Any,
 ) -> VaspSchema:
     """
@@ -54,6 +55,8 @@ def umof_static_job(
         CHGCAR, ELFCAR, LOCPOT, TAUCAR, and WAVECAR files are not written.
     prev_dir
         A previous directory for a prior step in the workflow.
+    additional_fields
+        Additional fields to add to the results dictionary.
     **calc_kwargs
         Keyword arguments for [quacc.recipes.vasp.matpes.matpes_static_job][],
         such as `kspacing` and `use_improvements`, or
@@ -82,6 +85,7 @@ def umof_static_job(
         level="r2SCAN",
         write_large_files=write_large_files,
         prev_dir=prev_dir,
+        additional_fields=additional_fields,
         **calc_flags,
     )
 
