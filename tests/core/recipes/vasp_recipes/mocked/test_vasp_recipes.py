@@ -2307,6 +2307,7 @@ def mock_run_and_summarize(atoms, *args, **kwargs):
     return {"parameters": kwargs["calc_defaults"]}
 
 
+@pytest.mark.skipif(not has_fairchem_omat, reason="fairchem not installed")
 def test_fairchem_omat_no_custodian(monkeypatch):
     from quacc.recipes.vasp.fairchem import omat_static_job
 
