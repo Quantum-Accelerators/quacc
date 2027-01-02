@@ -52,6 +52,7 @@ from quacc.recipes.vasp.qmof import qmof_relax_job
 from quacc.recipes.vasp.slabs import bulk_to_slabs_flow, slab_to_ads_flow
 from quacc.recipes.vasp.slabs import relax_job as slab_relax_job
 from quacc.recipes.vasp.slabs import static_job as slab_static_job
+from quacc.recipes.vasp.umof import umof_static_job
 from quacc.utils.kpts import convert_pmg_kpts
 
 has_atomate2 = util.find_spec("atomate2") is not None
@@ -1875,6 +1876,19 @@ def test_mof_off_static_flow_no_dispersion(tmp_path, patch_metallic_taskdoc):
     assert "ivdw" not in output["pbe"]["parameters"]
     assert output["r2scan"]["parameters"]["xc"] == "r2scan"
     assert "ivdw" not in output["r2scan"]["parameters"]
+
+
+@pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
+def test_umof(patch_metallic_taskdoc):
+    output = umof_static_job(bulk("Al"), ncore=None)
+    matpes_output = matpes_static_job(bulk("Al"), level="r2scan", ncore=None)
+    assert output["parameters"] == matpes_output["parameters"]
+
+    atoms = bulk("Al", cubic=True)
+    atoms.symbols = ["Ba", "Tb", "Al", "Al"]
+    output = umof_static_job(atoms, kspacing=0.4, ncore=None)
+    assert output["parameters"]["setups"] == {"Al": "", "Ba": "_sv", "Tb": "_3"}
+    assert output["parameters"]["kspacing"] == 0.4
 
 
 @pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
