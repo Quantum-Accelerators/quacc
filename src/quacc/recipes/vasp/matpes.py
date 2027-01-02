@@ -49,6 +49,7 @@ def matpes_static_job(
     write_large_files: bool = True,
     auto_ispin: bool = False,
     prev_dir: SourceDirectory | None = None,
+    additional_fields: dict[str, Any] | None = None,
     **calc_kwargs: Any,
 ) -> VaspSchema:
     """
@@ -76,6 +77,8 @@ def matpes_static_job(
         moments are less than 0.02.
     prev_dir
         A previous directory for a prior step in the workflow.
+    additional_fields
+        Additional fields to add to the results dictionary.
     **calc_kwargs
         Custom kwargs for the Vasp calculator. Set a value to
         `None` to remove a pre-existing key entirely. For a list of available
@@ -133,7 +136,8 @@ def matpes_static_job(
         atoms,
         calc_defaults=calc_defaults,
         calc_swaps=calc_kwargs,
-        additional_fields={"name": f"MatPES {level} Static"},
+        additional_fields={"name": f"MatPES {level} Static"}
+        | (additional_fields or {}),
         copy_files=[{"source": prev_dir, "filenames": ["WAVECAR*"]}]
         if prev_dir
         else None,

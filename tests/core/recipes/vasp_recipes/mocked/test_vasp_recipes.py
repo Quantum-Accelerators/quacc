@@ -1899,6 +1899,13 @@ def test_umof_static_job_no_large_files(patch_metallic_taskdoc):
 
 
 @pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
+def test_umof_static_job_additional_fields(patch_metallic_taskdoc):
+    output = umof_static_job(bulk("Al"), additional_fields={"test": 1}, ncore=None)
+    assert output["test"] == 1
+    assert "additional_fields" not in output["parameters"]
+
+
+@pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
 def test_mof_off_static_job_no_large_files(patch_metallic_taskdoc):
     output = mof_off_static_job(
         bulk("Al"), level="pbe", write_large_files=False, ncore=None
