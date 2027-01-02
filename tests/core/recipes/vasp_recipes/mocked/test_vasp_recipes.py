@@ -2293,6 +2293,35 @@ def mock_run_and_summarize(atoms, *args, **kwargs):
     return {"parameters": kwargs["calc_defaults"]}
 
 
+def test_aqcat25_subsets(monkeypatch):
+    from quacc.recipes.vasp.aqcat import aqcat25_static_job
+
+    monkeypatch.setattr(
+        "quacc.recipes.vasp.aqcat.run_and_summarize", mock_run_and_summarize
+    )
+    atoms = bulk("Si")
+    atoms.set_cell([10, 16, 8])
+    slab = aqcat25_static_job(atoms)["parameters"]
+
+    bulk_params = aqcat25_static_job(atoms, subset="bulk")["parameters"]
+    assert bulk_params == slab | {
+        "kpts": (4, 2, 5),
+        "ibrion": 1,
+        "isif": 7,
+        "ediffg": 1e-5,
+        "symprec": 1e-5,
+        "lreal": False,
+    }
+
+    oc20_params = aqcat25_static_job(atoms, subset="oc20")["parameters"]
+    assert oc20_params == {
+        key: value for key, value in slab.items() if key not in ("prec", "nelm")
+    } | {"encut": 350.0, "ismear": 1, "sigma": 0.2}
+
+    with pytest.raises(ValueError, match="subset"):
+        aqcat25_static_job(atoms, subset="molecule")
+
+
 def test_aqcat25_spin_polarized(monkeypatch):
     from ase import Atoms
 
