@@ -1881,8 +1881,13 @@ def test_mof_off_static_flow_no_dispersion(tmp_path, patch_metallic_taskdoc):
 @pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
 def test_umof(patch_metallic_taskdoc):
     output = umof_static_job(bulk("Al"), ncore=None)
-    matpes_output = matpes_static_job(bulk("Al"), level="r2scan", ncore=None)
+    matpes_output = matpes_static_job(bulk("Al"), level="r2scan", ivdw=13, ncore=None)
     assert output["parameters"] == matpes_output["parameters"]
+    assert output["parameters"]["ivdw"] == 13
+    assert output["parameters"]["vdw_s8"] == pytest.approx(0.60187490)
+
+    output = umof_static_job(bulk("Al"), ivdw=None, ncore=None)
+    assert "ivdw" not in output["parameters"]
 
     atoms = bulk("Al", cubic=True)
     atoms.symbols = ["Ba", "Tb", "Al", "Al"]
@@ -1912,6 +1917,18 @@ def test_umof_static_job_name(patch_metallic_taskdoc):
 
     output = umof_static_job(bulk("Al"), additional_fields={"name": "x"}, ncore=None)
     assert output["name"] == "x"
+
+
+@pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
+def test_mof_off_static_job_name(patch_metallic_taskdoc):
+    output = mof_off_static_job(bulk("Al"), level="PBE", ncore=None)
+    assert output["name"] == "MOF-OFF PBE Static"
+
+    output = mof_off_static_job(
+        bulk("Al"), level="r2SCAN", additional_fields={"test": 1}, ncore=None
+    )
+    assert output["name"] == "MOF-OFF r2SCAN Static"
+    assert output["test"] == 1
 
 
 @pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
@@ -2302,6 +2319,7 @@ def mock_run_and_summarize(atoms, *args, **kwargs):
     return {"parameters": kwargs["calc_defaults"]}
 
 
+@pytest.mark.skipif(not has_fairchem_omat, reason="fairchem not installed")
 def test_fairchem_omat_no_custodian(monkeypatch):
     from quacc.recipes.vasp.fairchem import omat_static_job
 

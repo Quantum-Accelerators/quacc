@@ -5,7 +5,8 @@ uMOF was generated with the MatPES settings of pymatgen from before
 [materialsproject/pymatgen#3916](https://github.com/materialsproject/pymatgen/pull/3916),
 which changed the default PAW potentials of several elements. This recipe runs
 an r2SCAN [quacc.recipes.vasp.matpes.matpes_static_job][] with the PAW potentials
-from before that change.
+from before that change and the D4 dispersion correction, since uMOF is an
+r2SCAN-D4 dataset.
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ def umof_static_job(
     **calc_kwargs: Any,
 ) -> VaspSchema:
     """
-    Function to run a uMOF-compatible r2SCAN static calculation.
+    Function to run a uMOF-compatible r2SCAN-D4 static calculation.
 
     Parameters
     ----------
@@ -67,11 +68,12 @@ def umof_static_job(
         See the type-hint for the data structure.
     """
     calc_defaults = {
+        "ivdw": 13,
         "setups": {
             symbol: _umof_paw[symbol]
             for symbol in set(atoms.symbols)
             if symbol in _umof_paw
-        }
+        },
     }
     calc_flags = recursive_dict_merge(calc_defaults, calc_kwargs)
 
