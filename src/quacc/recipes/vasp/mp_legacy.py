@@ -3,10 +3,10 @@ Materials Project-compatible recipes using the original MP settings.
 
 This module contains two families of recipes:
 
-- The PBE(+U) recipes (`mp_gga_*`), which use pymatgen's `MPRelaxSet` and
-  `MPStaticSet` and the PBE PAW potentials that VASP distributes for reproducing
-  Materials Project data, which are expected in `potpaw_PBE.MP` within your
-  `VASP_PP_PATH`.
+- The PBE(+U) recipes (`mp_gga_*` and `mp_relax_set_job`), which use pymatgen's
+  `MPRelaxSet` and `MPStaticSet` and the `PBE_MP` PAW potentials that VASP
+  distributes for reproducing Materials Project data, which are expected in
+  `potpaw_PBE.MP` within your `VASP_PP_PATH`.
 
 - The r2SCAN recipes (`mp_prerelax_job`, `mp_metagga_*`), which use pymatgen's
   `MPScanRelaxSet` and `MPScanStaticSet` and the PBE.54 PAW potentials, which are
@@ -61,6 +61,8 @@ def mp_gga_relax_job(
     """
     Function to relax a structure with the original Materials Project GGA(+U) settings.
 
+    These settings use the `PBE_MP` PAW potentials (`potpaw_PBE.MP`).
+
     Parameters
     ----------
     atoms
@@ -80,8 +82,10 @@ def mp_gga_relax_job(
     """
     from atomate2.vasp.jobs.mp import MPGGARelaxMaker
 
+    maker = MPGGARelaxMaker()
+    maker.input_set_generator.user_potcar_functional = "PBE_MP"
     calc_defaults = MPtoASEConverter(atoms=atoms, prev_dir=prev_dir).convert_maker(
-        MPGGARelaxMaker()
+        maker
     )
     calc_defaults["incar_copilot_mode"] = "critical"
     return run_and_summarize(
@@ -104,6 +108,8 @@ def mp_gga_static_job(
     """
     Function to run a static calculation on a structure with the original Materials Project GGA(+U) settings.
 
+    These settings use the `PBE_MP` PAW potentials (`potpaw_PBE.MP`).
+
     Parameters
     ----------
     atoms
@@ -123,8 +129,10 @@ def mp_gga_static_job(
     """
     from atomate2.vasp.jobs.mp import MPGGAStaticMaker
 
+    maker = MPGGAStaticMaker()
+    maker.input_set_generator.user_potcar_functional = "PBE_MP"
     calc_defaults = MPtoASEConverter(atoms=atoms, prev_dir=prev_dir).convert_maker(
-        MPGGAStaticMaker()
+        maker
     )
     calc_defaults["incar_copilot_mode"] = "critical"
     return run_and_summarize(
@@ -294,6 +302,7 @@ def mp_relax_set_job(
     atoms: Atoms,
     copy_files: CopyFiles | None = None,
     additional_fields: dict[str, Any] | None = None,
+    use_mp_potcars: bool = True,
     **calc_kwargs: Any,
 ) -> VaspSchema:
     """
@@ -309,6 +318,11 @@ def mp_relax_set_job(
         Files to copy (and decompress) from source to the runtime directory.
     additional_fields
         Additional fields to add to the results dictionary.
+    use_mp_potcars
+        Whether to use the `PBE_MP` PAW potentials (`potpaw_PBE.MP`) of the Materials
+        Project GGA(+U) data, as in the MPtrj dataset. Set to `False` to use the
+        original PBE PAW potentials (`potpaw_PBE.original`), as in the WBM, sAlex,
+        and MatterSim datasets.
     **calc_kwargs
         Custom kwargs for the Vasp calculator. Set a value to `None` to remove a
         pre-existing key entirely. All ASE Vasp calculator keyword arguments are
@@ -320,9 +334,11 @@ def mp_relax_set_job(
         Dictionary of results from [quacc.schemas.vasp.VaspSummarize.run][].
     """
     # Materials Project relaxations (atomate and atomate2) use Gamma-centered grids
-    calc_defaults = MPtoASEConverter(atoms=atoms).convert_input_set(
-        MPRelaxSet(force_gamma=True)
+    input_set = MPRelaxSet(
+        force_gamma=True,
+        user_potcar_functional="PBE_MP" if use_mp_potcars else "PBE",  # ty: ignore[invalid-argument-type]
     )
+    calc_defaults = MPtoASEConverter(atoms=atoms).convert_input_set(input_set)
     calc_defaults |= {"nsw": 0, "incar_copilot_mode": "critical"}
 
     return run_and_summarize(
