@@ -24,7 +24,7 @@ Several popular datasets used to train machine-learned interatomic potentials (M
 | [MatPES](https://arxiv.org/abs/2503.04070) | [quacc.recipes.vasp.matpes.matpes_static_job][] | `quacc[atomate2]` |
 | [MP-ALOE](https://www.nature.com/articles/s41524-025-01834-9) | [quacc.recipes.vasp.mp_aloe.mp_aloe_static_job][] | none |
 | [uMOF](https://arxiv.org/abs/2608.28100) | [quacc.recipes.vasp.umof.umof_static_job][] | `quacc[atomate2]` |
-| [MAD](https://arxiv.org/abs/2603.02089) | [quacc.recipes.aims.mad.static_job][] | none |
+| [MAD-2](https://arxiv.org/abs/2603.02089v5) | [quacc.recipes.aims.mad.static_job][] | none |
 
 ## A Representative Example
 
