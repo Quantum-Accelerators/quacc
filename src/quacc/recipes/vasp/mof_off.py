@@ -46,6 +46,7 @@ def mof_off_static_job(
     dispersion: Literal["D3BJ", "D4"] | None = None,
     write_large_files: bool = True,
     prev_dir: SourceDirectory | None = None,
+    additional_fields: dict[str, Any] | None = None,
     **calc_kwargs: Any,
 ) -> VaspSchema:
     """
@@ -64,6 +65,8 @@ def mof_off_static_job(
         CHGCAR, ELFCAR, LOCPOT, TAUCAR, and WAVECAR files are not written.
     prev_dir
         A previous directory for a prior step in the workflow.
+    additional_fields
+        Additional fields to add to the results dictionary.
     **calc_kwargs
         Custom kwargs for the Vasp calculator. Set a value to
         `None` to remove a pre-existing key entirely. For a list of available
@@ -95,6 +98,8 @@ def mof_off_static_job(
         auto_ispin=True,
         write_large_files=write_large_files,
         prev_dir=prev_dir,
+        additional_fields={"name": f"MOF-OFF {level} Static"}
+        | (additional_fields or {}),
         **calc_flags,
     )
 
