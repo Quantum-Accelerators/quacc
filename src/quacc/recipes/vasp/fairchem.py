@@ -71,7 +71,11 @@ def omat_static_job(
     from fairchem.data.omat.vasp.sets import OMat24StaticSet
 
     calc_defaults = MPtoASEConverter(atoms=atoms).convert_input_set(OMat24StaticSet())
-    calc_defaults |= {"pp_version": "54", "incar_copilot_mode": "critical"}
+    calc_defaults |= {
+        "pp_version": "54",
+        "incar_copilot_mode": "critical",
+        "use_custodian": False,
+    }
 
     return run_and_summarize(
         atoms,

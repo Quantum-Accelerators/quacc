@@ -24,7 +24,7 @@ Several popular datasets used to train machine-learned interatomic potentials (M
 | [MatPES](https://arxiv.org/abs/2503.04070) | [quacc.recipes.vasp.matpes.matpes_static_job][] | `quacc[atomate2]` |
 | [MP-ALOE](https://www.nature.com/articles/s41524-025-01834-9) | [quacc.recipes.vasp.mp_aloe.mp_aloe_static_job][] | none |
 | [uMOF](https://arxiv.org/abs/2608.28100) | [quacc.recipes.vasp.umof.umof_static_job][] | `quacc[atomate2]` |
-| [MAD](https://arxiv.org/abs/2603.02089) | [quacc.recipes.aims.mad.static_job][] | none |
+| [MAD-2](https://arxiv.org/abs/2603.02089v5) | [quacc.recipes.aims.mad.static_job][] | none |
 
 ## A Representative Example
 
@@ -40,8 +40,19 @@ result = omat_static_job(atoms)
 print(result)
 ```
 
-As with all quacc recipes, you can override any of the default calculator settings by passing additional keyword arguments:
+For the VASP and FHI-aims recipes, you can override any of the default calculator settings by passing additional keyword arguments:
 
 ```python
 result = omat_static_job(atoms, encut=600)
+```
+
+The ORCA calculator does not take individual settings as keyword arguments, so [quacc.recipes.orca.fairchem.omol_static_job][] instead accepts `orcasimpleinput` and `orcablocks` lists, which are merged into the OMol25 defaults. Put a `#` in front of an entry to remove it from the defaults:
+
+```python
+from ase.build import molecule
+from quacc.recipes.orca.fairchem import omol_static_job
+
+result = omol_static_job(
+    molecule("H2O"), orcasimpleinput=["VeryTightSCF", "#NormalConv"]
+)
 ```

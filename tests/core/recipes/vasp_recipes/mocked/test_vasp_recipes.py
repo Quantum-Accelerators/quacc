@@ -1906,6 +1906,15 @@ def test_umof_static_job_additional_fields(patch_metallic_taskdoc):
 
 
 @pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
+def test_umof_static_job_name(patch_metallic_taskdoc):
+    output = umof_static_job(bulk("Al"), ncore=None)
+    assert output["name"] == "uMOF Static"
+
+    output = umof_static_job(bulk("Al"), additional_fields={"name": "x"}, ncore=None)
+    assert output["name"] == "x"
+
+
+@pytest.mark.skipif(not has_atomate2, reason="atomate2 not installed")
 def test_mof_off_static_job_no_large_files(patch_metallic_taskdoc):
     output = mof_off_static_job(
         bulk("Al"), level="pbe", write_large_files=False, ncore=None
@@ -2320,6 +2329,15 @@ def test_aqcat25_subsets(monkeypatch):
 
     with pytest.raises(ValueError, match="subset"):
         aqcat25_static_job(atoms, subset="molecule")
+
+
+def test_fairchem_omat_no_custodian(monkeypatch):
+    from quacc.recipes.vasp.fairchem import omat_static_job
+
+    monkeypatch.setattr(
+        "quacc.recipes.vasp.fairchem.run_and_summarize", mock_run_and_summarize
+    )
+    assert omat_static_job(bulk("Si"))["parameters"]["use_custodian"] is False
 
 
 def test_aqcat25_spin_polarized(monkeypatch):
