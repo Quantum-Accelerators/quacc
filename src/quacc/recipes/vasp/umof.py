@@ -6,10 +6,6 @@ uMOF was generated with the MatPES settings of pymatgen from before
 which changed the default PAW potentials of several elements. This recipe runs
 an r2SCAN [quacc.recipes.vasp.matpes.matpes_static_job][] with the PAW potentials
 from before that change.
-
-!!! Important
-
-    Make sure that you use the PBE .64 pseudopotentials.
 """
 
 from __future__ import annotations
@@ -40,6 +36,7 @@ def umof_static_job(
     atoms: Atoms,
     write_large_files: bool = True,
     prev_dir: SourceDirectory | None = None,
+    additional_fields: dict[str, Any] | None = None,
     **calc_kwargs: Any,
 ) -> VaspSchema:
     """
@@ -54,6 +51,8 @@ def umof_static_job(
         CHGCAR, ELFCAR, LOCPOT, TAUCAR, and WAVECAR files are not written.
     prev_dir
         A previous directory for a prior step in the workflow.
+    additional_fields
+        Additional fields to add to the results dictionary.
     **calc_kwargs
         Keyword arguments for [quacc.recipes.vasp.matpes.matpes_static_job][],
         such as `kspacing` and `use_improvements`, or
@@ -82,6 +81,7 @@ def umof_static_job(
         level="r2SCAN",
         write_large_files=write_large_files,
         prev_dir=prev_dir,
+        additional_fields={"name": "uMOF Static"} | (additional_fields or {}),
         **calc_flags,
     )
 

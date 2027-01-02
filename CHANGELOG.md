@@ -12,10 +12,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A `write_large_files` option for `matpes_static_job`, `mof_off_static_job`, `mp_aloe_static_job`, and `umof_static_job`. Set it to `False` to skip writing the AECCAR*, CHG, CHGCAR, ELFCAR, LOCPOT, TAUCAR, and WAVECAR files. In `matpes_static_flow` and `mof_off_static_flow`, pass it with `job_params={"all": {"write_large_files": False}}`. The PBE step of those flows still writes the WAVECAR that the r2SCAN step restarts from
 - A `use_odac25_kpts` option for `odac_static_job`, which switches to the ceil(40/a) x ceil(40/b) x ceil(40/c) ODAC25 k-point grid
 - A `use_mp_potcars` option for `mp_relax_set_job`. Set it to `False` to use the original PBE POTCARs (`potpaw_PBE.original`) instead of `PBE_MP`, for data compatible with the WBM, sAlex, and MatterSim datasets
+- An `additional_fields` option for `matpes_static_job` and `umof_static_job`. Passing it to `umof_static_job` previously raised a `TypeError`
 
 ### Changed
 
 - Renamed `odac23_static_job` to `odac_static_job`. The results are now named "ODAC Static"
+- `umof_static_job` results are now named "uMOF Static" instead of "MatPES r2SCAN Static"
 - `quacc[fairchem]` no longer installs `fairchem-core` and its PyTorch stack, only the `fairchem-data-*` packages that the OMat24, OC20, OC25, and OMol25 recipes need. Install `quacc[mlip]` to run FAIRChem MLIPs
 - The legacy Materials Project GGA(+U) jobs (`mp_gga_relax_job`, `mp_gga_static_job`, and `mp_relax_set_job`) now use the `PBE_MP` POTCAR functional, the POTCARs of the Materials Project GGA(+U) data, whatever the `pymatgen-core` version. They look for the POTCARs in `potpaw_PBE.MP` within your `VASP_PP_PATH` instead of `potpaw_PBE.original`. For WBM, sAlex, and MatterSim, run `mp_relax_set_job` with `use_mp_potcars=False`. The legacy r2SCAN jobs still use `PBE_54`
 

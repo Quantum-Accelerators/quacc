@@ -2,15 +2,10 @@
 Materials Project-compatible recipes using the MP24 sets.
 
 These recipes use the r2SCAN settings that the Materials Project adopted after its
-2023-2024 benchmarking effort (`MP24RelaxSet` and `MP24StaticSet` in pymatgen),
-which use the PBE.64 PAW potentials. To generate calculations that are compatible
-with the r2SCAN data currently in the Materials Project database, which was
-computed with the PBE.54 PAW potentials, use the r2SCAN recipes in
+2023-2024 benchmarking effort (`MP24RelaxSet` and `MP24StaticSet` in pymatgen).
+To generate calculations that are compatible with the r2SCAN data currently in the
+Materials Project database, use the r2SCAN recipes in
 [quacc.recipes.vasp.mp_legacy][] instead.
-
-!!! Important
-
-    Your `VASP_PP_PATH` must contain the `potpaw_PBE.64` pseudopotential library.
 """
 
 from __future__ import annotations
