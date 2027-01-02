@@ -24,7 +24,6 @@ If a task can't be done with a small, focused diff, say so and propose how to sp
 - Give new code type hints and NumPy-style docstrings.
 - Use absolute paths. Don't use `os.chdir` or `os.getcwd()`.
 - New recipes should mirror the structure of an existing recipe, with `@job` and `@flow` decorators.
-- Add an entry to `CHANGELOG.md` for user-facing changes.
 
 ## Before opening a PR
 
