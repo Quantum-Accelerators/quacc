@@ -1,4 +1,4 @@
-"""FHI-aims recipes for the MAD dataset."""
+"""FHI-aims recipes for the MAD-2 dataset."""
 
 from __future__ import annotations
 
@@ -31,7 +31,11 @@ def static_job(
     **calc_kwargs: Any,
 ) -> RunSchema:
     """
-    Run a single-point calculation with the MAD r2SCAN protocol.
+    Run a single-point calculation with the MAD-2 r2SCAN protocol.
+
+    MAD-2 was computed with FHI-aims 250806 and 260622. Use 260622 or later if
+    you need stresses: 250806 has a bug in the meta-GGA stress tensor, so MAD-2
+    only includes stresses that were recomputed with 260622.
 
     Parameters
     ----------
