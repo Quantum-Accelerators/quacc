@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Changed
 
 - Renamed `odac23_static_job` to `odac_static_job`. The results are now named "ODAC Static"
+- `quacc[fairchem]` no longer installs `fairchem-core` and its PyTorch stack, only the `fairchem-data-*` packages that the OMat24, OC20, OC25, and OMol25 recipes need. Install `quacc[mlip]` to run FAIRChem MLIPs
 - The legacy Materials Project GGA(+U) jobs (`mp_gga_relax_job`, `mp_gga_static_job`, and `mp_relax_set_job`) now use the `PBE_MP` POTCAR functional, the POTCARs of the Materials Project GGA(+U) data, whatever the `pymatgen-core` version. They look for the POTCARs in `potpaw_PBE.MP` within your `VASP_PP_PATH` instead of `potpaw_PBE.original`. For WBM, sAlex, and MatterSim, run `mp_relax_set_job` with `use_mp_potcars=False`. The legacy r2SCAN jobs still use `PBE_54`
 
 ### Removed
